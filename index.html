@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DRIFT // movement prototype</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="hud-row">
+      <span class="hud-label">JUMPS</span>
+      <span class="pips" id="jumpPips"></span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">DASH</span>
+      <span class="pips" id="dashPips"></span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">ATK</span>
+      <span class="pips" id="atkPips"></span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">STALL</span>
+      <span class="pips" id="freezePips"></span>
+    </div>
+    <div class="hud-row small" id="speedReadout">0 px/s</div>
+  </div>
+
+  <div class="title">DRIFT<br><b>// movement test</b></div>
+
+  <div class="hint">
+    <b>KEYBOARD</b> — A/D move · W/Space jump (hold for height) · Shift/J dash (WASD sets direction) · K or click melee · F air‑stall · S fast‑fall<br>
+    <b>CONTROLLER</b> — left stick move/aim · A/Cross jump · X/Square or RB dash · B/Circle or RT melee · Y/Triangle or LT air‑stall
+  </div>
+
+  <div id="gpBadge" class="gp-badge">no controller connected</div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
