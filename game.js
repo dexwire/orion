@@ -279,6 +279,7 @@ const player = {
   attackTimer: 0,
   attackCooldownTimer: 0,
   attackFacing: 1,
+  attackDirX: 1, attackDirY: 0,
   attackLungeTimer: 0,
 
   scaleX: 1, scaleY: 1,
@@ -301,6 +302,7 @@ function resetPlayer(){
   player.meleeCharges = TUNE.meleeMaxCharges;
   player.isAttacking = false;
   player.attackLungeTimer = 0;
+  player.attackDirX = 1; player.attackDirY = 0;
   player.trail.length = 0;
 }
 
@@ -459,7 +461,7 @@ function update(dt, input){
   // ---------- melee attack ----------
   if(player.attackCooldownTimer > 0) player.attackCooldownTimer -= dt;
   if(input.attackPressed && !player.isDashing && player.meleeCharges > 0 && player.attackCooldownTimer <= 0){
-    startAttack();
+    startAttack(input);
   }
   if(player.isAttacking){
     player.attackTimer -= dt;
@@ -488,9 +490,12 @@ function update(dt, input){
   // ---------- horizontal movement ----------
   if(player.attackLungeTimer > 0){
     // forced velocity for a fixed window so the swing always covers exactly
-    // TUNE.meleeLungeDistance, regardless of accel/decel or current speed
+    // TUNE.meleeLungeDistance, regardless of accel/decel or current speed --
+    // now follows the full 8-directional aim, not just left/right
     player.attackLungeTimer -= dt;
-    player.vx = player.attackFacing * (TUNE.meleeLungeDistance / TUNE.meleeLungeDuration);
+    const lungeSpeed = TUNE.meleeLungeDistance / TUNE.meleeLungeDuration;
+    player.vx = player.attackDirX * lungeSpeed;
+    player.vy = player.attackDirY * lungeSpeed;
   } else if(!player.isDashing){
     const accel = onGround ? TUNE.groundAccel : TUNE.airAccel;
     const decel = onGround ? TUNE.groundDecel : TUNE.airDecel;
@@ -728,26 +733,53 @@ function endFreeze(){
 }
 
 // ---------------------------------------------------------------------
-// MELEE ATTACK -- a ")"-shaped swipe (mirrors to "(" when facing left).
-// Reach is 1.5x the character on both axes: the curve spans 1.5x the
-// character's height vertically and bulges 1.5x the character's width
-// out in front. getMeleeHitboxPoints() samples that curve and is what
-// checkEnemyHits() sweeps against for enemy collisions.
+// MELEE ATTACK -- an 8-directional ")"-shaped swipe. Aim is snapped to the
+// nearest of 8 directions from whatever movement input is held when the
+// swing starts (same snapping dash uses), falling back to current facing
+// when neutral. The curve always bulges 1.5x outward along the swing
+// direction and spans 1.5x perpendicular to it, so a left/right swing
+// looks like the original horizontal ")" / "(" and an up/down (or diagonal)
+// swing rotates that same shape to match. getMeleeHitboxPoints() samples
+// the curve and is what checkEnemyHits() sweeps against for enemy hits.
 // ---------------------------------------------------------------------
-function startAttack(){
+function startAttack(input){
+  // aim the swing the same way dashing aims: whatever direction is held
+  // snaps to the nearest of 8 directions, and a neutral stick/keys just
+  // swings the way the player is already facing.
+  let dx = input ? input.moveX : 0;
+  let dy = input ? input.moveY : 0;
+  if(Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15){
+    dx = player.facing; dy = 0;
+  } else {
+    const angle = Math.atan2(dy, dx);
+    const snapped = Math.round(angle / (Math.PI/4)) * (Math.PI/4);
+    dx = Math.cos(snapped); dy = Math.sin(snapped);
+  }
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len; dy /= len;
+
   player.isAttacking = true;
   player.attackTimer = TUNE.meleeDuration;
   player.attackCooldownTimer = TUNE.meleeCooldown;
   player.meleeCharges -= 1;
+  player.attackDirX = dx;
+  player.attackDirY = dy;
+  if(Math.abs(dx) > 0.01) player.facing = dx > 0 ? 1 : -1;
   player.attackFacing = player.facing;
 
   // forward lunge covering exactly 1/3 of a dash's travel distance, held
   // for a fixed short window (see the horizontal movement block in update)
   player.attackLungeTimer = TUNE.meleeLungeDuration;
 
-  // quick anticipation stretch toward the swing direction
-  player.scaleX = 1.22;
-  player.scaleY = 0.85;
+  // quick anticipation stretch toward the swing direction -- stretched
+  // along whichever axis the swing mostly travels
+  if(Math.abs(dy) > Math.abs(dx)){
+    player.scaleX = 0.85;
+    player.scaleY = 1.22;
+  } else {
+    player.scaleX = 1.22;
+    player.scaleY = 0.85;
+  }
 
   addShake(3, 0.06);
 }
@@ -806,14 +838,31 @@ function bouncePlayerOffEnemy(e){
 function getMeleeGeometry(){
   const cx = player.x + player.w/2;
   const cy = player.y + player.h/2;
-  const facing = player.attackFacing;
-  const vertHalf = player.h * (TUNE.meleeRangeMult / 2); // 1.5x height, split above/below center
-  const bulge = player.w * TUNE.meleeRangeMult;          // 1.5x width, reaching outward
-  const frontX = cx + facing * (player.w/2);
+  const w = player.w, h = player.h;
+
+  const dx = player.attackDirX, dy = player.attackDirY;
+  // perpendicular to the swing direction (fixed 90° rotation) -- this is
+  // the axis the curve's two "wingtips" sit on either side of
+  const perpX = -dy, perpY = dx;
+
+  // distance from center to the character's edge along the swing
+  // direction, treating the body as an ellipse with half-width/half-height
+  // radii -- this is what made the old horizontal-only version use w/2
+  // as its front offset, generalized to any of the 8 directions
+  const halfForward = Math.hypot((w/2)*dx, (h/2)*dy);
+  // and the matching perpendicular half-extent, using the swapped axis
+  // (so an up/down swing sweeps as wide as a left/right swing sweeps tall)
+  const perpHalf = Math.hypot((h/2)*dx, (w/2)*dy) * TUNE.meleeRangeMult;
+  // total forward reach beyond that edge point
+  const reach = 2 * halfForward * TUNE.meleeRangeMult;
+
+  const frontX = cx + dx*halfForward;
+  const frontY = cy + dy*halfForward;
+
   return {
-    p0: { x: frontX, y: cy - vertHalf },
-    p1: { x: frontX + facing*bulge, y: cy },
-    p2: { x: frontX, y: cy + vertHalf }
+    p0: { x: frontX + perpX*perpHalf, y: frontY + perpY*perpHalf },
+    p1: { x: frontX + dx*reach,       y: frontY + dy*reach },
+    p2: { x: frontX - perpX*perpHalf, y: frontY - perpY*perpHalf }
   };
 }
 
