@@ -32,6 +32,34 @@
 
   <div class="title">DRIFT<br><b>// movement test</b></div>
 
+  <button id="lobbyToggle" class="lobby-toggle" type="button">MULTIPLAYER</button>
+
+  <div id="lobbyPanel" class="lobby-panel hidden">
+    <div class="lobby-tabs">
+      <button class="lobby-tab active" data-tab="host" type="button">HOST</button>
+      <button class="lobby-tab" data-tab="join" type="button">JOIN</button>
+    </div>
+
+    <div class="lobby-tab-content" id="tabHost">
+      <p class="lobby-copy">Start a room and send the key below to a friend.</p>
+      <button id="hostBtn" class="lobby-action" type="button">START HOSTING</button>
+      <div id="hostKeyWrap" class="key-wrap hidden">
+        <div class="key-label">SHARE THIS KEY</div>
+        <div class="key-value" id="hostKeyValue">——————</div>
+        <button id="copyKeyBtn" class="lobby-action small" type="button">COPY</button>
+      </div>
+    </div>
+
+    <div class="lobby-tab-content hidden" id="tabJoin">
+      <p class="lobby-copy">Enter the key a friend is hosting with.</p>
+      <input id="joinKeyInput" class="key-input" placeholder="HOST KEY" maxlength="10" autocomplete="off" spellcheck="false">
+      <button id="joinBtn" class="lobby-action" type="button">CONNECT</button>
+    </div>
+
+    <div class="lobby-status" id="lobbyStatus">not connected</div>
+    <button id="disconnectBtn" class="lobby-action small hidden" type="button">DISCONNECT</button>
+  </div>
+
   <div class="hint">
     <b>KEYBOARD</b> — A/D move · W/Space jump (hold for height) · Shift/J dash (WASD sets direction) · K or click melee (WASD/arrows aim the swing) · F air‑stall · S fast‑fall<br>
     <b>CONTROLLER</b> — left stick move/aim · A/Cross jump · X/Square or RB dash · B/Circle or RT melee (stick aims the swing) · Y/Triangle or LT air‑stall
@@ -40,6 +68,7 @@
   <div id="gpBadge" class="gp-badge">no controller connected</div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

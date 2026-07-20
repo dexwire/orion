@@ -146,11 +146,19 @@ function updateEnemies(dt){
 // INPUT — unified keyboard + gamepad, edge-triggered where needed
 // =====================================================================
 const keyState = {};
+function isTypingTarget(el){
+  const tag = el && el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA';
+}
 window.addEventListener('keydown', e => {
+  if(isTypingTarget(e.target)) return; // let the lobby key field type normally
   keyState[e.key.toLowerCase()] = true;
   if(e.key === ' ') e.preventDefault();
 });
-window.addEventListener('keyup', e => { keyState[e.key.toLowerCase()] = false; });
+window.addEventListener('keyup', e => {
+  if(isTypingTarget(e.target)) return;
+  keyState[e.key.toLowerCase()] = false;
+});
 
 const JUMP_KEYS = [' ', 'w', 'arrowup'];
 const DASH_KEYS = ['shift', 'j'];
@@ -163,9 +171,12 @@ const DOWN_KEYS = ['s', 'arrowdown'];
 
 function anyKey(list){ return list.some(k => keyState[k]); }
 
-// mouse click also throws a melee swing
+// mouse click also throws a melee swing (but not when clicking the lobby UI)
 let mouseAttackHeld = false;
-window.addEventListener('mousedown', () => { mouseAttackHeld = true; });
+window.addEventListener('mousedown', e => {
+  if(e.target.closest && e.target.closest('#lobbyPanel, #lobbyToggle')) return;
+  mouseAttackHeld = true;
+});
 window.addEventListener('mouseup', () => { mouseAttackHeld = false; });
 
 const gpBadge = document.getElementById('gpBadge');
@@ -287,6 +298,23 @@ const player = {
 
   trail: [],       // afterimages while dashing
   hue: 195,
+};
+
+// The other peer, in a 2-player session: never simulated locally (no
+// physics, no gravity, no collision) -- purely a display of the last state
+// their machine broadcast to us, smoothed so network jitter doesn't read
+// as stutter. See the PEER-TO-PEER MULTIPLAYER section near the bottom of
+// this file for why it's built this way.
+const remoteGhost = {
+  active: false, seeded: false,
+  x: 0, y: 0, targetX: 0, targetY: 0,
+  w: PLAYER_W, h: PLAYER_H,
+  vx: 0, vy: 0, facing: 1,
+  scaleX: 1, scaleY: 1,
+  isDashing: false, dashDirX: 1, dashDirY: 0,
+  isFrozen: false,
+  isAttacking: false, attackTimer: 0, attackDirX: 1, attackDirY: 0,
+  lastUpdate: 0,
 };
 
 function resetPlayer(){
@@ -835,12 +863,13 @@ function bouncePlayerOffEnemy(e){
       color: burstColor, grav: 0 });
 }
 
-function getMeleeGeometry(){
-  const cx = player.x + player.w/2;
-  const cy = player.y + player.h/2;
-  const w = player.w, h = player.h;
+function getMeleeGeometry(actor){
+  actor = actor || player;
+  const cx = actor.x + actor.w/2;
+  const cy = actor.y + actor.h/2;
+  const w = actor.w, h = actor.h;
 
-  const dx = player.attackDirX, dy = player.attackDirY;
+  const dx = actor.attackDirX, dy = actor.attackDirY;
   // perpendicular to the swing direction (fixed 90° rotation) -- this is
   // the axis the curve's two "wingtips" sit on either side of
   const perpX = -dy, perpY = dx;
@@ -939,6 +968,269 @@ function updateHud(){
   }
   const speed = Math.hypot(player.vx, player.vy);
   speedEl.textContent = Math.round(speed) + ' px/s';
+}
+
+// =====================================================================
+// PEER-TO-PEER MULTIPLAYER (PeerJS / WebRTC)
+// ---------------------------------------------------------------------
+// Design goal: no "host advantage". The player who clicks HOST only
+// plays a special role during signaling -- their key is just a PeerJS
+// ID the other browser dials to open a direct WebRTC data channel.
+// Once that channel is open, host and joiner are functionally
+// identical:
+//
+//   * Self-authoritative movement. Each machine simulates its OWN
+//     player locally with the exact same physics code (TUNE, update(),
+//     moveAndCollide()) no matter which side opened the room. Nobody's
+//     input has to round-trip through the other machine before it
+//     takes effect, so neither side feels input lag on their own
+//     character -- the usual asymmetry where "the host feels instant,
+//     the joiner feels delayed" doesn't exist, because there's no
+//     simulating authority to wait on in the first place.
+//   * The OTHER player is never simulated locally, only displayed.
+//     Their machine is the sole authority over their own position, so
+//     there's no collision/position dispute for anyone to win. We just
+//     render their last broadcast state (remoteGhost), smoothed.
+//   * Both directions of the data channel use identical settings --
+//     same unreliable/unordered transport, same send rate, same
+//     smoothing constant -- so whichever peer opened the room doesn't
+//     get a cleaner or faster feed of the other. It's symmetric both
+//     ways.
+//   * The "host" label disappears from gameplay entirely after
+//     connecting; nothing past attachConnection() branches on role.
+//
+// Known trade-off: enemies/pinatas are simulated independently on each
+// machine (deterministic bobbing/patrol, nothing to sync) rather than
+// shared, so hit timing on them is per-player rather than agreed-upon --
+// an acceptable simplification for a 1v1 movement prototype with no
+// shared win condition.
+// =====================================================================
+
+let peer = null;
+let conn = null;
+let netConnected = false;
+let lastRttMs = null;
+
+const lobbyToggle = document.getElementById('lobbyToggle');
+const lobbyPanel = document.getElementById('lobbyPanel');
+const lobbyTabs = document.querySelectorAll('.lobby-tab');
+const tabHost = document.getElementById('tabHost');
+const tabJoin = document.getElementById('tabJoin');
+const hostBtn = document.getElementById('hostBtn');
+const hostKeyWrap = document.getElementById('hostKeyWrap');
+const hostKeyValue = document.getElementById('hostKeyValue');
+const copyKeyBtn = document.getElementById('copyKeyBtn');
+const joinKeyInput = document.getElementById('joinKeyInput');
+const joinBtn = document.getElementById('joinBtn');
+const lobbyStatusEl = document.getElementById('lobbyStatus');
+const disconnectBtn = document.getElementById('disconnectBtn');
+
+lobbyToggle.addEventListener('click', () => {
+  lobbyPanel.classList.toggle('hidden');
+});
+
+lobbyTabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    lobbyTabs.forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    const which = tab.dataset.tab;
+    tabHost.classList.toggle('hidden', which !== 'host');
+    tabJoin.classList.toggle('hidden', which !== 'join');
+  });
+});
+
+hostBtn.addEventListener('click', () => {
+  hostBtn.disabled = true;
+  startHost();
+});
+
+joinBtn.addEventListener('click', () => {
+  const key = joinKeyInput.value.trim();
+  if(!key) return;
+  joinBtn.disabled = true;
+  joinHost(key);
+});
+
+copyKeyBtn.addEventListener('click', () => {
+  const key = hostKeyValue.textContent;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(key).catch(() => {});
+  }
+  copyKeyBtn.textContent = 'COPIED';
+  setTimeout(() => { copyKeyBtn.textContent = 'COPY'; }, 1200);
+});
+
+disconnectBtn.addEventListener('click', () => {
+  teardownNet();
+});
+
+function setLobbyStatus(text){ lobbyStatusEl.textContent = text; }
+
+// short, unambiguous room key -- excludes 0/O/1/I/L so it's easy to read
+// and retype by hand
+function generateRoomKey(){
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for(let i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return 'DR-' + s;
+}
+
+function startHost(){
+  teardownNet(false);
+  const key = generateRoomKey();
+  setLobbyStatus('opening room…');
+  peer = new Peer(key);
+
+  peer.on('open', id => {
+    hostKeyWrap.classList.remove('hidden');
+    hostKeyValue.textContent = id;
+    setLobbyStatus('waiting for a player to join…');
+  });
+  peer.on('connection', c => {
+    if(conn){ c.close(); return; } // one opponent at a time in this prototype
+    attachConnection(c);
+  });
+  peer.on('error', err => {
+    setLobbyStatus('error: ' + err.type);
+    hostBtn.disabled = false;
+  });
+}
+
+function joinHost(key){
+  teardownNet(false);
+  setLobbyStatus('connecting…');
+  peer = new Peer();
+
+  peer.on('open', () => {
+    // reliable:false -> unordered/unreliable data channel, same as the
+    // host side uses for its outgoing state packets: a dropped position
+    // update just gets superseded by the next one a few ms later, which
+    // matters far less than piling up latency waiting for retransmits
+    const c = peer.connect(key.trim().toUpperCase(), { reliable: false });
+    attachConnection(c);
+  });
+  peer.on('error', err => {
+    setLobbyStatus('error: ' + err.type);
+    joinBtn.disabled = false;
+  });
+}
+
+function attachConnection(c){
+  conn = c;
+  conn.on('open', () => {
+    netConnected = true;
+    remoteGhost.active = false;
+    remoteGhost.seeded = false;
+    setLobbyStatus('connected');
+    lobbyToggle.classList.add('connected');
+    disconnectBtn.classList.remove('hidden');
+    hostBtn.disabled = false;
+    joinBtn.disabled = false;
+  });
+  conn.on('data', handleNetData);
+  conn.on('close', handleNetClose);
+  conn.on('error', handleNetClose);
+}
+
+function handleNetClose(){
+  if(!netConnected) return;
+  netConnected = false;
+  conn = null;
+  remoteGhost.active = false;
+  lobbyToggle.classList.remove('connected');
+  disconnectBtn.classList.add('hidden');
+  setLobbyStatus('opponent disconnected');
+}
+
+function teardownNet(updateUI){
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+  netConnected = false;
+  remoteGhost.active = false;
+  if(updateUI !== false){
+    lobbyToggle.classList.remove('connected');
+    disconnectBtn.classList.add('hidden');
+    hostKeyWrap.classList.add('hidden');
+    setLobbyStatus('not connected');
+    hostBtn.disabled = false;
+    joinBtn.disabled = false;
+  }
+}
+
+function handleNetData(msg){
+  if(!msg) return;
+
+  if(msg.t === 's'){
+    if(!remoteGhost.seeded){
+      // snap straight to the first known position instead of lerping in
+      // from wherever the ghost defaulted to
+      remoteGhost.x = msg.x;
+      remoteGhost.y = msg.y;
+      remoteGhost.seeded = true;
+    }
+    remoteGhost.targetX = msg.x;
+    remoteGhost.targetY = msg.y;
+    remoteGhost.vx = msg.vx; remoteGhost.vy = msg.vy;
+    remoteGhost.facing = msg.facing;
+    remoteGhost.scaleX = msg.sx; remoteGhost.scaleY = msg.sy;
+    remoteGhost.isDashing = msg.dash;
+    remoteGhost.dashDirX = msg.ddx; remoteGhost.dashDirY = msg.ddy;
+    remoteGhost.isFrozen = msg.frz;
+    remoteGhost.isAttacking = msg.atk;
+    remoteGhost.attackTimer = msg.atkT;
+    remoteGhost.attackDirX = msg.adx; remoteGhost.attackDirY = msg.ady;
+    remoteGhost.active = true;
+    remoteGhost.lastUpdate = performance.now();
+    return;
+  }
+
+  if(msg.t === 'ping'){
+    if(conn) try{ conn.send({ t: 'pong', ts: msg.ts }); }catch(e){}
+    return;
+  }
+
+  if(msg.t === 'pong'){
+    lastRttMs = Math.round(performance.now() - msg.ts);
+    if(netConnected) setLobbyStatus('connected · ' + lastRttMs + 'ms');
+    return;
+  }
+}
+
+// state broadcast: fixed-rate, independent of rendering framerate, and
+// identical in both directions regardless of host/joiner role
+setInterval(() => {
+  if(!conn || !netConnected) return;
+  try{
+    conn.send({
+      t: 's',
+      x: player.x, y: player.y, vx: player.vx, vy: player.vy,
+      facing: player.facing, sx: player.scaleX, sy: player.scaleY,
+      dash: player.isDashing, ddx: player.dashDirX, ddy: player.dashDirY,
+      frz: player.isFrozen,
+      atk: player.isAttacking, atkT: player.attackTimer,
+      adx: player.attackDirX, ady: player.attackDirY
+    });
+  }catch(e){}
+}, 40);
+
+// round-trip time check, same interval both directions
+setInterval(() => {
+  if(!conn || !netConnected) return;
+  try{ conn.send({ t: 'ping', ts: performance.now() }); }catch(e){}
+}, 2000);
+
+function updateRemoteGhost(dt){
+  if(!remoteGhost.active) return;
+  // symmetric smoothing constant -- identical on both peers, so neither
+  // side's view of the other is snappier or laggier by construction
+  const k = 1 - Math.pow(0.00002, dt);
+  remoteGhost.x = lerp(remoteGhost.x, remoteGhost.targetX, k);
+  remoteGhost.y = lerp(remoteGhost.y, remoteGhost.targetY, k);
+  // connection stalled (tab backgrounded, network drop) -- fade the ghost
+  // rather than leave it frozen mid-air forever
+  if(performance.now() - remoteGhost.lastUpdate > 4000){
+    remoteGhost.active = false;
+  }
 }
 
 // =====================================================================
@@ -1080,10 +1372,12 @@ function drawPlayerShape(px, py, scaleX, scaleY, facing, alpha, color){
   ctx.restore();
 }
 
-function drawMeleeArc(sx, sy){
-  if(!player.isAttacking) return;
+function drawMeleeArc(sx, sy, actor, color){
+  actor = actor || player;
+  color = color || '#b784ff';
+  if(!actor.isAttacking) return;
 
-  const elapsed = TUNE.meleeDuration - player.attackTimer;
+  const elapsed = TUNE.meleeDuration - actor.attackTimer;
   let alpha, widthMult;
   if(elapsed < TUNE.meleeActiveStart){
     alpha = elapsed / TUNE.meleeActiveStart;
@@ -1098,13 +1392,13 @@ function drawMeleeArc(sx, sy){
   }
   alpha = clamp(alpha, 0, 1);
 
-  const g = getMeleeGeometry();
+  const g = getMeleeGeometry(actor);
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = '#b784ff';
-  ctx.shadowColor = '#b784ff';
+  ctx.strokeStyle = color;
+  ctx.shadowColor = color;
   ctx.shadowBlur = 18 * widthMult;
-  ctx.lineWidth = player.w * 0.32 * widthMult;
+  ctx.lineWidth = actor.w * 0.32 * widthMult;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(g.p0.x - camera.x + sx, g.p0.y - camera.y + sy);
@@ -1117,9 +1411,23 @@ function drawMeleeArc(sx, sy){
   // hot inner core line for a "sharp edge" look
   ctx.strokeStyle = '#fbeaff';
   ctx.shadowBlur = 0;
-  ctx.lineWidth = player.w * 0.1 * widthMult;
+  ctx.lineWidth = actor.w * 0.1 * widthMult;
   ctx.stroke();
   ctx.restore();
+}
+
+function drawRemoteGhost(sx, sy){
+  if(!remoteGhost.active) return;
+
+  drawMeleeArc(sx, sy, remoteGhost, '#ffe08a');
+
+  let color = '#7dffb0';
+  if(remoteGhost.isFrozen) color = '#eafff2';
+  else if(remoteGhost.isDashing) color = '#ffe08a';
+  else if(remoteGhost.isAttacking) color = '#ff9ad1';
+
+  drawPlayerShape(remoteGhost.x - camera.x + sx, remoteGhost.y - camera.y + sy,
+                   remoteGhost.scaleX, remoteGhost.scaleY, remoteGhost.facing, 1, color);
 }
 
 function render(){
@@ -1129,6 +1437,7 @@ function render(){
   drawPlatforms(off.x, off.y);
   drawEnemies(off.x, off.y);
   drawParticles(off.x, off.y);
+  drawRemoteGhost(off.x, off.y);
 
   // dash afterimages
   for(const t of player.trail){
@@ -1153,8 +1462,9 @@ function render(){
 // =====================================================================
 let lastTime = performance.now();
 function loop(now){
-  let dt = Math.min(0.033, (now - lastTime) / 1000);
+  const rawDt = Math.min(0.033, (now - lastTime) / 1000);
   lastTime = now;
+  let dt = rawDt;
 
   const input = readInput();
 
@@ -1164,6 +1474,10 @@ function loop(now){
   }
 
   update(dt, input);
+  // the remote ghost is never subject to local hitstop -- it's a display
+  // of someone else's simulation, not ours, so it shouldn't stutter when
+  // WE land a hit locally
+  updateRemoteGhost(rawDt);
   render();
 
   requestAnimationFrame(loop);
