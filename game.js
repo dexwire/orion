@@ -59,17 +59,22 @@ const TUNE = {
   meleeDuration: 0.22,       // total swing time: windup -> active -> recovery
   meleeActiveStart: 0.03,    // hitbox turns on at this many seconds in
   meleeActiveEnd: 0.14,      // hitbox turns off at this many seconds in
-  meleeLunge: 260,           // forward velocity kick on swing for weight
+  meleeLungeDuration: 0.10,  // how long the forward lunge lasts
   meleeCooldown: 0.09,       // minimum gap between swings
   meleeRangeMult: 1.5,       // reach beyond the character, both axes
 
-  freezeRegenTime: 1.0,      // freeze charge regenerates this often, always ticking
+  freezeRegenTime: 2.0,      // freeze charge regenerates this often, always ticking
 
   enemyRadius: 26,
   bounceUpSpeed: 707,        // vertical bounce speed off an enemy (half the height of a single jump)
   bounceSideSpeed: 720,      // horizontal bounce speed, opposite the direction you were moving
   enemyHitCooldown: 0.35,    // brief invulnerability so one swing = one bounce, not several
 };
+
+// an attack lunges you forward 1/3 the distance a dash covers -- derived
+// here (rather than hardcoded) so it stays proportional if dash tuning ever
+// changes. "distance a dash covers" = dashSpeed sustained for dashDuration.
+TUNE.meleeLungeDistance = (TUNE.dashSpeed * TUNE.dashDuration) / 3;
 
 const PLAYER_W = 34;
 const PLAYER_H = 52;
@@ -97,21 +102,41 @@ const WORLD_BOTTOM = 1400; // fall past this -> respawn
 function findSpawn(){ return { x: 40, y: 400 }; }
 
 // =====================================================================
-// ENEMIES — floating, undying "pinatas" for practicing melee bounce combos.
-// Hitting one with a melee swing bounces the player up and away from it
-// (opposite their current horizontal motion), which chains nicely into
-// another jump/dash/swing -- the whole point is repeatable air combos.
+// ENEMIES — undying "pinatas" for practicing melee bounce combos. Hitting
+// one with a melee swing bounces the player up and away from it (opposite
+// their current horizontal motion), which chains nicely into another
+// jump/dash/swing -- the whole point is repeatable air combos.
+//
+// Two flavors:
+//   'floating' -- holds still, just bobs gently in place
+//   'flying'   -- patrols back and forth across a range, forcing you to
+//                 time the swing instead of just walking up to it
 // =====================================================================
 const enemies = [
-  { x: 2140, y: 380, baseY: 380, r: TUNE.enemyRadius, bobPhase: 0.0, hitCooldown: 0, hitFlash: 0 },
-  { x: 2675, y: 300, baseY: 300, r: TUNE.enemyRadius, bobPhase: 2.1, hitCooldown: 0, hitFlash: 0 },
-  { x: 3560, y: 420, baseY: 420, r: TUNE.enemyRadius, bobPhase: 4.2, hitCooldown: 0, hitFlash: 0 },
+  { type: 'floating', x: 2140, y: 380, baseY: 380, r: TUNE.enemyRadius, bobPhase: 0.0, hitCooldown: 0, hitFlash: 0 },
+  { type: 'floating', x: 2675, y: 300, baseY: 300, r: TUNE.enemyRadius, bobPhase: 2.1, hitCooldown: 0, hitFlash: 0 },
+  { type: 'floating', x: 3560, y: 420, baseY: 420, r: TUNE.enemyRadius, bobPhase: 4.2, hitCooldown: 0, hitFlash: 0 },
+
+  { type: 'flying', x: 1820, y: 470, baseY: 470, r: TUNE.enemyRadius,
+    bobPhase: 0.6, hitCooldown: 0, hitFlash: 0,
+    patrolMin: 1820, patrolMax: 2280, patrolSpeed: 140, patrolDir: 1 },
+  { type: 'flying', x: 3050, y: 520, baseY: 520, r: TUNE.enemyRadius,
+    bobPhase: 3.4, hitCooldown: 0, hitFlash: 0,
+    patrolMin: 3050, patrolMax: 3420, patrolSpeed: 170, patrolDir: -1 },
 ];
 
 function updateEnemies(dt){
   for(const e of enemies){
-    e.bobPhase += dt * 1.6;
-    e.y = e.baseY + Math.sin(e.bobPhase) * 14;
+    if(e.type === 'flying'){
+      e.bobPhase += dt * 3.2;
+      e.x += e.patrolDir * e.patrolSpeed * dt;
+      if(e.x > e.patrolMax){ e.x = e.patrolMax; e.patrolDir = -1; }
+      else if(e.x < e.patrolMin){ e.x = e.patrolMin; e.patrolDir = 1; }
+      e.y = e.baseY + Math.sin(e.bobPhase) * 22;
+    } else {
+      e.bobPhase += dt * 1.6;
+      e.y = e.baseY + Math.sin(e.bobPhase) * 14;
+    }
     if(e.hitCooldown > 0) e.hitCooldown -= dt;
     if(e.hitFlash > 0) e.hitFlash -= dt;
   }
@@ -254,6 +279,7 @@ const player = {
   attackTimer: 0,
   attackCooldownTimer: 0,
   attackFacing: 1,
+  attackLungeTimer: 0,
 
   scaleX: 1, scaleY: 1,
   squashVX: 0, squashVY: 0, // spring velocities for scale springs
@@ -274,6 +300,7 @@ function resetPlayer(){
   player.freezeRegenTimer = 0;
   player.meleeCharges = TUNE.meleeMaxCharges;
   player.isAttacking = false;
+  player.attackLungeTimer = 0;
   player.trail.length = 0;
 }
 
@@ -459,7 +486,12 @@ function update(dt, input){
   }
 
   // ---------- horizontal movement ----------
-  if(!player.isDashing){
+  if(player.attackLungeTimer > 0){
+    // forced velocity for a fixed window so the swing always covers exactly
+    // TUNE.meleeLungeDistance, regardless of accel/decel or current speed
+    player.attackLungeTimer -= dt;
+    player.vx = player.attackFacing * (TUNE.meleeLungeDistance / TUNE.meleeLungeDuration);
+  } else if(!player.isDashing){
     const accel = onGround ? TUNE.groundAccel : TUNE.airAccel;
     const decel = onGround ? TUNE.groundDecel : TUNE.airDecel;
     const maxSpeed = onGround ? TUNE.groundMaxSpeed : TUNE.airMaxSpeed;
@@ -642,6 +674,7 @@ function startDash(input){
   player.isDashing = true;
   player.dashTimer = TUNE.dashDuration;
   player.dashCharges -= 1;
+  player.attackLungeTimer = 0;
   player.vx = dx * TUNE.dashSpeed;
   player.vy = dy * TUNE.dashSpeed;
   if(dx !== 0) player.facing = dx > 0 ? 1 : -1;
@@ -698,8 +731,8 @@ function endFreeze(){
 // MELEE ATTACK -- a ")"-shaped swipe (mirrors to "(" when facing left).
 // Reach is 1.5x the character on both axes: the curve spans 1.5x the
 // character's height vertically and bulges 1.5x the character's width
-// out in front. No enemies yet, so this only renders + emits an active
-// hitbox window; getMeleeHitboxPoints() is there for future collision use.
+// out in front. getMeleeHitboxPoints() samples that curve and is what
+// checkEnemyHits() sweeps against for enemy collisions.
 // ---------------------------------------------------------------------
 function startAttack(){
   player.isAttacking = true;
@@ -708,9 +741,9 @@ function startAttack(){
   player.meleeCharges -= 1;
   player.attackFacing = player.facing;
 
-  // forward lunge for weight, clamped so it doesn't overpower dash speeds
-  player.vx = clamp(player.vx + player.facing * TUNE.meleeLunge,
-                     -TUNE.dashSpeed, TUNE.dashSpeed);
+  // forward lunge covering exactly 1/3 of a dash's travel distance, held
+  // for a fixed short window (see the horizontal movement block in update)
+  player.attackLungeTimer = TUNE.meleeLungeDuration;
 
   // quick anticipation stretch toward the swing direction
   player.scaleX = 1.22;
@@ -746,6 +779,7 @@ function bouncePlayerOffEnemy(e){
   const dirX = Math.abs(player.vx) > 20 ? -Math.sign(player.vx) : -player.facing;
 
   player.isDashing = false;
+  player.attackLungeTimer = 0;
   player.vx = dirX * TUNE.bounceSideSpeed;
   player.vy = -TUNE.bounceUpSpeed;
   if(dirX !== 0) player.facing = dirX > 0 ? 1 : -1;
@@ -761,11 +795,12 @@ function bouncePlayerOffEnemy(e){
   player.scaleX = 0.7;
   player.scaleY = 1.35;
 
+  const burstColor = e.type === 'flying' ? '#7fd6ff' : '#ff6b57';
   addShake(7, 0.12);
   addHitstop(0.045);
   spawnParticles(20, e.x, e.y,
     { spread: Math.PI*2, minSpeed: 80, maxSpeed: 260, life: 0.32, size: 3,
-      color: '#ff6b57', grav: 0 });
+      color: burstColor, grav: 0 });
 }
 
 function getMeleeGeometry(){
@@ -907,18 +942,32 @@ function drawEnemies(sx, sy){
     const flash = e.hitFlash > 0 ? e.hitFlash/0.18 : 0;
     const pulse = 1 + Math.sin(e.bobPhase*1.3)*0.06;
     const r = e.r * pulse * (1 + flash*0.35);
+    const baseColor = e.type === 'flying' ? '#7fd6ff' : '#ff6b57';
 
     ctx.save();
 
-    // faint tether ring so it reads as "floating in place"
-    ctx.strokeStyle = 'rgba(255,107,87,0.18)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(x, e.baseY - camera.y + sy + e.r*1.6, r*0.9, r*0.32, 0, 0, Math.PI*2);
-    ctx.stroke();
+    if(e.type === 'flying'){
+      // flapping wings, quicker than the body bob, to read as airborne motion
+      const flap = Math.sin(e.bobPhase*4) * r*0.9;
+      ctx.strokeStyle = 'rgba(127,214,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - r*0.6, y);
+      ctx.lineTo(x - r*1.5, y - flap);
+      ctx.moveTo(x + r*0.6, y);
+      ctx.lineTo(x + r*1.5, y - flap);
+      ctx.stroke();
+    } else {
+      // faint tether ring so it reads as "floating in place"
+      ctx.strokeStyle = 'rgba(255,107,87,0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(x, e.baseY - camera.y + sy + e.r*1.6, r*0.9, r*0.32, 0, 0, Math.PI*2);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = flash > 0 ? '#fff5f2' : '#ff6b57';
-    ctx.shadowColor = '#ff6b57';
+    ctx.fillStyle = flash > 0 ? '#fff5f2' : baseColor;
+    ctx.shadowColor = baseColor;
     ctx.shadowBlur = 20 + flash*24;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI*2);
