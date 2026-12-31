@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>Viewer</title>
+<style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+<script type="module">
+// Looks at one spot of a world or a dungeon: ?seed=&at=x,y,z&to=x,y,z, or &kind=crystal for a dungeon, or &top for all of it from above.
+import * as THREE from 'three';
+import { createPost } from '../src/art/post.js';
+import { createLand } from '../src/world/land.js';
+import { createDungeon } from '../src/world/dungeon.js';
+import { createLandView } from '../src/view/land.js';
+import { createCaveView } from '../src/view/cave.js';
+window.onerror = (m) => { window.failed = String(m); };
+window.addEventListener('unhandledrejection', (e) => { window.failed = String(e.reason?.stack ?? e.reason); });
+const q = new URLSearchParams(location.search), canvas = document.querySelector('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true);
+renderer.setSize(innerWidth, innerHeight, false);
+const post = createPost(renderer); post.resize(innerWidth, innerHeight, 1);
+const t0 = performance.now(), kind = q.get('kind'), seed = q.get('seed') ?? 'alpha';
+const zone = kind ? createDungeon(seed, { id: 'd0', kind, level: Number(q.get('level') ?? 2), name: kind, out: {} }) : createLand(seed);
+const t1 = performance.now(), view = kind ? createCaveView(renderer, zone) : createLandView(renderer, zone);
+window.zone = zone; window.took = [t1 - t0, performance.now() - t1];
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 900);
+window.shot = (at, to, far) => {
+  camera.position.set(...at); camera.lookAt(...to); view.update(3);
+  view.prepare(camera, { x: to[0], y: to[1], z: to[2] }, 1, innerHeight);
+  if (far) { view.scene.fog.near = 1e4; view.scene.fog.far = 1e5; view.sky.visible = false; view.scene.traverse((o) => { o.frustumCulled = false; }); }
+  post.view(0, 0, innerWidth, innerHeight); renderer.clear(); renderer.render(view.scene, camera); post.show();
+  return renderer.info.render;
+};
+window.ready = true;
+</script>
