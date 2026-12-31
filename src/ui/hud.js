@@ -2,20 +2,19 @@
 import * as THREE from 'three';
 import { ELEMENTS, MOVES } from '../rules/moves.js';
 import { RARE, SLOTS, itemLines } from '../rules/hero.js';
-import { icon } from './icons.js';
+import { icon, moveIcon } from './icons.js';
 import { drawMap } from './map.js';
 import { ROLES } from '../play/people.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-export const pathIcon = (id) => icon(id === 'dive' ? 'mag.storm' : id.split('.').slice(0, 2).join('.'));
 
 export function createHud({ input, net, audio }) {
   const $ = (s) => document.querySelector(s), hud = $('#hud'), toasts = $('#toasts'), v = new THREE.Vector3(); let game = null, panels = null;
   // The deck, after the one in the Dungeon game: a low arch of discs with the bars below. Triggers outside, bumpers inside, both bumpers in the middle, the rest above.
-  const DISCS = { s0: [52, 142, 27], s1: [142, 112, 29], s3: [250, 96, 40], s2: [358, 112, 29], attack: [448, 142, 27], s4: [193, 32, 24], dash: [307, 32, 24] };
-  const JOIN = 'M171 110C178 104 183 114 190 108S202 102 210 102M290 102L300 98L304 111L316 101L320 113L329 109';
+  const DISCS = { s0: [46, 78, 25], s1: [122, 66, 27], s3: [250, 56, 33], s2: [378, 66, 27], attack: [454, 78, 25], s4: [187, 34, 21], dash: [313, 34, 21] };
+  const JOIN = 'M150 66C160 60 166 72 175 65S194 60 215 60M285 60L303 57L307 70L322 60L326 72L350 66';
   hud.innerHTML = `<div id="party"></div><div id="corner"><button type="button" class="bare" data-open="map" aria-label="Map"><canvas id="mini" width="260" height="260"></canvas></button><p id="where"></p></div><div id="task"></div>
-    <div id="deck"><div id="buffs"></div><svg viewBox="0 0 500 186" aria-hidden="true"></svg><div id="belt"><button type="button" class="orb potion" data-tap="potion" data-key="potion" aria-label="Drink a potion">${icon('cra.alchemy')}<b></b><kbd></kbd></button>
+    <div id="deck"><div id="buffs"></div><svg viewBox="0 0 500 118" aria-hidden="true"></svg><div id="belt"><button type="button" class="orb potion" data-tap="potion" data-key="potion" aria-label="Drink a potion">${icon('cra.alchemy')}<b></b><kbd></kbd></button>
       <div id="bars"><div class="life hp"><s></s><i></i><b></b></div><div class="life mp" hidden><i></i><b></b></div><div class="life breath" hidden><i></i></div><div class="life wind" hidden><i></i></div></div>
       <button type="button" class="orb xp" data-open="tree" aria-label="Learn">${icon('start')}<b></b><kbd></kbd></button></div></div>
     <div id="near" hidden></div><div id="plates"></div><div id="numbers"></div><div id="boss" hidden><p></p><div class="life"><s></s><i></i></div></div><div id="big"></div><div id="hurt"></div><div id="fallen" hidden></div><div id="touch"></div>`;
@@ -28,8 +27,8 @@ export function createHud({ input, net, audio }) {
   function deal() {
     const hero = net.hero, me = game?.me; if (!hero || !me) return; const text = JSON.stringify([hero.slots, input.device, me.weapon, me.has('dash'), me.has('dive')]); if (text === shownDeck) return; shownDeck = text; was = {};
     const on = { attack: { pic: icon(me.weapon < 2 ? 'wpn.melee' : 'wpn.ranged'), color: ['#dfe6ee', '#dfe6ee', '#e8b86a', '#8ac8ff'][me.weapon] } };
-    hero.slots.forEach((id, i) => { if (id) on[`s${i}`] = { id, pic: pathIcon(id), color: ELEMENTS[MOVES.get(id).el][0] }; }); if (!on.s4 && me.has('dive')) on.s4 = { id: 'dive', pic: icon('mag.storm'), color: ELEMENTS.storm[0] }; if (me.has('dash')) on.dash = { pic: icon('dex.mobility'), color: '#a8e4ff' };
-    const disc = ([k, [x, y, r]]) => { const d = on[k]; if (!d) return k === 'dash' || k === 's4' ? '' : `<g class="none" transform="translate(${x} ${y})"><circle r="${r - 3}"/></g>`; const name = input.name(k), w = Math.max(24, 13 + name.length * 6.6), p = r * 1.16; return `<g class="disc" data-key="${k}" style="--c:${d.color}" transform="translate(${x} ${y})"><g class="body"><circle class="glow" r="${r + 10}"/><circle class="base" r="${r}"/><circle class="shine" r="${r}"/>${d.pic.replace('<svg class="icon"', `<svg class="pic" x="${-p / 2}" y="${-p / 2 - 1}" width="${p}" height="${p}"`)}<circle class="wait" r="${r / 2}" stroke-width="${r}" pathLength="100" transform="rotate(-90) scale(1 -1)"/><circle class="ring" r="${r}"/><circle class="fill" r="${r + 4.5}" pathLength="100" transform="rotate(-90)"/><text class="secs" y="7"></text><g class="key" transform="translate(0 ${r + 1})"><rect x="${-w / 2}" y="-8.5" width="${w}" height="17" rx="8.5"/><text y="4.2">${esc(name)}</text></g></g></g>`; };
+    hero.slots.forEach((id, i) => { if (id) on[`s${i}`] = { id, pic: moveIcon(id, MOVES.get(id)), color: ELEMENTS[MOVES.get(id).el][0] }; }); if (!on.s4 && me.has('dive')) on.s4 = { id: 'dive', pic: icon('mag.storm'), color: ELEMENTS.storm[0] }; if (me.has('dash')) on.dash = { pic: icon('dex.mobility'), color: '#a8e4ff' };
+    const disc = ([k, [x, y, r]]) => { const d = on[k]; if (!d) return k === 'dash' || k === 's4' ? '' : `<g class="none" transform="translate(${x} ${y})"><circle r="9"/></g>`; const name = input.name(k), w = Math.max(24, 13 + name.length * 6.6), p = r * 1.16; return `<g class="disc" data-key="${k}" style="--c:${d.color}" transform="translate(${x} ${y})"><g class="body"><circle class="glow" r="${r + 10}"/><circle class="base" r="${r}"/><circle class="shine" r="${r}"/>${d.pic.replace('<svg class="icon"', `<svg class="pic" x="${-p / 2}" y="${-p / 2 - 1}" width="${p}" height="${p}"`)}<circle class="wait" r="${r / 2}" stroke-width="${r}" pathLength="100" transform="rotate(-90) scale(1 -1)"/><circle class="ring" r="${r}"/><circle class="fill" r="${r + 4.5}" pathLength="100" transform="rotate(-90)"/><text class="secs" y="7"></text><g class="key" transform="translate(0 ${r + 1})"><rect x="${-w / 2}" y="-8.5" width="${w}" height="17" rx="8.5"/><text y="4.2">${esc(name)}</text></g></g></g>`; };
     arch.innerHTML = `<defs><radialGradient id="shine" cy=".8" r=".85"><stop stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${on.s1 && on.s2 && on.s3 ? `<path class="join" d="${JOIN}"/>` : ''}${Object.entries(DISCS).map(disc).join('')}`;
     discs = [...arch.querySelectorAll('.disc')].map((g) => ({ g, k: g.dataset.key, id: on[g.dataset.key].id, m: MOVES.get(on[g.dataset.key].id), wait: g.querySelector('.wait'), fill: g.querySelector('.fill'), secs: g.querySelector('.secs') }));
     life('.potion kbd').textContent = input.name('potion'); life('.xp kbd').textContent = input.name('tree'); touch();
@@ -37,7 +36,7 @@ export function createHud({ input, net, audio }) {
   }
   function touch() {
     const t = $('#touch'), me = game.me, hero = net.hero, b = (key, pic, cls = '', color = '') => `<button type="button" class="${cls}" data-hold="${key}" aria-label="${key}" style="--c:${color || '#dfe6ee'}">${pic}</button>`; if (input.device !== 'touch') { t.innerHTML = ''; return; }
-    t.innerHTML = `${b('attack', icon(me.weapon < 2 ? 'wpn.melee' : 'wpn.ranged'), 'big')}${b('jump', icon('dex.mobility'))}${me.has('dash') ? b('dash', icon('quick'), '', '#a8e4ff') : ''}${hero.slots.map((id, i) => (id ? b(`s${i}`, pathIcon(id), '', ELEMENTS[MOVES.get(id).el][0]) : '')).join('')}${me.has('lock') ? b('lock', icon('dex.precision'), 'small') : ''}<nav>${[['bag', 'con.armor', 'Bag'], ['pause', 'cra.gadgets', 'Menu']].map(([k, i, n]) => `<button type="button" data-open="${k}" aria-label="${n}">${icon(i)}</button>`).join('')}</nav>`;
+    t.innerHTML = `${b('attack', icon(me.weapon < 2 ? 'wpn.melee' : 'wpn.ranged'), 'big')}${b('jump', icon('dex.mobility'))}${me.has('dash') ? b('dash', icon('quick'), '', '#a8e4ff') : ''}${hero.slots.map((id, i) => (id ? b(`s${i}`, moveIcon(id, MOVES.get(id)), '', ELEMENTS[MOVES.get(id).el][0]) : '')).join('')}${me.has('lock') ? b('lock', icon('dex.precision'), 'small') : ''}<nav>${[['bag', 'con.armor', 'Bag'], ['pause', 'cra.gadgets', 'Menu']].map(([k, i, n]) => `<button type="button" data-open="${k}" aria-label="${n}">${icon(i)}</button>`).join('')}</nav>`;
   }
   function drawDeck(me, hero, dt) {
     const most = me.stat('hp'), hp = Math.max(0, me.hp / most); bars('.hp', hp, `${Math.ceil(me.hp)}`); lag = hp > lag ? hp : lag + (hp - lag) * Math.min(1, dt * 3); life('.hp s').style.transform = `scaleX(${lag})`; set('low', hp < 0.3 && hp > 0, (v) => hud.classList.toggle('low', v));

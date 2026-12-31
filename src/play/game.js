@@ -126,7 +126,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   // ---------------------------------------------------------------- Every frame
   function loop() { stop?.(); let last = performance.now(), on = true; const tick = (now) => { if (!on) return; requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return; pace(dt); try { frame(dt); } catch (e) { console.error(e); if (++game.faults > 200) throw e; } }; game.faults = 0; stop = () => { on = false; }; requestAnimationFrame(tick); }
   /** Draws fewer pixels on a computer that cannot keep up. */
-  function pace(dt) { frames++; slow += (dt - slow) * 0.03; if (frames % 150 || !settings.adapt) return; const s = game.scale; if (slow > 0.026 && s > 0.55) game.scale = s * 0.85; else if (slow < 0.0125 && s < 1) game.scale = Math.min(1, s * 1.08); if (s !== game.scale) resize(); }
+  function pace(dt) { frames++; slow += (dt - slow) * 0.03; if (frames % 150 || !settings.adapt) return; const s = game.scale; if (slow > 0.026 && s > 0.55) game.scale = s * 0.85; else if (slow < 0.0125 && s < 1) game.scale = Math.min(1, s * 1.08); if (s !== game.scale) resize(); if (slow > 0.024 && game.scale < 0.75 && place && !place.thin) { place.thin = true; place.view.setGrass?.(0.35); } }
   function frame(dt) {
     if (!place) return; const { me, zone, view, effects, foes, people, folk, powers } = place, busy = ui.busy(), halt = busy && net.alone; input.open = busy; input.update(dt); ui.input(dt); if (!place) return; if (busy) input.still();
     if (!halt) {
@@ -147,6 +147,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function draw(dt) {
     const { me, zone, view, reticle } = place, l = game.locked; if (!ui.busy() || !net.alone) cam.update(dt, me, input, zone, l ? { x: l.x, y: l.y + l.tall * 0.55, z: l.z, id: l.id } : null);
     if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.min(2.2, 0.55 + l.tall * 0.3); const h = me.held, k = h ? (h.power >= 1 ? 'both' : ELEMENTS[h.m.el] && ['fire', 'rage', 'gold', 'poison'].includes(h.m.el) ? 'fire' : h.m.el === 'shadow' ? 'both' : 'bolt') : me.power1 > 0 && me.attackTime >= 0 ? (me.power1 >= 1 ? 'both' : 'bolt') : null; if (k) reticle.show(k, h ? h.power : me.power1); }
+    for (const list of [place.folk.all, place.foes.all(), place.people.list()]) for (const f of list) { const m = f.model; if (!m?.root.visible) continue; const on = Math.hypot(f.x - me.x, f.z - me.z) < 17; if (m.shades !== on) { m.shades = on; m.root.traverse((o) => { if (o.isMesh && (o.castShadow || o.shades)) { o.shades = true; o.castShadow = on; } }); } } // far away, shadows of people are not worth drawing
     for (const f of place.folk.all) if (f.model?.root.visible && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 1.5) f.model.root.visible = false; // someone right in front of the lens
     reticle.update(dt, time, l ? mark : null, !!l, camera); view.update(time); view.prepare(camera, me, dt, game.size[1]); post.view(0, 0, ...game.size); renderer.clear(); renderer.render(view.scene, camera); post.show();
   }

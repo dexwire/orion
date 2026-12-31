@@ -365,7 +365,7 @@ export function createFrame(renderer, { moodAt, first = 'meadow', deep = false }
   scene.add(fill, sun, sun.target, weather.points);
   const fresh = () => Object.fromEntries([...COLORS.map((k) => [k, MOODS[first][k].clone()]), ...NUMBERS.map((k) => [k, MOODS[first][k]]), ['snowing', 0], ['burning', 0], ['leaves', 0], ['dust', 0]]);
   const mood = fresh(), goal = fresh();
-  let started = false;
+  let started = false, turn = 0;
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right), centre = new THREE.Vector3();
   return {
     scene, time, mood, sun, weather, sky,
@@ -392,15 +392,19 @@ export function createFrame(renderer, { moodAt, first = 'meadow', deep = false }
       scene.environmentIntensity = mood.shine;
       sun.color.copy(mood.sun);
       sun.intensity = mood.power;
+      if (turn++ % 2 && dt < 0.03) { finish(); return; } // shadows are drawn every other time, which nobody sees
       // The shadow moves in whole texels, so its edges don't crawl.
       const texel = (REACH * 2) / 2048, a = Math.round((x * right.x + y * right.y + z * right.z) / texel) * texel, b = Math.round((x * up.x + y * up.y + z * up.z) / texel) * texel, c = x * SUN.x + y * SUN.y + z * SUN.z;
       centre.set(0, 0, 0).addScaledVector(right, a).addScaledVector(up, b).addScaledVector(SUN, c);
       sun.target.position.copy(centre);
       sun.position.copy(centre).addScaledVector(SUN, 60);
       renderer.shadowMap.needsUpdate = true;
-      const w = weather.uniforms;
-      w.uCentre.value.copy(camera.position);
-      w.uSnow.value = mood.snowing; w.uFire.value = mood.burning; w.uForest.value = mood.leaves; w.uSand.value = mood.dust; w.uPixels.value = pixels;
+      finish();
+      function finish() {
+        const w = weather.uniforms;
+        w.uCentre.value.copy(camera.position);
+        w.uSnow.value = mood.snowing; w.uFire.value = mood.burning; w.uForest.value = mood.leaves; w.uSand.value = mood.dust; w.uPixels.value = pixels;
+      }
     },
     dispose() {
       light.dispose(); sun.shadow.map?.dispose(); sun.dispose();
