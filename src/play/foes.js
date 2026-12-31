@@ -1,5 +1,5 @@
 // Foes and the helpers that fight for the hero. For every foe, the computer of one player near it does the thinking (its keeper). The others see where it is and what it winds up to do, and each one works out whether their own hero gets hit.
-import { createCharacter, loadLook } from '../art/character.js';
+import { createCharacter, loadLook, plainLook } from '../art/character.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { ELEMENTS } from '../rules/moves.js';
 import { foeById, hurtsOf, lookOf, membersOf } from '../rules/foes.js';
@@ -40,7 +40,7 @@ export function createFoes(w) {
     f.made = true;
     const put = (model) => { if (!foes.has(f.id) || foes.get(f.id) !== f) { model.dispose?.(); return; } f.model = model; model.root.scale.multiplyScalar(f.kindOf.scale ?? 1); scene.add(model.root); f.seen = 0; };
     if (f.kindOf.rock) { const boss = f.kindOf.boss ? f.type : null; put(createRockMonster(f.seed % 3, ROCKS[f.biome] ?? f.biome, boss)); if (boss) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; }
-    else { const look = lookOf(f.type, f.seed); f.weapon = look.weapon ?? 0; loadLook(look).then(() => put(createCharacter(look))).catch((e) => console.error(e)); }
+    else { const look = plainLook(lookOf(f.type, f.seed)); f.weapon = look.weapon ?? 0; loadLook(look).then(() => put(createCharacter(look))).catch((e) => console.error(e)); }
   }
   function retire(f) { if (f.model) { scene.remove(f.model.root); f.model.dispose?.(); } f.attack?.marks?.forEach((m) => m.end()); foes.delete(f.id); }
   function fall(f) { f.gone = 0.01; f.hp = 0; f.hearts = 0; f.down = f.stats.downTime; f.attack?.marks?.forEach((m) => m.end()); f.attack = null; const big = f.kindOf.boss ? 2.4 : f.kindOf.big ? 1.8 : 1; effects.crumble(f, ({ snow: 'ice', icecave: 'ice', volcano: 'fire', magma: 'fire', crypt: 'shadow', crystal: 'shadow', swamp: 'poison', shrooms: 'poison' })[f.biome] ?? 'gold', big); w.sound('crumble', f, { pitch: 1.2 / big ** 0.5 }); w.fallen(f); }
