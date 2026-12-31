@@ -7,10 +7,11 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 ## How it plays
 
 - **Heroes.** 24 creatures, with horns, ears, tails, hair, beards, colours and five sizes to mix. Looks change nothing about strength.
-- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (3 XP), charged attacks (4), wings (6), flight (10) and the storm dive (8) are learned. Target lock comes with some of the abilities.
+- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (8 XP), charged attacks (4), wings (6), flight (10) and the storm dive (8) are learned. Target lock comes with some of the abilities.
 - **The tree.** As in Classless: three choices at every step until you reach a path, and 1, 2, 3 and 5 XP for the abilities in it. 266 abilities work now, in 19 of the 69 paths. The others say that they are not open yet. Unlearning gives the XP back.
-- **The world.** Foes get stronger further away from town. Each dungeon has a lair that opens once its guards have fallen, with a boss and a chest inside.
+- **Dungeons.** Each dungeon has a lair that opens once its guards have fallen, with a boss and a chest inside.
 - **The town.** A smith, a trader, a hatter, a crier with bounties, and a steward who builds things for everyone in that world.
+- **The world.** The valley from Perimeter is the heart of every world, just as it was: seven regions, its villages, its caverns and the Sunken Tomb. Round it lies as much land again, made from the seed, with six more dungeons, three villages and ruins. Foes get stronger further away from town.
 - **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in town, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
 - **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
 - **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.

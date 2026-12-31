@@ -472,3 +472,9 @@ body[data-device='touch'] #boss { width: 34vw; left: 52%; }
 }
 @media (max-height: 34rem) { .panel.outside, .panel.maker { padding-block: 0.8rem; gap: 0.6rem; } .title { gap: 0.7rem; } .title h1 { font-size: 4rem; } .menu-list button { min-height: 2.6rem; font-size: 1.4rem; } .outside > .keys-help, .game .keys-help { display: none; } #where { font-size: 1rem; } #corner { width: 7rem; } #big { top: 12%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01s !important; } #numbers span { animation-duration: 0.85s !important; } }
+.maker header { flex-wrap: nowrap; }
+body[data-device='touch'] #task kbd { display: none; }
+@media (orientation: portrait) { #touch nav { top: 11rem; right: 1rem; } body[data-device='touch'] #deck { --w: min(13rem, 38vw); } .maker .sides button { padding-inline: 0.55rem; } }
+@media (max-height: 34rem) { .maker footer { flex-wrap: nowrap; align-items: center; } .maker footer input { flex: 1 1 8rem; min-width: 0; order: -1; } .maker footer button.main { flex: none; } .faces { grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); } .maker h2, .outside h2 { font-size: 2rem; } }
+.maker h2 { white-space: nowrap; }
+@media (orientation: portrait) { .maker h2 { font-size: 2rem; } .dice { white-space: nowrap; } #big { top: 27%; } }
