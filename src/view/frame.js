@@ -209,7 +209,7 @@ function createWeather(time) {
 }
 
 /** falls: { x, y, z, top } where lava pours down from a ceiling. */
-export function createLava({ pools, falls = [] }, time) {
+export function createLava({ pools, stream = [], falls = [] }, time) {
   const positions = [], index = [];
   for (const p of pools) {
     const start = positions.length / 3;
@@ -220,6 +220,11 @@ export function createLava({ pools, falls = [] }, time) {
       if (i) index.push(start, start + i + 1, start + i);
     }
   }
+  stream.forEach((s, i) => {
+    const a = stream[Math.max(0, i - 1)], b = stream[Math.min(stream.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, k = positions.length / 3;
+    for (const side of [-1, 1]) positions.push(s.x + nx * side * 1.65, s.y, s.z + nz * side * 1.65);
+    if (i) index.push(k - 2, k, k - 1, k - 1, k, k + 1);
+  });
   for (const { x, y, z, top } of falls) {
     const first = positions.length / 3, rows = 7, sides = 14;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= sides; i++) {

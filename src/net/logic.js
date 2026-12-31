@@ -151,7 +151,7 @@ const ACTS = {
     if (!w || w.owner !== account) no('That world is not yours.');
     for (const a of ctx.db.actors.where('world', w.id)) goHome(ctx, a.id);
     for (const m of ctx.db.marks.where('world', w.id)) ctx.db.marks.del(m.id);
-    for (const zone of ['land', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']) for (const f of ctx.db.foes.where('zone', `${w.id}/${zone}`)) ctx.db.foes.del(f.id);
+    for (const zone of ['land', ...Array.from({ length: 24 }, (_, i) => `d${i}`)]) for (const f of ctx.db.foes.where('zone', `${w.id}/${zone}`)) ctx.db.foes.del(f.id);
     ctx.db.worlds.del(w.id);
   },
   /** Steps into a world, or from one part of it into another. */
@@ -159,7 +159,7 @@ const ACTS = {
     const account = me(ctx), w = ctx.db.worlds.get(String(world)), { row, hero } = mine(ctx, String(id));
     if (!w) no('That world is gone.');
     if (!friendly(ctx.db, account, w.owner)) no('Only friends can come into this world.');
-    if (!/^(land|d[0-7])$/.test(zone)) no('There is no such place.');
+    if (!/^(land|d(1?[0-9]|2[0-3]))$/.test(zone)) no('There is no such place.');
     goHome(ctx, account);
     const s = derive(hero);
     ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: JSON.stringify(hero.look), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now });

@@ -43,12 +43,12 @@ export const ROLES = { smith: 'Smith', trader: 'Trader', hatter: 'Hatter', stewa
 const OUTFIT = { smith: { weapon: 1, cloth: '#6a4630' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { hat: 'crown', neck: 'medal', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', neck: 'bell', cloth: '#3f7fc4' }, elder: { weapon: 3, neck: 'scarf', cloth: '#3f8a4a' } };
 const LINES = [
   ['Lovely day for it. Whatever it is.', 'The road past the gate gets rougher the further you go.', 'My cousin opened a chest once. Just once.'], ['They say the mirror by the keep shows other worlds. Friends step right out of it.', 'If a circle on the ground turns red, do not stand in it. That is all I know about fighting.'],
-  ['I would learn to dash first, if I were you.', 'The smith gets new goods now and then. So does the trader.'], ['Wings? You grow them, if you have done enough. Or so I heard.', 'The big ones made of stone take a while to get up. That is when you hit them.'], ['The steward will build you anything, for gold.', 'Rest here a moment and your belt is full of potions again. It is the water.'],
+  ['Two or three foes at once is plenty for a start. Come back when you know more.', 'The smith gets new goods now and then. So does the trader.'], ['Wings? You grow them, if you have done enough. Or so I heard.', 'The big ones made of stone take a while to get up. That is when you hit them.'], ['The steward will build you anything, for gold.', 'Rest here a moment and your belt is full of potions again. It is the water.'],
 ];
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function folkLook(f) {
   const rand = random(f.seed ?? 1), pick = (l) => l[Math.floor(rand() * l.length)], c = f.kin ? CREATURES.find((k) => k.id === f.kin) : pick(CREATURES.filter((k) => k.id !== 'golem')), look = { kind: c.id, skin: pick(c.tones), cloth: pick(COLORS), hairColor: pick(COLORS.slice(0, 15)), size: 1 + Math.floor(rand() * 3), weapon: 0 };
-  if (rand() < 0.6) look.hair = pick(PARTS.hair); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return wholeLook({ ...look, ...(OUTFIT[f.role] ?? {}) });
+  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return wholeLook({ ...look, ...(OUTFIT[f.role] ?? {}) });
 }
 export function createFolk(scene, zone, w) {
   const all = zone.folk.map((f) => Object.assign(still(), { ...f, y: f.y ?? zone.floor(f.x, f.z, zone.height(f.x, f.z) + 0.8), home: { x: f.x, z: f.z, yaw: f.yaw }, wait: 1 + Math.random() * 4, goal: null, quiet: true, line: 0 })); let busy = false;

@@ -6,7 +6,7 @@ export const START_XP = 3, SLOTS = 5, BAG = 30;
 
 /** Moves that belong to nobody's path. Anyone can buy them, and nobody starts with them. */
 export const TECHNIQUES = [
-  { id: 'dash', name: 'Dash', cost: 3, text: 'Dart in any direction. Nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
+  { id: 'dash', name: 'Dash', cost: 8, text: 'Dart in any direction. Nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
   { id: 'charge', name: 'Charged attacks', cost: 4, text: 'Hold an attack or an ability to charge it. At full charge it turns purple, reaches further and hits more than twice as hard.' },
   { id: 'glide', name: 'Wings', cost: 6, text: 'You grow wings, in a shape and colour you choose. Hold jump in the air to glide.' },
   { id: 'fly', name: 'Flight', cost: 10, needs: 'glide', text: 'Beat your wings. Hold jump in the air to climb, and hover where you like.' },
