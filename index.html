@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orion</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="A world of your own, with towns and dungeons, and a mirror that leads to the worlds of your friends.">
+<meta name="theme-color" content="#14121c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="The game"></canvas>
+<div id="hud" hidden></div>
+<div id="screens"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="loading" hidden><p></p><i></i></div>
+<noscript>Orion needs JavaScript.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

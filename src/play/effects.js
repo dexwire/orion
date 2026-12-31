@@ -1,0 +1,372 @@
+// Everything short-lived: sparks, dust, shock waves, lightning, things that fly and circles on the ground. The bits and pictures come from Perimeter.
+import * as THREE from 'three';
+import { DETAILED } from '../art/look.js';
+import { createDome, createFireRing, createThunderbolts } from '../art/gear.js';
+import { Kit, ball, boulder, limb, rod, softEdge } from '../art/kit.js';
+import { random } from '../art/noise.js';
+import { asLight, flat } from '../art/post.js';
+import { ELEMENTS } from '../rules/moves.js';
+
+const AHEAD = new THREE.Vector3(0, 0, 1);
+const along = new THREE.Vector3();
+
+class Pool {
+  #next = 0;
+
+  constructor(scene, geometry, material, count) {
+    this.mesh = new THREE.InstancedMesh(geometry, material, count);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    this.mesh.visible = false; // as long as there is nothing in the air
+    this.items = Array.from({ length: count }, () => ({ life: 0, age: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0 }));
+    this.dummy = new THREE.Object3D();
+    this.dummy.scale.setScalar(0);
+    this.dummy.updateMatrix();
+    for (let i = 0; i < count; i++) {
+      this.mesh.setMatrixAt(i, this.dummy.matrix);
+      this.mesh.setColorAt(i, new THREE.Color('#ffffff'));
+    }
+    scene.add(this.mesh);
+  }
+
+  /** stretch: how much longer than wide a piece is, along its path. */
+  add({ x, y, z, floor, vx, vy, vz, size, life, gravity, drag = 0, grow = 0, stretch = 0, color }) {
+    const i = this.#next;
+    this.#next = (i + 1) % this.items.length;
+    const item = this.items[i];
+    item.p.set(x, y, z);
+    item.v.set(vx, vy, vz);
+    Object.assign(item, { floor, size, life, age: 0, gravity, drag, grow, stretch, spin: Math.random() * 12 - 6 });
+    this.mesh.setColorAt(i, new THREE.Color(color));
+    this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = true;
+  }
+
+  update(dt) {
+    if (!this.mesh.visible) return;
+    let busy = false;
+    const d = this.dummy;
+    this.items.forEach((item, i) => {
+      if (item.life <= 0) return;
+      item.age += dt;
+      const t = item.age / item.life;
+      if (t >= 1) {
+        item.life = 0;
+        d.scale.setScalar(0);
+      } else {
+        busy = true;
+        item.v.y -= item.gravity * dt;
+        item.v.multiplyScalar(Math.exp(-item.drag * dt));
+        item.p.addScaledVector(item.v, dt);
+        if (item.gravity > 0 && item.p.y < item.floor) {
+          item.p.y = item.floor;
+          item.v.set(item.v.x * 0.6, -item.v.y * 0.35, item.v.z * 0.6);
+        }
+        d.position.copy(item.p);
+        d.rotation.set(item.age * item.spin, item.age * item.spin * 0.7, 0);
+        const size = item.size * (1 + item.grow * t) * Math.min(1, (1 - t) * 2.5);
+        d.scale.setScalar(size);
+        if (item.stretch) {
+          d.quaternion.setFromUnitVectors(AHEAD, along.copy(item.v).normalize());
+          d.scale.set(size * 0.55, size * 0.55, size * (1 + item.stretch * Math.min(1, item.v.length() / 7)));
+        }
+      }
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = busy;
+  }
+}
+
+// A drawing that is made once: size in pixels, draw(context, size).
+function picture(size, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+// Flat pictures that grow and fade: impact stars, shock waves and cracks in the ground.
+function createPictures(scene, land) {
+  const star = picture(256, (c, s) => {
+    c.translate(s / 2, s / 2);
+    for (let i = 0; i < 14; i++) {
+      const long = i % 2 ? 60 + (i * 37) % 30 : 95 + (i * 53) % 32;
+      c.rotate((Math.PI * 2) / 14);
+      c.fillStyle = c.createRadialGradient(0, 0, 0, 0, 0, long);
+      c.fillStyle.addColorStop(0, '#ffffff');
+      c.fillStyle.addColorStop(1, '#ffffff00');
+      c.beginPath();
+      c.moveTo(-9, 0); c.lineTo(0, -long); c.lineTo(9, 0);
+      c.fill();
+    }
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, 62);
+    glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.35, '#ffffffb0'); glow.addColorStop(1, '#ffffff00');
+    c.fillStyle = glow;
+    c.fillRect(-70, -70, 140, 140);
+  });
+  const wave = picture(256, (c, s) => {
+    const g = c.createRadialGradient(s / 2, s / 2, s * 0.2, s / 2, s / 2, s / 2);
+    g.addColorStop(0, '#ffffff00'); g.addColorStop(0.72, '#ffffff30'); g.addColorStop(0.9, '#ffffff'); g.addColorStop(1, '#ffffff00');
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+  });
+  const crack = picture(512, (c, s) => {
+    const rand = random(12);
+    c.translate(s / 2, s / 2);
+    const scorch = c.createRadialGradient(0, 0, 0, 0, 0, s * 0.42);
+    scorch.addColorStop(0, '#1a120cb0'); scorch.addColorStop(0.35, '#1a120c50'); scorch.addColorStop(1, '#1a120c00');
+    c.fillStyle = scorch;
+    c.fillRect(-s / 2, -s / 2, s, s);
+    c.strokeStyle = '#140d08';
+    c.lineCap = 'round';
+    const branch = (x, y, a, length, width) => {
+      while (length > 0 && width > 0.6) {
+        const l = 12 + rand() * 20;
+        const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
+        c.lineWidth = width;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
+        if (rand() < 0.3) branch(nx, ny, a + (rand() - 0.5) * 2, length * 0.45, width * 0.6);
+        x = nx; y = ny; a += (rand() - 0.5) * 0.9; length -= l; width *= 0.88;
+      }
+    };
+    for (let i = 0; i < 11; i++) branch(0, 0, (i / 11) * Math.PI * 2 + rand() * 0.4, s * (0.26 + rand() * 0.2), 10);
+  });
+
+  const live = [];
+  const pool = (count, make, order = 0) => { const items = Array.from({ length: count }, () => { const o = make(); o.visible = false; o.renderOrder = order; scene.add(o); return o; }); let next = 0; return () => items[next = (next + 1) % count]; };
+  const basic = (map, options) => ({ map, transparent: true, depthWrite: false, ...options });
+  const stars = pool(20, () => new THREE.Sprite(flat(new THREE.SpriteMaterial(basic(star, { blending: THREE.AdditiveBlending, depthTest: false })), 1.5)), 9);
+  const plane = new THREE.PlaneGeometry(1, 1, 8, 8).rotateX(-Math.PI / 2);
+  const ground = { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 };
+  const waves = pool(18, () => new THREE.Mesh(plane, flat(new THREE.MeshBasicMaterial(basic(wave, { ...ground, blending: THREE.AdditiveBlending })), 1.5)));
+  const cracks = pool(10, () => new THREE.Mesh(plane.clone(), flat(new THREE.MeshBasicMaterial(basic(crack, ground)), 1.5)));
+  const shapes = createThunderbolts().map((group) => group.children[0]);
+  let shape = 0;
+  const bolts = pool(36, () => { const { geometry, material } = shapes[shape++ % shapes.length]; const o = new THREE.Mesh(geometry, material.clone()); o.frustumCulled = false; return o; }, 8);
+  const fires = pool(8, () => { const o = createFireRing(); o.frustumCulled = false; return o; }, 7);
+  const domes = pool(6, () => createDome('#7ad8ff').mesh, 7);
+  /** delay: seconds until it shows. */
+  const start = (object, { delay = 0, ...item }) => {
+    const old = live.findIndex((l) => l.object === object);
+    if (old >= 0) live.splice(old, 1);
+    object.visible = delay === 0;
+    live.push({ object, age: -delay, ...item });
+  };
+  const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(), turn = new THREE.Quaternion();
+  const lay = (object, { x, y, z }) => {
+    const floor = land.floor(x, z, y + 0.4), below = 0, e = 0.5;
+    const height = (px, pz) => land.height(px, pz);
+    normal.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
+    object.position.set(x, Math.max(floor, y - 0.6 > floor ? y : floor) + 0.05, z);
+    object.quaternion.setFromUnitVectors(up, normal);
+  };
+  return {
+    star(at, size, color) {
+      const object = stars();
+      object.position.set(at.x, at.y, at.z);
+      object.material.color.set(color);
+      object.material.rotation = Math.random() * 6;
+      start(object, { life: 0.17, show: (o, t) => { o.scale.setScalar(size * (0.55 + 0.75 * Math.min(1, t * 3))); o.material.opacity = 0.8 * (1 - t * t); } });
+    },
+    wave(at, size, color, life = 0.38) {
+      const object = waves();
+      lay(object, at);
+      object.position.y += 0.08;
+      object.material.color.set(color);
+      start(object, { life, show: (o, t) => { const s = size * (0.2 + 0.8 * (1 - (1 - t) ** 3)); o.scale.set(s, 1, s); o.material.opacity = (1 - t) ** 1.4 * 0.9; } });
+    },
+    /** Lightning. tall: how far up it starts. wide: 1 for a big one. */
+    bolt(at, tall, wide, delay) {
+      const object = bolts();
+      object.position.set(at.x, at.y, at.z);
+      object.rotation.y = Math.random() * 6;
+      object.scale.set(wide, tall / 10, wide);
+      // Bright, a short dip, and it fades
+      start(object, { delay, life: 0.42, show: (o, t) => { o.material.opacity = t < 0.22 ? 1 : t < 0.34 ? 0.45 : ((1 - t) / 0.66) ** 1.3; } });
+    },
+    /** A ring of fire that whirls outwards. tall: height of the flames. */
+    fire(at, size, tall, delay) {
+      const object = fires(), turned = Math.random() * 6;
+      object.position.set(at.x, at.y - 0.1, at.z);
+      const { uTime, uPower } = object.material.uniforms;
+      start(object, { delay, life: 0.75, show: (o, t) => {
+        const out = 1 - (1 - Math.min(1, t * 1.7)) ** 2.4;
+        o.scale.set(size * (0.22 + 0.78 * out), tall * (0.55 + 0.45 * out), size * (0.22 + 0.78 * out));
+        o.rotation.y = turned + out * 2.4;
+        uTime.value = turned + t * 0.75;
+        uPower.value = t < 0.4 ? 1 : 1 - (t - 0.4) / 0.6;
+      } });
+    },
+    /** Muddletop's dome, as it bursts outwards. */
+    dome(at, size, life, delay) {
+      const object = domes();
+      object.position.set(at.x, at.y + 0.2, at.z);
+      const { uTime, uPower, uFlash } = object.material.uniforms;
+      start(object, { delay, life, show: (o, t) => {
+        o.scale.setScalar(size * (0.24 + 0.76 * (1 - (1 - t) ** 2.6)));
+        uTime.value = t * 4;
+        uPower.value = (1 - t) ** 1.2;
+        uFlash.value = 0.4 * (1 - t) ** 3;
+      } });
+    },
+    crack(at, size) {
+      const object = cracks();
+      lay(object, at);
+      object.quaternion.multiply(turn.setFromAxisAngle(up, Math.random() * 6));
+      // Follows bumps in the ground
+      object.scale.set(size, 1, size);
+      object.updateMatrixWorld();
+      const p = object.geometry.attributes.position;
+      const below = 0;
+      for (let i = 0; i < p.count; i++) {
+        p.setY(i, 0);
+        normal.fromBufferAttribute(p, i).applyMatrix4(object.matrixWorld);
+        p.setY(i, Math.max(-0.4, Math.min(0.4, land.height(normal.x, normal.z) + 0.04 - normal.y)));
+      }
+      p.needsUpdate = true;
+      start(object, { life: 4, show: (o, t) => { o.material.opacity = Math.min(1, (1 - t) * 2.2) * 0.85; } });
+    },
+    update(dt) {
+      for (let i = live.length - 1; i >= 0; i--) {
+        const item = live[i];
+        item.age += dt;
+        if (item.age < 0) continue;
+        item.object.visible = true;
+        const t = item.age / item.life;
+        if (t >= 1) { item.object.visible = false; live.splice(i, 1); } else item.show(item.object, t);
+      }
+    },
+  };
+}
+
+
+const STONE = ['#8a8378', '#a39a88', '#6e6860'], DUST = ['#d8c6a0', '#c9b48a'];
+
+/** A flat circle on the ground: a warning that fills up, or something that keeps burning, freezing or glowing. */
+function createCircles(scene, zone) {
+  const geometry = new THREE.PlaneGeometry(2, 2, 14, 14).rotateX(-Math.PI / 2), free = [], used = new Set();
+  const make = () => {
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uFill: { value: 0 }, uKind: { value: 0 }, uShow: { value: 1 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() } },
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      vertexShader: 'varying vec2 u; void main() { u = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 u; uniform float uTime, uFill, uKind, uShow; uniform vec3 uA, uB;
+        float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main() {
+          float r = length(u); if (r > 1.0) discard;
+          float a = atan(u.y, u.x), edge = smoothstep(0.86, 0.96, r) * smoothstep(1.0, 0.975, r); vec3 c; float k;
+          if (uKind < 0.5) { // a warning
+            float in_ = 1.0 - smoothstep(uFill - 0.03, uFill, r); c = mix(uA, uB, edge * 0.6 + in_ * 0.15); k = 0.16 + in_ * 0.34 + edge * 0.75;
+          } else {
+            float s = a + uTime * 0.6 + r * 2.0, w = n(vec2(cos(s), sin(s)) * r * 5.0 + uTime * 0.7) * 0.6 + n(u * 11.0 - uTime) * 0.4;
+            c = mix(uA, uB, smoothstep(0.45, 0.85, w)); k = smoothstep(0.25, 0.7, w) * 0.75 * smoothstep(1.0, 0.7, r) + edge * 0.7;
+            if (uKind > 1.5) { float t = abs(fract(a * 6.0 / 6.28318 + uTime * 0.15) - 0.5); k = edge + smoothstep(0.06, 0.0, abs(r - 0.6)) * 0.7 + smoothstep(0.05, 0.0, t) * step(0.6, r) * 0.6; c = mix(uA, uB, 0.35); } // a trap
+          }
+          gl_FragColor = vec4(c, k * uShow); ${asLight(1.5)}
+        }`,
+    });
+    const mesh = new THREE.Mesh(geometry.clone(), material); mesh.renderOrder = 4; mesh.frustumCulled = false; scene.add(mesh);
+    return mesh;
+  };
+  const lay = (mesh, x, z, y, r) => {
+    const p = mesh.geometry.attributes.position, from = geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { const g = zone.height(x + from.getX(i) * r, z + from.getZ(i) * r); p.setY(i, Math.abs(g - y) < 1.4 ? (g - y) + 0.06 : 0.06); }
+    p.needsUpdate = true; mesh.position.set(x, y, z); mesh.scale.set(r, 1, r); Object.assign(mesh.userData, { x, z, r });
+  };
+  return {
+    /** kind: 0 a warning, 1 a field, 2 a trap. Returns { fill, move, end }. */
+    add(x, z, y, r, colors, kind = 0) {
+      const mesh = free.pop() ?? make(), u = mesh.material.uniforms; used.add(mesh); mesh.visible = true;
+      u.uA.value.set(colors[0]); u.uB.value.set(colors[1]); u.uKind.value = kind; u.uFill.value = 0; u.uShow.value = 1; lay(mesh, x, z, y, r);
+      let over = false;
+      return { fill(v) { u.uFill.value = v; }, show(v) { u.uShow.value = v; }, move(nx, nz, ny) { if (Math.hypot(nx - mesh.userData.x, nz - mesh.userData.z) > 0.05) lay(mesh, nx, nz, ny, r); }, end() { if (over) return; over = true; mesh.visible = false; used.delete(mesh); free.push(mesh); } };
+    },
+    update(time) { for (const m of used) m.material.uniforms.uTime.value = time; },
+  };
+}
+
+/** Things that fly: glowing balls, stones, blades, flasks. */
+function createFlying(scene) {
+  const halo = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), a = g.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, '#fff'); a.addColorStop(0.25, '#ffffff90'); a.addColorStop(1, '#ffffff00'); g.fillStyle = a; g.fillRect(0, 0, 64, 64); return c; })());
+  const kits = {
+    stone: () => new Kit().add(boulder(5, 1, 0.3), '#8a8378', { scale: 0.13, finish: 'stone' }), rock: () => new Kit().add(boulder(9, 2, 0.35), '#7f7668', { scale: 0.5, finish: 'stone' }),
+    blade: () => new Kit().add(limb([[0, 0, 0.4], [0, 0, 0], [0, 0, -0.75]], [0.03, 0.075, 0.004], 6), '#dfe8f4', { finish: 'metal' }).add(rod(0.035, 0.035, 0.24, 8), '#6b4329', { at: [0, 0, 0.5], rot: [Math.PI / 2, 0, 0] }),
+    flask: () => new Kit().add(ball(14, 10), '#6af0c0', { scale: 0.17, finish: 'glow' }).add(rod(0.05, 0.06, 0.16, 8), '#c8b48a', { at: [0, 0.2, 0] }), net: () => new Kit().add(ball(7, 5), '#c8b48a', { scale: 0.28, finish: 'cloth' }),
+  }, spare = {};
+  return {
+    make(look, el, size = 1) {
+      const colors = ELEMENTS[el] ?? ELEMENTS.force, sort = kits[look] ? look : 'orb', group = (spare[`${sort}${el}`] ??= []).pop() ?? (() => {
+        const g = new THREE.Group();
+        if (kits[look]) g.add(kits[look]().build());
+        else g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 2).scale(0.8, 0.8, 1.7), flat(new THREE.MeshBasicMaterial({ color: colors[1] }), 2.6)));
+        const s = new THREE.Sprite(flat(new THREE.SpriteMaterial({ map: halo, color: colors[0], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 1.7)); s.scale.setScalar(kits[look] ? 0.5 : 0.95); g.add(s);
+        g.userData.sort = `${sort}${el}`; scene.add(g); return g;
+      })();
+      group.visible = true; group.scale.setScalar(size); return group;
+    },
+    drop(group) { group.visible = false; spare[group.userData.sort].push(group); },
+  };
+}
+
+export function createEffects(scene, zone) {
+  const pictures = createPictures(scene, zone), circles = createCircles(scene, zone), flying = createFlying(scene);
+  const chips = new Pool(scene, boulder(3, 0, 0.5), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), 160);
+  const dust = new Pool(scene, new THREE.IcosahedronGeometry(1, 2), softEdge(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.7, depthWrite: false })), 140);
+  const sparks = new Pool(scene, new THREE.OctahedronGeometry(1), flat(new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 2), 520);
+  const drops = new Pool(scene, new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), 90);
+  const flashes = new Pool(scene, new THREE.IcosahedronGeometry(1, 3), softEdge(new THREE.MeshLambertMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), 16);
+  const coins = new Pool(scene, new THREE.CylinderGeometry(1, 1, 0.22, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.3 }), 60);
+  const flash = (at, size, life, color) => flashes.add({ x: at.x, y: at.y, z: at.z, floor: -1000, vx: 0, vy: 0, vz: 0, size, life, gravity: 0, grow: 0.8, color });
+  const burst = (pool, count, at, { speed, up, size, life, spread = 0.2, colors, ...rest }) => {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.8);
+      pool.add({ floor: (at.floor ?? at.y) + 0.05, x: at.x + Math.cos(a) * spread, y: at.y + Math.random() * spread, z: at.z + Math.sin(a) * spread, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: up * (0.3 + Math.random()), size: size * (0.6 + Math.random() * 0.8), life: life * (0.7 + Math.random() * 0.6), color: colors[i % colors.length], ...rest });
+    }
+  };
+  const puff = (at, count, speed, size) => burst(dust, count, at, { speed, up: 0.8, size, life: 0.7, gravity: 0, drag: 3.5, grow: 1.2, colors: DUST });
+  const of = (el) => ELEMENTS[el] ?? ELEMENTS.force, over = (at, up) => ({ x: at.x, y: at.y + up, z: at.z });
+  const api = {
+    circles, flying, puff,
+    step: (at) => puff(at, 6, 1.8, 0.13),
+    dash(at, color) { puff(at, 10, 3.2, 0.18); burst(sparks, 16, over(at, 0.8), { speed: 3, up: 1.5, size: 0.07, life: 0.35, gravity: 2, colors: [color, '#ffffff'] }); },
+    /** A blow that landed. */
+    hit(at, el, big = 1) { const [a, b] = of(el); pictures.star(at, 1.3 * big, b); burst(sparks, 6 + 7 * big, at, { speed: 4 * big, up: 3, size: 0.06, life: 0.35, gravity: 8, stretch: 3, colors: [a, b] }); },
+    chip: (at) => burst(chips, 5, at, { speed: 2, up: 3, size: 0.06, life: 0.6, gravity: 14, colors: STONE }),
+    /** Something reaches out over the ground, r metres wide. */
+    ring(at, r, el, much = 1) {
+      const [a, b] = of(el), low = over(at, 0.25);
+      pictures.wave(at, r * 2.5, a, 0.45); pictures.wave(at, r * 1.4, b, 0.3); flash(over(at, 0.5), Math.min(2.4, r * 0.4) * much, 0.22, a);
+      burst(sparks, Math.round(18 + r * 6 * much), low, { speed: r * 1.7, up: 4, size: 0.075, life: 0.5, gravity: 8, stretch: 3, colors: [a, b, a] });
+      if (el === 'fire') { pictures.fire(at, r, 1.4, 0); pictures.fire(at, r * 0.65, 1.1, 0.05); burst(dust, 10, low, { speed: r * 1.4, up: 2, size: 0.35, life: 0.9, gravity: 0, drag: 2.5, grow: 1.3, colors: ['#5c5148', '#6e5a4c'] }); }
+      if (el === 'storm') for (let i = 0; i < 5; i++) { const t = Math.random() * 6.3, d = r * 0.75 * Math.random(); pictures.bolt({ x: at.x + Math.cos(t) * d, y: at.y, z: at.z + Math.sin(t) * d }, 11, 0.8, i * 0.03); }
+      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison') pictures.dome(at, r, 0.5, 0);
+      if (el === 'force' || el === 'rage' || el === 'fire') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
+    },
+    slam(at, r) { pictures.wave(at, r * 2.4, '#ffcf8a', 0.42); pictures.crack(at, r * 1.4); puff(over(at, 0.15), 18, r * 2, 0.3); burst(chips, 12, over(at, 0.2), { speed: 3.5, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); },
+    bolt(at, wide = 1, el = 'storm') { pictures.bolt(at, 14, wide, 0); pictures.wave(at, 3.4 * wide, of(el)[0], 0.35); burst(sparks, 12, at, { speed: 4, up: 5, size: 0.06, life: 0.4, gravity: 9, stretch: 4, colors: of(el) }); },
+    /** From one to another, as a run of sparks. */
+    arc(from, to, el, much = 1) { const [a, b] = of(el), n = Math.round(10 * much + 3 * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)); for (let i = 0; i < n; i++) { const t = i / n, j = 0.22 * Math.sin(t * Math.PI); sparks.add({ x: from.x + (to.x - from.x) * t + (Math.random() - 0.5) * j * 2, y: from.y + (to.y - from.y) * t + (Math.random() - 0.5) * j * 2, z: from.z + (to.z - from.z) * t + (Math.random() - 0.5) * j * 2, floor: -1000, vx: 0, vy: 0.2, vz: 0, size: 0.05 + Math.random() * 0.05, life: 0.18 + Math.random() * 0.2, gravity: 0, color: i % 3 ? a : b }); } },
+    trail(at, el, size = 1) { const c = of(el); sparks.add({ x: at.x + (Math.random() - 0.5) * 0.12, y: at.y + (Math.random() - 0.5) * 0.12, z: at.z + (Math.random() - 0.5) * 0.12, floor: -1000, vx: 0, vy: el === 'fire' ? 0.9 : 0, vz: 0, size: 0.07 * size, life: 0.32, gravity: 0, color: c[Math.random() < 0.6 ? 0 : 1] }); },
+    /** What a field gives off while it lasts. */
+    field(x, z, y, r, el) {
+      const c = of(el), a = Math.random() * 6.3, d = r * Math.sqrt(Math.random()), at = { x: x + Math.cos(a) * d, y: y + 0.1, z: z + Math.sin(a) * d };
+      sparks.add({ ...at, floor: y, vx: 0, vy: el === 'fire' ? 2 + Math.random() * 1.6 : 0.9, vz: 0, size: el === 'fire' ? 0.13 : 0.07, life: 0.6, gravity: el === 'fire' ? -1 : 0, stretch: el === 'fire' ? 1 : 0, color: c[Math.random() < 0.7 ? 0 : 1] });
+      if (el === 'shadow' && Math.random() < 0.35) dust.add({ ...at, floor: y, vx: 0, vy: 0.6, vz: 0, size: 0.6, life: 1.1, gravity: 0, grow: 0.8, color: '#3a3040' });
+    },
+    /** Healed, or made stronger. */
+    lift(at, el) { const c = of(el); pictures.wave(at, 3, c[0], 0.5); burst(sparks, 22, over(at, 0.2), { speed: 0.5, up: 3.2, size: 0.07, life: 0.8, spread: 0.6, gravity: -1, colors: c }); },
+    gather(at, el, much) { const c = of(el), a = Math.random() * 6.3, b = Math.random() * 3 - 1, d = 0.7 + much * 0.5; sparks.add({ x: at.x + Math.cos(a) * d, y: at.y + b * 0.5, z: at.z + Math.sin(a) * d, floor: -1000, vx: -Math.cos(a) * d * 3.4, vy: -b * 1.6, vz: -Math.sin(a) * d * 3.4, size: 0.045 + much * 0.04, life: 0.28, gravity: 0, color: c[Math.random() < 0.5 ? 0 : 1] }); },
+    crumble(at, el = 'force', big = 1) { burst(chips, 18 * big, over(at, 0.6), { speed: 3 * big, up: 5, size: 0.12 * big, life: 1, gravity: 15, floor: at.y, colors: STONE }); puff(over(at, 0.4), 14, 3, 0.35 * big); burst(sparks, 26, over(at, 0.8), { speed: 4, up: 4, size: 0.09, life: 0.7, gravity: 3, colors: of(el) }); },
+    gold(at, n = 6) { burst(coins, n, over(at, 0.6), { speed: 1.6, up: 5, size: 0.09, life: 1.2, gravity: 11, floor: at.y, colors: ['#ffcf3c', '#f0a81c', '#ffe68a'] }); burst(sparks, n * 2, over(at, 0.8), { speed: 1.4, up: 3, size: 0.06, life: 0.8, gravity: 3, colors: ['#ffd23c', '#fff0b0'] }); },
+    splash(at, much = 1) { burst(drops, 6 + much * 20, at, { speed: 1.2 + much, up: 2 + much * 2.4, size: 0.045, life: 0.7, spread: 0.4, gravity: 11, stretch: 2, colors: ['#bfe8f4', '#7fc4dc', '#ffffff'] }); },
+    fire: (at, r) => pictures.fire(at, r, 1.2, 0),
+    dome: (at, r) => pictures.dome(at, r, 0.5, 0),
+    update(dt, time) { pictures.update(dt); circles.update(time); for (const p of [chips, dust, sparks, drops, flashes, coins]) p.update(dt); },
+  };
+  return api;
+}
