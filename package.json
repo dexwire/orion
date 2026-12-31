@@ -1,0 +1,6 @@
+{
+  "name": "orion",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node tools/serve.mjs", "bake": "node tools/bake.mjs", "test": "node --test test/*.test.js" }
+}

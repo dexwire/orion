@@ -1,0 +1,394 @@
+// Draws the open land that world/land.js lays out: ground, plants, water, lava and weather.
+import * as THREE from 'three';
+import { Kit, ball, plume, rod, softEdge } from '../art/kit.js';
+import { mix, noise, random, smooth } from '../art/noise.js';
+import { asLight } from '../art/post.js';
+import { windmillSails } from '../art/props.js';
+import { grounded } from '../art/surface.js';
+import { createFrame, createLava, createProps, createWater, still } from './frame.js';
+
+const tone = (hex) => new THREE.Color(hex);
+const GROUND = {
+  meadow: [tone('#6d8f3d'), tone('#93ac50')], forest: [tone('#4e6a2e'), tone('#7a6a3a')], snow: [tone('#d3dfee'), tone('#f6faff')], volcano: [tone('#3b3335'), tone('#5e4d49')],
+  desert: [tone('#cb9a58'), tone('#e9c88c')], redRock: tone('#b0693f'), swamp: [tone('#4a5230'), tone('#74763e')], canyon: [tone('#b06238'), tone('#d08f5c')], clay: ['#8f3f28', '#c9703c', '#a84f2c', '#dc9a5e', '#b85c34'].map(tone), mud: tone('#5f4f38'), redPath: tone('#d8a878'), trodden: tone('#b08048'),
+  earth: [tone('#96774f'), tone('#b3936a')], packedSnow: tone('#b4c3d4'), cinder: tone('#85695c'), cobble: [tone('#8d8474'), tone('#aca28c')],
+  rock: tone('#857d70'), coldRock: tone('#74808e'), ember: tone('#ff6a1c'), shore: tone('#b8d8e8'),
+};
+
+/** Works out the colour of the ground and what grows there, once for every metre. */
+function surveyGround(land) {
+  const { size, biomes, trodden } = land;
+  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, 8]);
+  const colors = new Float32Array(n * n * 3), kinds = new Float32Array(n * n * 8); // for kinds, see GROUNDS in surface.js
+  const cover = { grass: new Float32Array(n * n), fern: new Float32Array(n * n), flower: new Float32Array(n * n) };
+  const c = new THREE.Color(), d = new THREE.Color();
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = i - half, z = j - half, k = j * n + i;
+      const { forest, swamp, snow, desert, canyon, volcano, meadow } = biomes(x, z);
+      const patch = noise(x * 0.17 + 40, z * 0.17 + 40), fine = noise(x * 0.6 + 90, z * 0.6 + 90);
+      const high = land.height(x, z);
+      const slope = Math.hypot(land.height(x + 1, z) - land.height(x - 1, z), land.height(x, z + 1) - land.height(x, z - 1)) / 2;
+      c.setRGB(0, 0, 0);
+      for (const [w, [a, b], v] of [[meadow, GROUND.meadow, patch], [forest, GROUND.forest, patch * 0.6 + fine * 0.5], [swamp, GROUND.swamp, patch * 0.7 + fine * 0.4], [canyon, GROUND.canyon, patch * 0.6 + fine * 0.35], [snow, GROUND.snow, patch * 0.5 + 0.4], [volcano, GROUND.volcano, fine], [desert, GROUND.desert, 0.35 + patch * 0.4 + 0.22 * Math.sin((x * 0.7 + z * 1.6) + patch * 9)]]) {
+        if (w > 0) c.add(d.copy(a).lerp(b, Math.min(1, v)).multiplyScalar(w));
+      }
+      // Bare rock where it is steep
+      const steep = smooth(0.75, 1.15, slope + (fine - 0.5) * 0.3);
+      c.lerp(d.copy(GROUND.rock).lerp(GROUND.coldRock, snow).lerp(GROUND.volcano[0], volcano).lerp(GROUND.redRock, desert).multiplyScalar(0.72 + fine * 0.3 + 0.26 * Math.sin(high * 1.5 + patch * 5)), steep * 0.92); // with layers
+      if (canyon > 0.02) c.lerp(d.copy(GROUND.clay[(((Math.floor(high * 1.1 + patch * 2.4)) % 5) + 5) % 5]).multiplyScalar(0.8 + fine * 0.3), steep * canyon);
+      // Trodden paths, cobbled in the town, with a square around the well and one in the middle of each village
+      const r = Math.hypot(x - land.town.x, z - land.town.z), out = Math.hypot(x, z);
+      const square = smooth(15, 12.5, r + (fine - 0.5) * 3), town = smooth(41, 38, r);
+      let fire = 0;
+      for (const [p, wide] of fires) fire = Math.max(fire, smooth(wide, wide - 3, Math.hypot(x - p.x, z - p.z) + (fine - 0.5) * 3));
+      const path = Math.max(smooth(2.2 + town, 0.8 + town, trodden(x, z) + (fine - 0.5) * 1.6), square, fire);
+      d.copy(GROUND.earth[0]).lerp(GROUND.earth[1], fine).lerp(GROUND.packedSnow, snow).lerp(GROUND.cinder, volcano).lerp(GROUND.trodden, desert).lerp(GROUND.mud, swamp).lerp(GROUND.redPath, canyon);
+      if (town > 0) d.lerp(GROUND.cobble[fine > 0.5 ? 1 : 0], town);
+      c.lerp(d, path * 0.85);
+      // A warm glow around lava, pale shores around the ice
+      let heat = 0;
+      // Green around the oasis
+      let oasis = 0, icy = 0, wet = 0, pool = 0;
+      for (const p of land.ponds) {
+        if (Math.abs(x - p.x) > p.r + 10 || Math.abs(z - p.z) > p.r + 10) continue;
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (p.oasis) oasis = Math.max(oasis, smooth(p.r + 9, p.r + 2, d + (patch - 0.5) * 6));
+        if (p.ice) icy = Math.max(icy, smooth(p.r + 1.5, p.r - 1, d));
+        else if (p.bog) wet = Math.max(wet, smooth(p.r + 1.5, p.r - 0.5, d));
+        else pool = Math.max(pool, smooth(p.r + 1.6, p.r - 0.6, d));
+      }
+      if (oasis > 0) c.lerp(GROUND.meadow[0], oasis * 0.85);
+      for (const p of land.pools) heat = Math.max(heat, smooth(p.r + 2.6, p.r, Math.hypot(x - p.x, z - p.z)));
+      c.lerp(GROUND.ember, heat * 0.55);
+      c.lerp(GROUND.shore, icy);
+      c.lerp(GROUND.mud, Math.max(wet * 0.8, pool * 0.6));
+      c.toArray(colors, k * 3);
+
+      const bare = Math.max(path, steep, heat, icy, wet, pool, smooth(land.rim - 1, land.rim + 3, out), smooth(41, 39, r) * smooth(33, 35, r));
+      const lush = smooth(0.25, 0.55, patch);
+      const rest = (1 - steep) * (1 - path) * (1 - icy), paved = path * town, sandy = desert + canyon * 0.45, muddy = Math.max(wet, pool);
+      kinds.set([
+        (meadow + swamp * 0.6 + oasis * desert) * rest * (1 - muddy) * (1 - heat), forest * rest, sandy * (1 - oasis) * rest, (snow * rest + icy) * (1 - path * 0.5),
+        steep + canyon * 0.3 * rest, path * (1 - town) * (1 - snow * 0.6) + (swamp * 0.4 + canyon * 0.25) * rest + muddy, paved, (volcano * rest + heat) * (1 - steep * 0.5),
+      ], k * 8);
+
+      cover.grass[k] = (meadow * (0.35 + lush * 0.65) + forest * 0.3 * lush + swamp * (0.25 + lush * 0.4) + oasis * 0.9) * (1 - bare);
+      cover.fern[k] = (forest + swamp * 0.5) * smooth(0.3, 0.6, fine) * (1 - bare);
+      cover.flower[k] = (meadow * smooth(0.5, 0.75, noise(x * 0.1 + 7, z * 0.1 + 7)) + forest * 0.1 + oasis * 0.3) * (1 - bare);
+    }
+  }
+  return { colors, kinds, cover, n, half };
+}
+
+// The ground is cut into patches, so each view only draws the ones it can see.
+function createGround(land, { colors, kinds, n, half }) {
+  const group = new THREE.Group();
+  const material = grounded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const PATCH = 32;
+  const normal = new THREE.Vector3();
+  for (let pj = 0; pj < land.size; pj += PATCH) {
+    for (let pi = 0; pi < land.size; pi += PATCH) {
+      const positions = [], normals = [], tints = [], first = [], second = [], index = [];
+      for (let j = 0; j <= PATCH; j++) {
+        for (let i = 0; i <= PATCH; i++) {
+          const x = pi + i - half, z = pj + j - half, k = (pj + j) * n + pi + i;
+          positions.push(x, land.height(x, z), z);
+          normal.set(land.height(x - 1, z) - land.height(x + 1, z), 2, land.height(x, z - 1) - land.height(x, z + 1)).normalize();
+          normals.push(normal.x, normal.y, normal.z);
+          tints.push(colors[k * 3], colors[k * 3 + 1], colors[k * 3 + 2]);
+          for (let e = 0; e < 4; e++) { first.push(kinds[k * 8 + e]); second.push(kinds[k * 8 + 4 + e]); }
+          if (i < PATCH && j < PATCH) {
+            // Cut along the same diagonal as land.height.
+            const a = j * (PATCH + 1) + i, b = a + PATCH + 1;
+            index.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
+      const share = (list) => new THREE.BufferAttribute(Uint8Array.from(list, (v) => Math.min(1, Math.max(0, v)) * 255), 4, true);
+      g.setAttribute('groundA', share(first));
+      g.setAttribute('groundB', share(second));
+      g.setIndex(index);
+      const mesh = new THREE.Mesh(g, material);
+      mesh.receiveShadow = mesh.userData.own = true;
+      group.add(mesh);
+    }
+  }
+  return group;
+}
+
+function bladesGeometry() {
+  // Five curved blades per tuft.
+  const positions = [], colors = [], normals = [];
+  const rand = random(5);
+  const low = new THREE.Color('#4c7030'), high = new THREE.Color('#b3c665');
+  for (let b = 0; b < 5; b++) {
+    const a = b * 1.26 + rand(), r = 0.05 + rand() * 0.12, h = 0.26 + rand() * 0.2, w = 0.028, bend = 0.1 + rand() * 0.1;
+    const cx = Math.cos(a), cz = Math.sin(a);
+    const at = (side, t) => [cx * (r + bend * t * t) - cz * w * side * (1 - t), h * t, cz * (r + bend * t * t) + cx * w * side * (1 - t)];
+    for (const [side, t] of [[-1, 0], [1, 0], [-1, 0.55], [1, 0], [1, 0.55], [-1, 0.55], [-1, 0.55], [1, 0.55], [0, 1]]) {
+      positions.push(...at(side, t));
+      normals.push(0, 1, 0);
+      colors.push(...low.clone().lerp(high, t).toArray());
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return g;
+}
+
+function fernGeometry() {
+  const kit = new Kit();
+  const frond = plume(-0.5);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    kit.add(frond, '#35662c', { at: [0, 0.05, 0], rot: [2.15 + (i % 2) * 0.3, a, 0], order: 'YXZ', scale: [0.2, 0.75, 0.5], top: '#86ac48', paint: (p, n) => n.set(0, 1, 0), finish: 'cloth' });
+  }
+  return kit.geometries().get('cloth');
+}
+
+function flowerGeometry() {
+  const kit = new Kit().add(rod(0.008, 0.01, 0.3, 4), '#5c8038', { at: [0, 0.15, 0] });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    kit.add(ball(6, 4), '#ffffff', { at: [Math.cos(a) * 0.045, 0.31, Math.sin(a) * 0.045], scale: [0.035, 0.012, 0.035] });
+  }
+  kit.add(ball(6, 4), '#f2b632', { at: [0, 0.32, 0], scale: 0.025 });
+  return kit.geometries().get('matte');
+}
+
+const PLANT_REACH = 42;
+
+function createPlants(land, { cover, n, half }, wind) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = wind;
+    shader.vertexShader = `uniform float uTime;\n${shader.vertexShader}`.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 root = instanceMatrix[3].xyz;
+      float sway = sin(uTime * 1.7 + root.x * 0.45 + root.z * 0.3) + 0.4 * sin(uTime * 4.1 + root.x * 2.0);
+      transformed.xz += vec2(0.8, 0.5) * sway * position.y * position.y * 0.45;
+      // Shrink away in the distance instead of popping.
+      transformed *= smoothstep(${PLANT_REACH.toFixed(1)}, ${(PLANT_REACH * 0.7).toFixed(1)}, distance(root, cameraPosition));`);
+    // Blades are lit as part of the ground, whichever side is showing.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+  };
+  const petals = ['#ffffff', '#ffd0e0', '#c8d2ff', '#ffe08a', '#ff9d8a'];
+  const kinds = [
+    { cover: cover.grass, geometry: bladesGeometry(), density: 2.6, size: [0.75, 0.75], tint: (c, rand) => c.setHSL(0.2 + rand() * 0.06, 0.35, 0.72 + rand() * 0.2) },
+    { cover: cover.fern, geometry: fernGeometry(), density: 0.42, size: [0.7, 0.7], tint: (c, rand) => c.setHSL(0.22, 0.2, 0.75 + rand() * 0.2) },
+    { cover: cover.flower, geometry: flowerGeometry(), density: 0.3, size: [0.9, 0.7], tint: (c, rand) => c.set(petals[Math.floor(rand() * petals.length)]) },
+  ];
+  const CELL = 16;
+  const rand = random(41);
+  const m = new THREE.Object3D();
+  const tint = new THREE.Color();
+  const cells = [];
+  const group = new THREE.Group();
+  /** share(kind, x, z): how likely something grows there. height(x, z): the ground. */
+  function plantCell(cx, cz, share, height) {
+    const meshes = [];
+    for (const kind of kinds) {
+      const spots = [];
+      for (let i = 0; i < kind.density * CELL * CELL; i++) {
+        const x = cx + rand() * CELL, z = cz + rand() * CELL;
+        if (rand() < share(kind, x, z)) spots.push([x, z]);
+      }
+      if (!spots.length) continue;
+      const mesh = new THREE.InstancedMesh(kind.geometry, material, spots.length);
+      spots.forEach(([x, z], i) => {
+        m.position.set(x, height(x, z), z);
+        m.rotation.y = rand() * 6.3;
+        m.scale.setScalar(kind.size[0] + rand() * kind.size[1]);
+        m.updateMatrix();
+        mesh.setMatrixAt(i, m.matrix);
+        mesh.setColorAt(i, kind.tint(tint, rand));
+      });
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      mesh.userData.all = spots.length;
+      mesh.userData.own = true;
+      group.add(mesh);
+      meshes.push(mesh);
+    }
+    const x = cx + CELL / 2, z = cz + CELL / 2;
+    if (meshes.length) cells.push({ x, y: height(x, z), z, meshes });
+  }
+  const onHills = (kind, x, z) => {
+    const free = !land.near(x, z).some((c) => (c.r ?? 0) > 1.2 && Math.hypot(x - c.x, z - c.z) < c.r);
+    return free ? kind.cover[Math.round(z + half) * n + Math.round(x + half)] : 0;
+  };
+  for (let cx = -half; cx < half; cx += CELL) for (let cz = -half; cz < half; cz += CELL) plantCell(cx, cz, onHills, land.height);
+  return {
+    group,
+    show({ x, y, z }) {
+      for (const cell of cells) {
+        const visible = Math.hypot(cell.x - x, cell.y - y, cell.z - z) < PLANT_REACH + CELL * 0.7;
+        for (const mesh of cell.meshes) mesh.visible = visible;
+      }
+    },
+    setShare(share) {
+      for (const cell of cells) for (const mesh of cell.meshes) mesh.count = Math.ceil(mesh.userData.all * share);
+    },
+  };
+}
+
+function createIce(ice) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#a5d3e8';
+  ctx.fillRect(0, 0, 512, 512);
+  const rand = random(19);
+  for (let i = 0; i < 46; i++) {
+    ctx.strokeStyle = `rgba(255,255,255,${0.25 + rand() * 0.5})`;
+    ctx.lineWidth = 0.8 + rand() * 2.4;
+    ctx.beginPath();
+    let x = rand() * 512, y = rand() * 512, a = rand() * 6.3;
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 7; k++) {
+      a += (rand() - 0.5) * 1.1;
+      x += Math.cos(a) * 34;
+      y += Math.sin(a) * 34;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(ice.r, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.12, metalness: 0.15 }));
+  mesh.position.set(ice.x, ice.y + 0.03, ice.z);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Low, soft patches of fog that drift over the swamp
+function createMist(land, { x, z }, time) {
+  const COUNT = 60, rand = random(29), m = new THREE.Object3D();
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uTime: time }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `uniform float uTime; varying vec2 vUv; varying float vFar, vSeed;
+      void main() {
+        vUv = uv * 2.0 - 1.0;
+        vec4 at = instanceMatrix * vec4(position, 1.0);
+        vSeed = instanceMatrix[3].x;
+        at.xz += vec2(sin(uTime * 0.11 + vSeed), cos(uTime * 0.09 + vSeed * 1.7)) * 3.0;
+        at.y += sin(uTime * 0.3 + vSeed) * 0.15;
+        vec4 mv = modelViewMatrix * at;
+        vFar = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec2 vUv; varying float vFar, vSeed; uniform float uTime;
+      void main() {
+        float r = length(vUv);
+        float wave = 0.75 + 0.25 * sin(vUv.x * 5.0 + vSeed + uTime * 0.2) * sin(vUv.y * 4.0 - vSeed);
+        gl_FragColor = vec4(0.8, 0.86, 0.74, pow(max(0.0, 1.0 - r), 1.4) * 0.34 * wave * smoothstep(1.5, 9.0, vFar) * smoothstep(95.0, 50.0, vFar));
+        ${asLight()}
+      }`,
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, COUNT);
+  for (let i = 0, tries = 0; i < COUNT && tries < 4000; tries++) {
+    const a = rand() * 6.28, out = Math.sqrt(rand()) * 78, px = x + Math.cos(a) * out, pz = z + Math.sin(a) * out;
+    if (Math.hypot(px, pz) > land.rim - 8 || land.biomes(px, pz).swamp < 0.6) continue;
+    m.position.set(px, land.height(px, pz) + 0.5 + rand() * 0.7, pz);
+    m.scale.set(13 + rand() * 12, 1, 9 + rand() * 10);
+    m.rotation.y = rand() * 6;
+    m.updateMatrix();
+    mesh.setMatrixAt(i++, m.matrix);
+  }
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+function createSmoke(crater) {
+  const COUNT = 18;
+  const material = softEdge(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.6, depthWrite: false }));
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), material, COUNT);
+  mesh.frustumCulled = false;
+  const m = new THREE.Object3D();
+  const c = new THREE.Color();
+  const dark = new THREE.Color('#4a3f42'), pale = new THREE.Color('#a8948c');
+  return {
+    mesh,
+    update(seconds) {
+      for (let i = 0; i < COUNT; i++) {
+        const t = (seconds * 0.035 + i / COUNT) % 1;
+        m.position.set(crater.x + t * t * 20 + Math.sin(i * 5.1 + t * 4) * (1.2 + t * 3), crater.y + 1.5 + t * 36, crater.z - t * t * 9 + Math.cos(i * 3.7 + t * 3) * (1.2 + t * 3));
+        m.rotation.set(i, seconds * 0.05 + i, 0);
+        m.scale.setScalar((2.2 + t * 6.5) * smooth(0, 0.08, t) * smooth(1, 0.75, t));
+        m.updateMatrix();
+        mesh.setMatrixAt(i, m.matrix);
+        mesh.setColorAt(i, c.copy(dark).lerp(pale, t));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    },
+  };
+}
+
+
+/** The dark swirl in the opening of a dungeon. */
+export function createPortal(exit, time, color = '#7a5cff', wide = 2.75) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(wide, 40), new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uColor: { value: new THREE.Color(color) } }, side: THREE.DoubleSide, transparent: true,
+    vertexShader: 'varying vec2 vAt; varying float vFar; void main() { vAt = uv * 2.0 - 1.0; vec4 at = modelViewMatrix * vec4(position, 1.0); vFar = -at.z; gl_Position = projectionMatrix * at; }',
+    fragmentShader: `varying vec2 vAt; varying float vFar; uniform float uTime; uniform vec3 uColor;
+      void main() {
+        float r = length(vAt), a = atan(vAt.y, vAt.x);
+        float swirl = sin(a * 3.0 + r * 9.0 - uTime * 1.6) * 0.5 + 0.5, fine = sin(a * 7.0 - r * 14.0 + uTime * 2.3) * 0.5 + 0.5;
+        float glow = smoothstep(0.15, 1.0, r) * (0.25 + 0.75 * swirl * fine);
+        gl_FragColor = vec4(uColor * uColor * glow * 0.9 + uColor * 0.02, smoothstep(85.0, 45.0, vFar));
+      }`,
+  }));
+  mesh.position.set(exit.x, exit.y + wide * 0.86, exit.z);
+  mesh.rotation.y = exit.yaw + Math.PI;
+  mesh.userData.own = true;
+  return mesh;
+}
+
+export const DEEP_COLORS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#a878ff', crypt: '#b8a0ff' };
+
+export function createLandView(renderer, land) {
+  const { biomes } = land;
+  const frame = createFrame(renderer, {
+    moodAt(x, y, z) {
+      const share = biomes(x, z), high = smooth(14, 34, y - land.height(x, z));
+      if (high) { for (const name in share) share[name] *= 1 - high; share.sky = high; }
+      const low = 1 - high;
+      return { share, snowing: share.snow * low, burning: share.volcano * low, leaves: share.forest * low, dust: (share.desert + share.canyon * 0.4) * low };
+    },
+  });
+  const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), things = createProps(land.props), hills = new THREE.Group();
+  const smokes = land.pools.filter((p) => p.r === 9).map(createSmoke);
+  hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh), ...land.exits.map((e) => createPortal(e, time, DEEP_COLORS[e.kind])));
+  still(hills);
+  scene.add(hills);
+  for (const s of land.sites) if (s.biome === 'swamp') scene.add(createMist(land, s, time));
+  const mills = land.props.filter((p) => p.kind === 'windmill').map((mill) => {
+    const sails = windmillSails().build(), axle = new THREE.Group();
+    axle.position.set(mill.x, mill.y, mill.z);
+    axle.rotation.y = mill.yaw;
+    sails.position.set(0, 7.6, -2.7);
+    axle.add(sails);
+    scene.add(axle);
+    return sails;
+  });
+  return {
+    ...frame, survey,
+    update(seconds) { time.value = seconds; for (const s of mills) s.rotation.z = seconds * 0.55; for (const s of smokes) s.update(seconds); },
+    prepare(camera, focus, dt, pixels) {
+      frame.prepare(camera, focus, dt, pixels);
+      plants.show(camera.position);
+      things.show(camera.position, frame.mood.far);
+    },
+    setGrass(share) { plants.setShare(share); },
+    dispose() { things.dispose(); frame.dispose(); },
+  };
+}

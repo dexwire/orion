@@ -1,0 +1,328 @@
+// The rules of the shared worlds: who may go where, what a blow does to a foe, and what a hero earns. It runs in the database for everyone (server/), and inside the page for someone who plays alone.
+//
+// act(ctx, kind, data) does one thing that a player asked for. It throws a Refusal with words for the player if it is not allowed.
+//   ctx.who     the browser that asks       ctx.now     the time in milliseconds       ctx.random()    a number from 0 to 1
+//   ctx.db      the tables listed in TABLES. Each has get(id), put(row), del(id) and where(column, value).
+import { ABILITIES } from '../rules/traits.js';
+import { MOVES } from '../rules/moves.js';
+import { BAG, SLOTS, canLearn, derive, learn, learnTechnique, levelOf, makeItem, newHero, sells, stockOf, techniqueById, unlearn, worth } from '../rules/hero.js';
+import { foeById, healthOf, xpOf } from '../rules/foes.js';
+import { sha256 } from './sha256.js';
+
+/** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
+export const TABLES = {
+  accounts: { hidden: true, columns: { id: 's', key: 's', name: 's', hash: 's', tries: 'n', wait: 'n', made: 'n' }, by: ['key'] },
+  sessions: { columns: { id: 's', account: 's' }, by: ['account'] },
+  players: { columns: { id: 's', name: 's', online: 'b', hero: 's', place: 's', at: 'n' }, by: [] },
+  heroes: { columns: { id: 's', account: 's', name: 's', data: 's', made: 'n' }, by: ['account'] },
+  friends: { columns: { id: 's', a: 's', b: 's', from: 's', ok: 'b' }, by: ['a', 'b'] },
+  worlds: { columns: { id: 's', owner: 's', name: 's', seed: 's', made: 'n' }, by: ['owner'] },
+  marks: { columns: { id: 's', world: 's', name: 's', value: 'n' }, by: ['world'] },
+  actors: { columns: { id: 's', world: 's', zone: 's', hero: 's', name: 's', look: 's', state: 's', hp: 'n', most: 'n', at: 'n' }, by: ['world', 'zone'] },
+  foes: { columns: { id: 's', zone: 's', kind: 's', level: 'n', hp: 'n', most: 'n', keeper: 's', state: 's', dead: 'n', hitters: 's' }, by: ['zone'] },
+  casts: { columns: { id: 's', zone: 's', from: 's', data: 's', at: 'n' }, by: ['zone'] },
+  counts: { hidden: true, columns: { id: 's', n: 'n' }, by: [] },
+};
+export class Refusal extends Error {}
+const no = (why) => { throw new Refusal(why); };
+
+const HEROES = 6, WORLDS = 4, STALE = 4500, KEEP = 5000, REACH = 75, MINUTE = 60e3;
+const BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINUTE, boss: 25 * MINUTE };
+/** What a town can build, and what it costs each time. */
+export const PROJECTS = {
+  forge: { name: 'A bigger forge', most: 3, cost: [120, 320, 800], text: 'The smith and the trader sell better things.' },
+  shrine: { name: 'A healing shrine', most: 3, cost: [100, 280, 700], text: 'Everyone in this world has 8% more health.' },
+  watch: { name: 'A watchtower', most: 3, cost: [100, 280, 700], text: 'Bounties here pay 30% more.' },
+};
+export const DAY = 20 * MINUTE; // how often shops get new goods
+
+const next = (ctx, name) => { const row = ctx.db.counts.get(name) ?? { id: name, n: 0 }; row.n++; ctx.db.counts.put({ ...row }); return `${name[0]}${row.n}`; };
+const text = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, most) : '');
+const num = (v, low, high) => (Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : low);
+const me = (ctx) => ctx.db.sessions.get(ctx.who)?.account || no('Sign in first.');
+const pair = (a, b) => (a < b ? `${a}/${b}` : `${b}/${a}`);
+export const friendly = (db, a, b) => a === b || !!db.friends.get(pair(a, b))?.ok;
+
+function mine(ctx, id) {
+  const account = me(ctx), row = ctx.db.heroes.get(id ?? ctx.db.actors.get(account)?.hero ?? '');
+  if (!row || row.account !== account) no('That hero is not yours.');
+  return { row, hero: JSON.parse(row.data) };
+}
+const save = (ctx, row, hero) => ctx.db.heroes.put({ ...row, name: hero.name, data: JSON.stringify(hero) });
+const tell = (ctx, zone, from, data) => {
+  const id = next(ctx, 'cast').padStart(14, '0');
+  ctx.db.casts.put({ id, zone, from, data: JSON.stringify(data), at: ctx.now });
+};
+const sweep = (ctx, zone) => { for (const c of ctx.db.casts.where('zone', zone)) if (ctx.now - c.at > KEEP) ctx.db.casts.del(c.id); };
+const markOf = (ctx, world, name) => ctx.db.marks.get(`${world}/${name}`)?.value ?? 0;
+const here = (ctx, zone) => ctx.db.actors.where('zone', zone).filter((a) => ctx.now - a.at < STALE);
+const spotOf = (row) => { try { const s = JSON.parse(row.state); return { x: s[0], z: s[2] }; } catch { return { x: 0, z: 0 }; } };
+
+function goHome(ctx, account) {
+  const was = ctx.db.actors.get(account);
+  if (!was) return;
+  ctx.db.actors.del(account);
+  if (!ctx.db.actors.where('zone', was.zone).length) for (const c of ctx.db.casts.where('zone', was.zone)) ctx.db.casts.del(c.id);
+}
+const cleanLook = (look) => {
+  const out = {};
+  for (const [k, v] of Object.entries(look && typeof look === 'object' ? look : {}).slice(0, 24)) if (/^[a-zA-Z]{1,12}$/.test(k)) { if (typeof v === 'string' && v.length < 24 && /^[\w# -]*$/.test(v)) out[k] = v; else if (Number.isInteger(v) && v >= 0 && v < 10) out[k] = v; else if (v === null) out[k] = null; }
+  return out;
+};
+function pack(hero, item) { // into the bag, or sold on the spot if it is full
+  if (hero.bag.length < BAG) hero.bag.push(item); else hero.gold += sells(item);
+}
+function reward(ctx, account, zone, gain, from) {
+  const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
+  if (!row) return;
+  const hero = JSON.parse(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
+  hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
+  if (gain.item) pack(hero, gain.item);
+  if (gain.foe) {
+    hero.kills++; hero.best = Math.max(hero.best, gain.level);
+    const b = hero.bounty;
+    if (b && b.have < b.need && b.world === actor.world && (b.kind === gain.foe || (b.kind === 'boss' && gain.boss && zone.endsWith(`/${b.zone}`)))) b.have++;
+  }
+  save(ctx, row, hero);
+  tell(ctx, zone, from ?? account, { k: 'gain', to: account, xp: gain.xp, gold, item: gain.item, at: gain.at });
+}
+
+const ACTS = {
+  // ---------------------------------------------------------------- Who you are
+  signup(ctx, { name, code }) {
+    name = text(name, 16);
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{1,15}$/u.test(name)) no('Pick a name with 2 to 16 letters or numbers.');
+    if (typeof code !== 'string' || code.length < 12 || code.length > 80) no('That code is too short.');
+    const key = name.toLowerCase();
+    if (ctx.db.accounts.where('key', key).length) no('Somebody has that name already.');
+    const id = next(ctx, 'player');
+    ctx.db.accounts.put({ id, key, name, hash: sha256(`${id}:${code}`), tries: 0, wait: 0, made: ctx.now });
+    ctx.db.players.put({ id, name, online: true, hero: '', place: '', at: ctx.now });
+    ctx.db.sessions.put({ id: ctx.who, account: id });
+  },
+  signin(ctx, { name, code }) {
+    const account = ctx.db.accounts.where('key', text(name, 16).toLowerCase())[0];
+    if (!account) no('There is nobody with that name.');
+    if (account.wait > ctx.now) no('Too many tries. Wait a minute.');
+    // A wrong code has to be counted, so it answers instead of throwing: a refusal undoes everything.
+    if (account.hash !== sha256(`${account.id}:${String(code).slice(0, 80)}`)) { const tries = account.tries + 1; ctx.db.accounts.put({ ...account, tries: tries > 4 ? 0 : tries, wait: tries > 4 ? ctx.now + MINUTE : 0 }); return; }
+    ctx.db.accounts.put({ ...account, tries: 0, wait: 0 });
+    ctx.db.sessions.put({ id: ctx.who, account: account.id });
+    ctx.db.players.put({ ...ctx.db.players.get(account.id), online: true, at: ctx.now });
+  },
+  signout(ctx) { const account = me(ctx); goHome(ctx, account); ctx.db.sessions.del(ctx.who); offline(ctx, account); },
+  hello(ctx) { const p = ctx.db.players.get(me(ctx)); ctx.db.players.put({ ...p, online: true, at: ctx.now }); },
+
+  // ---------------------------------------------------------------- Friends
+  friend(ctx, { name }) {
+    const account = me(ctx), other = ctx.db.accounts.where('key', text(name, 16).toLowerCase())[0];
+    if (!other) no('There is nobody with that name.');
+    if (other.id === account) no('That is you.');
+    const id = pair(account, other.id), was = ctx.db.friends.get(id), [a, b] = id.split('/');
+    if (was?.ok) no('You are friends already.');
+    if (!was && ctx.db.friends.where('a', account).length + ctx.db.friends.where('b', account).length > 100) no('That is a lot of friends. Remove one first.');
+    ctx.db.friends.put(was ? { ...was, ok: was.from !== account } : { id, a, b, from: account, ok: false }); // asking back says yes
+  },
+  accept(ctx, { id }) { const account = me(ctx), f = ctx.db.friends.get(String(id)); if (!f || f.from === account || (f.a !== account && f.b !== account)) no('That request is gone.'); ctx.db.friends.put({ ...f, ok: true }); },
+  unfriend(ctx, { id }) {
+    const account = me(ctx), f = ctx.db.friends.get(String(id));
+    if (!f || (f.a !== account && f.b !== account)) return;
+    ctx.db.friends.del(f.id);
+    for (const [guest, host] of [[f.a, f.b], [f.b, f.a]]) { const at = ctx.db.actors.get(guest); if (at && ctx.db.worlds.get(at.world)?.owner === host) goHome(ctx, guest); }
+  },
+
+  // ---------------------------------------------------------------- Heroes and worlds
+  newHero(ctx, { name, look }) {
+    const account = me(ctx); name = text(name, 18);
+    if (name.length < 2) no('Give your hero a name.');
+    if (ctx.db.heroes.where('account', account).length >= HEROES) no(`You can have ${HEROES} heroes.`);
+    const clean = cleanLook(look); clean.wings = null; clean.weapon = num(clean.weapon ?? 0, 0, 3); for (const k of ['hat', 'face', 'neck']) clean[k] = null;
+    ctx.db.heroes.put({ id: next(ctx, 'hero'), account, name, data: JSON.stringify(newHero(name, clean)), made: ctx.now });
+  },
+  dropHero(ctx, { id }) { const { row } = mine(ctx, String(id)); if (ctx.db.actors.get(row.account)?.hero === row.id) goHome(ctx, row.account); ctx.db.heroes.del(row.id); },
+  newWorld(ctx, { name, seed }) {
+    const account = me(ctx); name = text(name, 24);
+    if (name.length < 2) no('Give your world a name.');
+    if (ctx.db.worlds.where('owner', account).length >= WORLDS) no(`You can have ${WORLDS} worlds.`);
+    ctx.db.worlds.put({ id: next(ctx, 'world'), owner: account, name, seed: text(seed, 24) || String(Math.floor(ctx.random() * 1e9)), made: ctx.now });
+  },
+  dropWorld(ctx, { id }) {
+    const account = me(ctx), w = ctx.db.worlds.get(String(id));
+    if (!w || w.owner !== account) no('That world is not yours.');
+    for (const a of ctx.db.actors.where('world', w.id)) goHome(ctx, a.id);
+    for (const m of ctx.db.marks.where('world', w.id)) ctx.db.marks.del(m.id);
+    for (const zone of ['land', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']) for (const f of ctx.db.foes.where('zone', `${w.id}/${zone}`)) ctx.db.foes.del(f.id);
+    ctx.db.worlds.del(w.id);
+  },
+  /** Steps into a world, or from one part of it into another. */
+  enter(ctx, { world, zone, hero: id, state }) {
+    const account = me(ctx), w = ctx.db.worlds.get(String(world)), { row, hero } = mine(ctx, String(id));
+    if (!w) no('That world is gone.');
+    if (!friendly(ctx.db, account, w.owner)) no('Only friends can come into this world.');
+    if (!/^(land|d[0-7])$/.test(zone)) no('There is no such place.');
+    goHome(ctx, account);
+    const s = derive(hero);
+    ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: JSON.stringify(hero.look), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now });
+    ctx.db.players.put({ ...ctx.db.players.get(account), online: true, hero: hero.name, place: w.id, at: ctx.now });
+    sweep(ctx, `${w.id}/${zone}`);
+  },
+  leave(ctx) { const account = me(ctx); goHome(ctx, account); ctx.db.players.put({ ...ctx.db.players.get(account), place: '', at: ctx.now }); },
+
+  // ---------------------------------------------------------------- Many times a second
+  move(ctx, { s, hp, most }) {
+    const a = ctx.db.actors.get(me(ctx));
+    if (!a || typeof s !== 'string' || s.length > 400) return;
+    ctx.db.actors.put({ ...a, state: s, hp: num(hp, 0, 9999), most: num(most, 1, 9999), at: ctx.now });
+  },
+  cast(ctx, { d }) {
+    const a = ctx.db.actors.get(me(ctx));
+    if (!a || !d || typeof d !== 'object') return;
+    const data = JSON.stringify(d);
+    if (data.length > 2500 || d.k === 'gain') return;
+    sweep(ctx, a.zone);
+    ctx.db.casts.put({ id: next(ctx, 'cast').padStart(14, '0'), zone: a.zone, from: a.id, data, at: ctx.now });
+  },
+  /** Asks to be the one whose computer thinks for these foes. */
+  claim(ctx, { list }) {
+    const a = ctx.db.actors.get(me(ctx));
+    if (!a || !Array.isArray(list)) return;
+    const around = here(ctx, a.zone), cave = !a.zone.endsWith('/land');
+    for (const w of list.slice(0, 40)) {
+      const kind = foeById(w?.kind), id = `${a.zone}/${text(w?.id, 24)}`, was = ctx.db.foes.get(id);
+      if (!kind) continue;
+      if (was) {
+        if (was.dead > ctx.now) continue;
+        const keeper = was.keeper !== a.id && around.some((o) => o.id === was.keeper);
+        if (keeper && !was.dead) continue;
+      }
+      const level = num(Math.round(w.level), 1, 14), most = healthOf(w.kind, level, Math.min(5, around.length || 1)), fresh = !was || was.dead > 0;
+      ctx.db.foes.put({ id, zone: a.zone, kind: w.kind, level, hp: fresh ? most : was.hp, most: fresh ? most : was.most, keeper: a.id, state: fresh ? text(w.state, 200) : was.state, dead: 0, hitters: fresh ? '' : was.hitters });
+    }
+    if (cave) sweep(ctx, a.zone);
+  },
+  steer(ctx, { list }) {
+    const a = ctx.db.actors.get(me(ctx));
+    if (!a || !Array.isArray(list)) return;
+    for (const [id, state, hp] of list.slice(0, 60)) {
+      const f = ctx.db.foes.get(`${a.zone}/${id}`);
+      if (f && f.keeper === a.id && !f.dead && typeof state === 'string' && state.length < 200) ctx.db.foes.put({ ...f, state, hp: hp === 'full' ? f.most : f.hp, hitters: hp === 'full' ? '' : f.hitters });
+    }
+  },
+  /** Blows that landed: [foe, damage, what else it does to it, from where]. */
+  hit(ctx, { list }) {
+    const a = ctx.db.actors.get(me(ctx));
+    if (!a || !Array.isArray(list)) return;
+    const fx = [];
+    for (const [id, damage, more, x, z] of list.slice(0, 60)) {
+      const f = ctx.db.foes.get(`${a.zone}/${id}`);
+      if (!f || f.dead) continue;
+      const hp = Math.max(0, f.hp - num(damage, 0, 4000)), hitters = f.hitters.split(',').includes(a.id) ? f.hitters : [...f.hitters.split(',').filter(Boolean), a.id].join(',');
+      if (more || damage > 0) fx.push([id, more ?? 0, Math.round(num(x, -999, 999) * 10) / 10, Math.round(num(z, -999, 999) * 10) / 10]);
+      if (hp > 0) { ctx.db.foes.put({ ...f, hp, hitters }); continue; }
+      const kind = foeById(f.kind), cave = !a.zone.endsWith('/land'), spot = spotOf(f);
+      ctx.db.foes.put({ ...f, hp: 0, hitters: '', dead: ctx.now + (kind.boss ? BACK.boss : kind.big ? BACK.big : cave ? BACK.cave : BACK.foe) });
+      if (kind.boss) { const name = `cleared:${a.zone.split('/')[1]}`; ctx.db.marks.put({ id: `${a.world}/${name}`, world: a.world, name, value: markOf(ctx, a.world, name) + 1 }); }
+      const xp = xpOf(f.kind, f.level);
+      for (const o of here(ctx, a.zone)) {
+        const at = spotOf(o);
+        if (!hitters.split(',').includes(o.id) && Math.hypot(at.x - spot.x, at.z - spot.z) > REACH) continue;
+        const lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.7 : 0.07);
+        reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), item: lucky ? makeItem(ctx.random, f.level + (kind.boss ? 1 : 0), { rare: kind.boss ? (ctx.random() < 0.3 ? 3 : 2) : undefined }) : undefined, foe: f.kind, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
+      }
+    }
+    if (fx.length) { sweep(ctx, a.zone); tell(ctx, a.zone, a.id, { k: 'fx', list: fx }); }
+  },
+  /** Knocked out, and woken up in town. */
+  fell(ctx) { const { row, hero } = mine(ctx); hero.gold = Math.floor(hero.gold * 0.92); save(ctx, row, hero); },
+
+  // ---------------------------------------------------------------- Growing
+  learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); },
+  unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); },
+  technique(ctx, { id }) { const { row, hero } = mine(ctx), t = techniqueById(id); if (!learnTechnique(hero, id)) no(t?.needs && !hero.tech.includes(t.needs) ? `Needs ${techniqueById(t.needs).name}.` : 'You need more XP.'); save(ctx, row, hero); face(ctx, hero); },
+  slot(ctx, { n, id }) {
+    const { row, hero } = mine(ctx);
+    if (!(n >= 0 && n < SLOTS) || (id !== null && (!hero.owned.includes(id) || !MOVES.get(id)?.do))) no('That does not go there.');
+    const was = id === null ? -1 : hero.slots.indexOf(id);
+    if (was >= 0) hero.slots[was] = hero.slots[n];
+    hero.slots[n] = id; save(ctx, row, hero);
+  },
+  look(ctx, { look }) {
+    const { row, hero } = mine(ctx), clean = cleanLook(look), old = hero.look;
+    hero.look = { ...old, ...clean, weapon: hero.gear.weapon?.type ?? old.weapon, wings: hero.tech.includes('glide') ? clean.wings ?? old.wings ?? 'feather' : null };
+    for (const slot of ['hat', 'face', 'neck']) if (hero.look[slot] && !hero.wear.includes(hero.look[slot])) hero.look[slot] = null;
+    save(ctx, row, hero); face(ctx, hero);
+  },
+
+  // ---------------------------------------------------------------- Things
+  equip(ctx, { uid }) {
+    const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid);
+    if (!item) no('You do not have that.');
+    hero.bag = hero.bag.filter((i) => i !== item);
+    if (hero.gear[item.kind]) hero.bag.push(hero.gear[item.kind]);
+    hero.gear[item.kind] = item;
+    if (item.kind === 'weapon') hero.look.weapon = item.type;
+    save(ctx, row, hero); face(ctx, hero);
+  },
+  sell(ctx, { uid }) { const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid); if (!item) no('You do not have that.'); hero.bag = hero.bag.filter((i) => i !== item); hero.gold += sells(item); save(ctx, row, hero); },
+  buy(ctx, { shop, uid }) {
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), w = ctx.db.worlds.get(actor.world), item = shopOf(ctx.db, w, hero, shop, ctx.now).find((i) => i.uid === uid);
+    if (!item || hero.bag.some((i) => i.uid === uid) || Object.values(hero.gear).some((i) => i?.uid === uid)) no('That is sold out.');
+    if (hero.gold < worth(item)) no('You need more gold.');
+    if (hero.bag.length >= BAG) no('Your bag is full. Sell something first.');
+    hero.gold -= worth(item); hero.bag.push(item); save(ctx, row, hero);
+  },
+  wear(ctx, { id, price }) { // hats and the like. Only for looks, so the page may name the price.
+    const { row, hero } = mine(ctx); price = num(price, 15, 500); id = text(id, 16);
+    if (hero.wear.includes(id)) no('You have that already.');
+    if (hero.gold < price) no('You need more gold.');
+    hero.gold -= price; hero.wear.push(id); save(ctx, row, hero);
+  },
+  chest(ctx, { id, level, boss }) {
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), key = `${actor.zone.split('/')[1]}.${text(id, 16)}`, had = hero.chests[actor.world] ??= [];
+    if (had.includes(key)) no('You have opened this one already.');
+    if (had.length > 200) no('It is empty.');
+    had.push(key); level = num(level, 1, 12); save(ctx, row, hero);
+    const s = derive(hero);
+    reward(ctx, row.account, actor.zone, { gold: Math.round((14 + level * 9) * (0.8 + ctx.random() * 0.5) * (boss ? 3 : 1) * (s.chests ? 1.33 : 1)), xp: boss ? 5 : 1, item: makeItem(ctx.random, level + 0.4, { rare: boss ? 2 + (ctx.random() < 0.35) : ctx.random() < 0.4 ? 1 : ctx.random() < 0.2 ? 2 : 0 }) });
+  },
+  bounty(ctx, { kind, name, zone, level }) {
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind);
+    if (hero.bounty) no('Finish the one you have first.');
+    if (!foe && kind !== 'boss') no('Nobody asked for that.');
+    level = num(level, 1, 12);
+    const need = kind === 'boss' ? 1 : 6, pay = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch');
+    hero.bounty = { kind, name: text(name, 40), zone: text(zone, 4), need, have: 0, world: actor.world, gold: Math.round((kind === 'boss' ? 90 + level * 30 : 25 + level * 12) * pay), xp: kind === 'boss' ? 10 : 5 };
+    save(ctx, row, hero);
+  },
+  payday(ctx) {
+    const { row, hero } = mine(ctx), b = hero.bounty;
+    if (!b || b.have < b.need) no('It is not done yet.');
+    hero.bounty = null; save(ctx, row, hero);
+    reward(ctx, row.account, ctx.db.actors.get(row.account).zone, { gold: b.gold, xp: b.xp });
+  },
+  dropBounty(ctx) { const { row, hero } = mine(ctx); hero.bounty = null; save(ctx, row, hero); },
+  build(ctx, { id }) {
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), p = PROJECTS[id], done = markOf(ctx, actor.world, `town:${id}`);
+    if (!p || done >= p.most) no('That is finished.');
+    if (hero.gold < p.cost[done]) no('You need more gold.');
+    hero.gold -= p.cost[done]; save(ctx, row, hero);
+    ctx.db.marks.put({ id: `${actor.world}/town:${id}`, world: actor.world, name: `town:${id}`, value: done + 1 });
+    tell(ctx, actor.zone, row.account, { k: 'built', id, by: hero.name });
+  },
+};
+/** What a shop in a world has for a hero now. */
+export const shopOf = (db, world, hero, shop, now) => stockOf(`${world.seed}`, shop === 'smith' ? 'smith' : 'trader', Math.floor(now / DAY), Math.min(12, Math.max(1, hero.best * 0.9 + (db.marks.get(`${world.id}/town:forge`)?.value ?? 0) * 0.8)));
+/** Shows others how a hero looks now. */
+function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: JSON.stringify(hero.look) }); }
+function offline(ctx, account) { const p = ctx.db.players.get(account); if (p) ctx.db.players.put({ ...p, online: false, place: '', at: ctx.now }); }
+
+export function act(ctx, kind, data) {
+  if (!Object.hasOwn(ACTS, kind)) no('Your game is out of date. Load the page again.');
+  ACTS[kind](ctx, data ?? {});
+}
+/** The browser is gone. Its account stays signed in for next time. */
+export function gone(ctx, others = false) {
+  const account = ctx.db.sessions.get(ctx.who)?.account;
+  if (account && !others) { goHome(ctx, account); offline(ctx, account); }
+}
+export { levelOf };

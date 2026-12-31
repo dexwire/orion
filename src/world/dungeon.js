@@ -1,0 +1,238 @@
+// Makes a dungeon from a seed: caverns joined by tunnels, what stands in them, who guards them and what lies hidden there.
+// No drawing. view/cave.js turns the shape into rock.
+import { CAP } from '../art/shape.js';
+import { mix, noise, random, smooth } from '../art/noise.js';
+import { Zone, seedOf } from './zone.js';
+
+const STEP = 0.5, REACH = 6, TURN = Math.PI * 2;
+/** room: how high the caverns are, compared to the usual. */
+const KINDS = { icecave: 1.1, magma: 1, goldmine: 0.95, grotto: 1, shrooms: 1.05, crystal: 1.1, crypt: 0.85 };
+
+export function createDungeon(worldSeed, { id, kind, level, name, out }) {
+  const rand = random(seedOf(`dungeon ${worldSeed} ${id} ${kind}`));
+  const rooms = [], tunnels = [];
+  const add = (from, r, extra = {}) => {
+    for (let tries = 0; tries < 260; tries++) {
+      const base = from ?? { x: 0, z: 0, r: 0, y: 0, way: rand() * TURN }, a = from ? (extra.way ?? base.way) + (rand() - 0.5) * (1.6 + tries * 0.02) : 0, l = from ? base.r + r + 9 + rand() * 9 : 0;
+      const room = { x: base.x + Math.cos(a) * l, z: base.z + Math.sin(a) * l, r, y: from ? base.y + (rand() - 0.62) * 3.6 : 0, h: (5.5 + r * 0.42) * KINDS[kind], way: a, ...extra, name: `r${rooms.length}` };
+      if (rooms.some((o) => o !== from && Math.hypot(o.x - room.x, o.z - room.z) < o.r + r + 6)) continue;
+      if (from && rooms.some((o) => o !== from && nearLine(o, base, room) < o.r + 4)) continue;
+      if (from && tunnels.some((t) => t.points.some((p) => Math.hypot(p.x - room.x, p.z - room.z) < r + 5))) continue;
+      rooms.push(room);
+      if (from) join(from, room);
+      return room;
+    }
+    return null;
+  };
+  const join = (a, b, r = 2.6 + rand() * 0.5) => {
+    const l = Math.hypot(b.x - a.x, b.z - a.z), vx = (b.x - a.x) / l, vz = (b.z - a.z) / l, bend = (rand() - 0.5) * 5;
+    const p = (t, side = 0) => ({ x: a.x + vx * t - vz * side, z: a.z + vz * t + vx * side });
+    const s0 = a.r - 3, s1 = l - b.r + 3, points = [{ ...p(s0), y: a.y }, { ...p(mix(s0, s1, 0.35), bend), y: mix(a.y, b.y, 0.35) }, { ...p(mix(s0, s1, 0.68), bend * 0.6), y: mix(a.y, b.y, 0.68) }, { ...p(s1), y: b.y }];
+    const t = { a, b, r, h: r * 1.75, points };
+    tunnels.push(t);
+    return t;
+  };
+
+  // ---- The way through: an entrance, a spine of caverns, side rooms with seals and treasure, and the lair
+  const entry = add(null, 7.5, { role: 'entry' });
+  entry.way = rand() * TURN;
+  let last = entry;
+  const spine = [], length = 3 + (level > 4 ? 1 : 0);
+  for (let i = 0; i < length; i++) { const r = add(last, 9 + rand() * 4.5, { role: 'fight' }); if (!r) break; spine.push(r); last = r; }
+  const seals = [], sides = [];
+  for (const s of [...spine].reverse()) {
+    if (s === last && spine.length > 2) continue;
+    for (const side of [1.5, -1.5]) {
+      if (sides.length >= 4) break;
+      const r = add(s, 6.5 + rand() * 2.5, { way: s.way + side });
+      if (!r) continue;
+      r.role = seals.length < 2 ? 'seal' : 'treasure';
+      (seals.length < 2 ? seals : sides).push(r);
+    }
+  }
+  const lair = add(last, 14.5, { role: 'lair', h: 13 * KINDS[kind] }) ?? add(last, 12.5, { role: 'lair', way: last.way + 2, h: 12 }) ?? last;
+  // One more way round, if two caverns lie close to each other
+  for (const a of spine) for (const b of [...spine, ...sides]) if (tunnels.length < 13 && a !== b && !tunnels.some((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a))) {
+    const l = Math.hypot(a.x - b.x, a.z - b.z);
+    if (l < a.r + b.r + 15 && rooms.every((o) => o === a || o === b || nearLine(o, a, b) > o.r + 4)) { join(a, b, 2.2); break; }
+  }
+
+  // ---- The shape, on a grid of half metres
+  const pad = 9, xs = rooms.flatMap((c) => [c.x - c.r, c.x + c.r]), zs = rooms.flatMap((c) => [c.z - c.r, c.z + c.r]);
+  const box = { x0: Math.floor(Math.min(...xs) - pad), x1: Math.ceil(Math.max(...xs) + pad), z0: Math.floor(Math.min(...zs) - pad), z1: Math.ceil(Math.max(...zs) + pad) };
+  const nx = (box.x1 - box.x0) / STEP + 1, nz = (box.z1 - box.z0) / STEP + 1;
+  const edge = new Float32Array(nx * nz).fill(99), floors = new Float32Array(nx * nz), ceils = new Float32Array(nx * nz);
+  const toTunnel = (t, x, z) => { let d = Infinity; for (let k = 1; k < t.points.length; k++) d = Math.min(d, nearLine({ x, z }, t.points[k - 1], t.points[k])); return d; };
+  const BLOCK = 16;
+  for (let bj = 0; bj < nz; bj += BLOCK) for (let bi = 0; bi < nx; bi += BLOCK) {
+    const mx = box.x0 + (bi + BLOCK / 2) * STEP, mz = box.z0 + (bj + BLOCK / 2) * STEP, far = REACH + 8 + BLOCK * STEP;
+    const hall = rooms.filter((c) => Math.hypot(mx - c.x, mz - c.z) - c.r < far), ways = tunnels.filter((t) => toTunnel(t, mx, mz) - t.r < far);
+    if (!hall.length && !ways.length) continue;
+    for (let j = bj; j < Math.min(nz, bj + BLOCK); j++) for (let i = bi; i < Math.min(nx, bi + BLOCK); i++) {
+      const x = box.x0 + i * STEP, z = box.z0 + j * STEP;
+      let d = 99, sum = 0, y = 0, h = 0, r = 0;
+      const blend = (e, fy, fh, fr) => {
+        const k = Math.max(3 - Math.abs(d - e), 0) / 3;
+        d = Math.min(d, e) - k * k * 0.75 * (d < 90 ? 1 : 0);
+        const w = Math.exp(-Math.max(-20, Math.min(20, e)) * 1.3);
+        sum += w; y += fy * w; h += fh * w; r += fr * w;
+      };
+      for (const c of hall) {
+        // A crypt is built, and has corners. Everything else has grown.
+        const e = kind === 'crypt' ? Math.max(Math.abs(x - c.x), Math.abs(z - c.z)) - c.r * 0.86 + (noise(x * 0.3 + 90, z * 0.3 + 200) - 0.5) * 0.8 : Math.hypot(x - c.x, z - c.z) - c.r + (noise(x * 0.16 + 90, z * 0.16 + 200) - 0.5) * 3.4;
+        blend(e, c.y, c.h, c.r);
+      }
+      for (const t of ways) {
+        let best = Infinity, by = 0, all = 0;
+        for (let k = 1; k < t.points.length; k++) {
+          const a = t.points[k - 1], b = t.points[k], vx = b.x - a.x, vz = b.z - a.z, u = Math.min(1, Math.max(0, ((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz))), e = Math.hypot(x - a.x - vx * u, z - a.z - vz * u), w = Math.exp(-2.2 * Math.min(e, 60));
+          best = Math.min(best, e); all += w; by += w * mix(a.y, b.y, u);
+        }
+        blend(best - t.r + (noise(x * 0.4 + 100, z * 0.4 + 250) - 0.5) * t.r * 0.16, by / all, t.h, t.r);
+      }
+      if (d > REACH) continue;
+      const k = j * nx + i;
+      edge[k] = d; floors[k] = y / sum; h /= sum; r /= sum;
+      const to = Math.min(1, Math.max(0, -d / Math.min(r, h)));
+      ceils[k] = floors[k] + h * (0.52 + 0.48 * Math.sqrt(1 - (1 - to) ** 2));
+    }
+  }
+  const NOWHERE = { d: 99, floor: 0, ceil: 0, roofed: true, inside: 30 };
+  const read = (v, k, u, w) => mix(mix(v[k], v[k + 1], u), mix(v[k + nx], v[k + nx + 1], u), w);
+  /** d: distance to the walls, below 0 between them. floor, ceil: heights. */
+  function sample(x, z) {
+    const px = (x - box.x0) / STEP, pz = (z - box.z0) / STEP;
+    if (!(px >= 0 && pz >= 0 && px < nx - 1 && pz < nz - 1)) return NOWHERE;
+    const i = Math.floor(px), j = Math.floor(pz), k = j * nx + i, u = px - i, v = pz - j;
+    if (edge[k] > 90 || edge[k + 1] > 90 || edge[k + nx] > 90 || edge[k + nx + 1] > 90) return NOWHERE;
+    return { d: read(edge, k, u, v), floor: read(floors, k, u, v), ceil: read(ceils, k, u, v), inside: 30, roofed: true };
+  }
+  /** How deep a point is in the rock that is seen: below 0 is air. */
+  function skin(x, y, z, c = sample(x, z)) {
+    const rough = ((noise(x * 0.5 + 100, y * 0.5 + 60, z * 0.5 + 100) - 0.5) * 0.9 + (noise(x * 1.3 + 250, y * 1.3 + 60, z * 1.3 + 250) - 0.5) * 0.35) * (kind === 'crypt' ? 0.35 : 1);
+    return Math.max(c.d + 0.12 + rough * smooth(0, 1.5, y - c.floor), y - c.ceil + rough * 0.9);
+  }
+  /** The way out of a wall. */
+  function away(x, z) {
+    const gx = sample(x + 0.4, z).d - sample(x - 0.4, z).d, gz = sample(x, z + 0.4).d - sample(x, z - 0.4).d, l = Math.hypot(gx, gz) || 1;
+    return { x: -gx / l, z: -gz / l };
+  }
+
+  // ---- What stands there
+  const props = [], colliders = [], packs = [], chests = [], lakes = [], waterholes = [], kept = [];
+  const put = (prop, shape) => {
+    const c = sample(prop.x, prop.z), y = prop.y ?? c.floor + (prop.lift ?? 0);
+    props.push({ yaw: rand() * TURN, scale: 1, seed: 0, ...prop, y });
+    if (shape) { const { tall, peak, ...s } = shape; colliders.push({ x: prop.x, z: prop.z, ...s, endless: tall === undefined, top: y + (tall ?? 14), ...(peak && { peak: y + peak }) }); }
+  };
+  const onWay = (x, z, wide = 0.7) => tunnels.some((t) => toTunnel(t, x, z) < t.r * wide && rooms.every((c) => Math.hypot(x - c.x, z - c.z) > c.r - 4)) || kept.some((k) => Math.hypot(k.x - x, k.z - z) < k.r);
+  /** Things along the walls of a cavern, big ones first, then small ones anywhere. */
+  function fill(c, big, small, make) {
+    for (let i = 0, tries = 0; i < big + small && tries < (big + small) * 25; tries++) {
+      const large = i < big, a = rand() * TURN, d = Math.sqrt(rand()) * (c.r + 2), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, to = sample(x, z).d;
+      if (large ? to > -0.4 || to < -2.6 : to > -0.3) continue;
+      if (onWay(x, z) || (tunnels.some((t) => toTunnel(t, x, z) < t.r + (large ? 0.8 : 0)))) { if (large || rand() < 0.8) { i += tries % 5 === 0 ? 1 : 0; continue; } }
+      make(x, z, large ? 0.75 + rand() * 0.75 : 0.3 + rand() * 0.35, large, i);
+      kept.push({ x, z, r: large ? 1.7 : 0.6 });
+      i++;
+    }
+  }
+  function above(c, count, make) {
+    for (let i = 0, tries = 0; i < count && tries < count * 8; tries++) {
+      const a = rand() * TURN, d = Math.sqrt(rand()) * c.r, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, s = sample(x, z);
+      if (s.d > -1 || s.ceil - s.floor < 4.5) continue;
+      props.push({ x, z, y: s.ceil + 0.25, yaw: rand() * TURN, hangs: true, seed: 0, scale: 1, ...make(i++) });
+    }
+  }
+  const door = tunnels.find((t) => t.b === lair) ?? tunnels.at(-1), from = Math.atan2(entry.z - spine[0].z, entry.x - spine[0].x);
+  // The way out, in the wall of the first cavern, across from the way in
+  let gx = entry.x, gz = entry.z;
+  while (sample(gx + Math.cos(from) * 0.25, gz + Math.sin(from) * 0.25).d < -0.6) { gx += Math.cos(from) * 0.25; gz += Math.sin(from) * 0.25; }
+  const outward = Math.atan2(Math.cos(from), Math.sin(from));
+  props.push({ kind: 'cavemouth', x: gx - Math.cos(from) * 0.4, y: sample(gx, gz).floor, z: gz - Math.sin(from) * 0.4, yaw: Math.atan2(-Math.cos(from), -Math.sin(from)), scale: 0.8, look: kind === 'icecave' ? 'snow' : kind === 'magma' ? 'volcano' : 'forest', seed: 0 });
+  const spawn = { x: gx - Math.cos(from) * 4.5, z: gz - Math.sin(from) * 4.5, yaw: Math.atan2(Math.cos(from), Math.sin(from)) };
+  const exits = [{ x: gx + Math.cos(from) * 0.1, y: sample(gx, gz).floor, z: gz + Math.sin(from) * 0.1, r: 1.9, to: 'land', name: 'Back to the open air', yaw: outward, out }];
+  kept.push({ x: gx, z: gz, r: 5 }, { x: spawn.x, z: spawn.z, r: 3 });
+
+  // Fire and water in some caverns, away from the ways through
+  if (['magma', 'grotto'].includes(kind)) for (const c of [...spine, lair]) {
+    for (let tries = 0, got = 0; tries < 40 && got < (c === lair ? 2 : 1); tries++) {
+      const r = c === lair ? 2.6 : 2.2 + rand() * 1.2, a = rand() * TURN, d = c === lair ? c.r * 0.62 : rand() * (c.r - r - 2.5), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+      if (sample(x, z).d > -r - 1 || tunnels.some((t) => toTunnel(t, x, z) < t.r + r - 1) || [...lakes, ...waterholes].some((l) => Math.hypot(l.x - x, l.z - z) < l.r + r + 2)) continue;
+      (kind === 'magma' ? lakes : waterholes).push({ x, z, r, y: sample(x, z).floor + (kind === 'magma' ? 0.06 : 0.16), fall: rand() < 0.6 });
+      kept.push({ x, z, r: r + 1 }); got++;
+    }
+  }
+
+  // Who lives here
+  rooms.forEach((c, i) => {
+    c.floor = sample(c.x, c.z).floor;
+    if (c.role === 'entry') return;
+    const pack = { id: `${id}r${i}`, x: c.x, z: c.z, biome: kind, level, size: c.role === 'fight' ? 3 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 2), seed: Math.floor(rand() * 1e6), reach: c.r - 2 };
+    if (c.role === 'lair') Object.assign(pack, { size: 1, boss: true, level: level + 1 });
+    if (c.role === 'seal') Object.assign(pack, { seal: true, giant: level > 2 && rand() < 0.5, level: level });
+    packs.push(pack);
+    if (c.role === 'fight') return;
+    if (c.role === 'treasure' || c.role === 'seal') {
+      const a = Math.atan2(c.z - tunnels.find((t) => t.b === c || t.a === c).points[1].z, c.x - tunnels.find((t) => t.b === c || t.a === c).points[1].x);
+      const x = c.x + Math.cos(a) * (c.r - 3), z = c.z + Math.sin(a) * (c.r - 3);
+      if (c.role === 'treasure') { chests.push({ id: `${id}c${i}`, x, z, yaw: Math.atan2(Math.cos(a), Math.sin(a)), level: level + 1 }); put({ kind: 'treasure', x, z, yaw: Math.atan2(Math.cos(a), Math.sin(a)), scale: 0.9 }, { r: 0.95, tall: 0.65 }); }
+      kept.push({ x, z, r: 2.4 });
+    } else {
+      const a = c.way, x = c.x + Math.cos(a) * (c.r - 3.4), z = c.z + Math.sin(a) * (c.r - 3.4);
+      chests.push({ id: `${id}boss`, x, z, yaw: Math.atan2(Math.cos(a), Math.sin(a)), level: level + 3, boss: true });
+      put({ kind: 'treasure', x, z, yaw: Math.atan2(Math.cos(a), Math.sin(a)), scale: 1.4 }, { r: 1.45, tall: 1 });
+      kept.push({ x, z, r: 3 });
+    }
+  });
+  // The door of the lair stays shut until the guardians of the seals are down.
+  const p = door.points[2], q = door.points[1], l = Math.hypot(p.x - q.x, p.z - q.z), gate = seals.length ? { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, yaw: Math.atan2((p.x - q.x) / l, (p.z - q.z) / l), r: door.r } : null;
+  if (gate) { gate.y = sample(gate.x, gate.z).floor; gate.wall = { x: gate.x, z: gate.z, w: door.r * 2 + 2.4, d: 0.8, yaw: gate.yaw, top: gate.y + 9, endless: true }; colliders.push(gate.wall); kept.push({ x: gate.x, z: gate.z, r: 3 }); }
+
+  const s3 = () => Math.floor(rand() * 3), torch = (x, z) => put({ kind: 'torch', x, z }, { r: 0.15 });
+  const DRESS = {
+    crystal: (c, w) => { fill(c, w ? 10 : 5, w ? 16 : 8, (x, z, scale, big, i) => put({ kind: 'crystals', x, z, scale, seed: i % 5 }, big ? { r: 0.85 * scale } : null)); above(c, w ? 14 : 7, (i) => (i % 3 ? { kind: 'stalactite', scale: 0.6 + rand() * 0.8 } : { kind: 'crystals', scale: 0.5 + rand() * 0.5, seed: i % 5 })); },
+    icecave: (c, w) => { fill(c, w ? 11 : 6, w ? 16 : 8, (x, z, scale, big, i) => put({ kind: 'icespikes', x, z, scale, seed: i % 3 }, big ? { r: 0.8 * scale } : null)); above(c, w ? 24 : 12, () => ({ kind: 'icicle', scale: 0.7 + rand() * 0.9, seed: s3() })); },
+    shrooms: (c, w) => { fill(c, w ? 8 : 4, w ? 22 : 12, (x, z, scale, big, i) => { if (!big) return put({ kind: 'glowshroom', x, z, scale: 0.6 + scale, seed: i % 2 }); const cap = CAP.up * scale; put({ kind: 'giantshroom', x, z, scale, seed: i % 3 }, { r: 0.62 * scale, tall: cap }); const y = sample(x, z).floor; colliders.push({ x, z, r: CAP.r * scale, bottom: y + cap - 0.3 * scale, top: y + cap, peak: y + (CAP.up + CAP.tall) * scale }); }); above(c, w ? 14 : 7, (i) => (i % 2 ? { kind: 'hangroot', scale: 0.5 + rand() * 0.6, seed: s3() } : { kind: 'glowvine', scale: 0.6 + rand() * 0.6, seed: i % 5 })); },
+    magma: (c, w) => { fill(c, w ? 12 : 6, w ? 12 : 6, (x, z, scale, big, i) => { const tall = 0.9 + rand() * 1.6; if (big && i % 2) put({ kind: 'basalt', x, z, tall }, { r: 0.85, tall }); else put({ kind: 'crystals', x, z, scale, seed: 5 }, big ? { r: 0.85 * scale } : null); }); above(c, w ? 20 : 9, () => ({ kind: 'stalactite', scale: 0.7 + rand() * 0.8 })); },
+    goldmine: (c, w) => { fill(c, w ? 9 : 5, w ? 12 : 7, (x, z, scale, big, i) => { if (big && i % 4 === 1) put({ kind: 'goldcart', x, z, yaw: rand() * 3 }, { r: 0.8, tall: 1.1 }); else if (big && i % 4 === 3) put({ kind: 'lantern', x, z }, { r: 0.18 }); else put({ kind: 'goldvein', x, z, scale, seed: i % 3 }, big ? { r: 0.85 * scale } : null); }); above(c, w ? 16 : 8, (i) => (i % 4 ? { kind: 'stalactite', scale: 0.7 + rand() * 0.8 } : { kind: 'goldvein', scale: 0.7, seed: i % 3 })); },
+    grotto: (c, w) => { fill(c, w ? 8 : 5, w ? 20 : 12, (x, z, scale, big, i) => put(big ? { kind: i % 3 ? 'boulder' : 'stump', look: i % 3 ? 'moss' : undefined, x, z, scale, seed: i % 2 } : { kind: i % 3 ? 'glowlily' : 'reeds', x, z, scale: scale + 0.3, seed: i % 3 ? i % 3 : i % 2 }, big ? { r: 0.8 * scale, tall: 0.72 * scale } : null)); if (w) for (const a of [0.8, 3.1, 5]) { const x = c.x + Math.cos(a + c.way) * c.r * 0.55, z = c.z + Math.sin(a + c.way) * c.r * 0.55; if (!onWay(x, z) && sample(x, z).d < -1.5 && c.role !== 'lair') put({ kind: 'rootpillar', x, z, seed: a > 3 ? 1 : 0 }, { r: 1.15 }); } above(c, w ? 18 : 9, (i) => ({ kind: i % 3 ? 'hangroot' : 'glowvine', scale: 0.6 + rand() * 0.6, seed: i % (i % 3 ? 3 : 5) })); },
+    crypt: (c, w) => {
+      const n = w ? 6 : 4;
+      for (let i = 0; i < n; i++) { const a = c.way + ((i + 0.5) / n) * TURN, x = c.x + Math.cos(a) * c.r * 0.6, z = c.z + Math.sin(a) * c.r * 0.6; if (onWay(x, z) || tunnels.some((t) => toTunnel(t, x, z) < t.r)) continue; const tall = i % 3 === 2 ? 2 + rand() * 2 : 7, y = sample(x, z).floor - 0.2; props.push({ kind: 'ruin', x, y, z, yaw: 0, scale: 1, w: 1.3, d: 1.3, tall }); colliders.push({ x, z, w: 1.3, d: 1.3, yaw: 0, top: y + tall, endless: tall > 5 }); kept.push({ x, z, r: 1.6 }); }
+      fill(c, w ? 8 : 5, w ? 8 : 5, (x, z, scale, big, i) => { if (big) { if (i % 3 === 0) put({ kind: 'plinth', x, z, seed: i % 8 }, { r: 0.46, tall: 0.9 }); else if (i % 3 === 1) torch(x, z); else put({ kind: 'bones', x, z, scale: 0.7, seed: i % 2 }); } else put({ kind: i % 2 ? 'bones' : 'boulder', look: 'moss', x, z, scale: 0.4 + rand() * 0.3, seed: i % 2 }); });
+      above(c, w ? 6 : 3, () => ({ kind: 'hangroot', scale: 0.4 + rand() * 0.4, seed: s3() }));
+    },
+  };
+  for (const c of rooms) DRESS[kind](c, c.r > 8.6);
+  // Light for the way through the tunnels, now on one side and then on the other
+  const light = { crystal: 'crystals', icecave: 'icespikes', shrooms: 'glowshroom', magma: 'crystals', goldmine: 'lantern', grotto: 'glowlily', crypt: 'torch' }[kind];
+  for (const t of tunnels) {
+    let left = 3, side = 1;
+    for (let k = 1; k < t.points.length; k++) {
+      const a = t.points[k - 1], b = t.points[k], s1 = Math.hypot(b.x - a.x, b.z - a.z);
+      let s = left;
+      for (; s < s1; s += 5.5, side = -side) { const o = (t.r - 0.35) * side, x = mix(a.x, b.x, s / s1) - ((b.z - a.z) / s1) * o, z = mix(a.z, b.z, s / s1) + ((b.x - a.x) / s1) * o, c = sample(x, z); if (c.d < 0 && c.d > -0.95 && !kept.some((q) => q.r > 2.5 && Math.hypot(q.x - x, q.z - z) < 1.6)) put({ kind: light, x, z, scale: ['torch', 'lantern'].includes(light) ? 1 : light === 'glowshroom' ? 0.9 : 0.45, seed: kind === 'magma' ? 5 : s3() % (light === 'glowshroom' ? 2 : 3) }); }
+      left = s - s1;
+    }
+  }
+
+  const shares = () => ({ [kind]: 1 });
+  return new Zone({
+    kind: 'cave', id, look: kind, level, name, seed: worldSeed, props, colliders, packs, chests, exits, rooms, tunnels, gate, seals: seals.map((c) => `${id}r${rooms.indexOf(c)}`), spawn, lair,
+    pools: lakes.map((p) => ({ ...p, r: p.r - 0.5 })), waters: waterholes.map((w) => ({ ...w, r: w.r - 0.2 })),
+    caves: { sample, skin, box, away, shares, lakes, ponds: waterholes, mouths: [], kinds: [kind] },
+    height: (x, z) => sample(x, z).floor,
+    ceiling: (x, z) => { const c = sample(x, z); return c.d < 1 ? c.ceil : Infinity; },
+    /** Keeps someone out of the rock. */
+    wall(at, r) { const c = sample(at.x, at.z); if (c.d < -r) return false; if (c.d > 50) return false; const w = away(at.x, at.z); at.x += w.x * (c.d + r); at.z += w.z * (c.d + r); return true; },
+    /** True in the rock, or so close to it that a camera would look through. */
+    rock(x, y, z, size) { const c = sample(x, z); return c.d > 50 || skin(x, y, z, c) > -size; },
+    haven: () => false,
+  });
+}
+
+function nearLine(p, a, b) {
+  const vx = b.x - a.x, vz = b.z - a.z, u = Math.min(1, Math.max(0, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz || 1)));
+  return Math.hypot(p.x - a.x - vx * u, p.z - a.z - vz * u);
+}

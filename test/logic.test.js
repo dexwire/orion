@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import { Refusal, act } from '../src/net/logic.js';
+import { makeTables } from '../src/net/local.js';
+import { sha256 } from '../src/net/sha256.js';
+import { MOVES, describe } from '../src/rules/moves.js';
+import { ABILITIES, PATHS } from '../src/rules/traits.js';
+import { canLearn, derive, learn, newHero } from '../src/rules/hero.js';
+
+const CODE = 'ABCD-EFGH-JKMN';
+/** A server with some people on it. */
+function server(...names) {
+  const db = makeTables(), clock = { now: 1e6 };
+  const as = (who) => (kind, data) => act({ who, now: clock.now, random: () => 0.5, db }, kind, data);
+  const people = names.map((name) => { const go = as(`browser-${name}`); go('signup', { name, code: CODE }); go('newHero', { name: `${name}'s hero`, look: { kind: 'fox', weapon: 1, wings: 'bat', hat: 'crown' } }); return { go, account: db.players.where('name', name)[0].id }; });
+  for (const p of people) p.hero = db.heroes.where('account', p.account)[0].id;
+  return { db, clock, as, people };
+}
+const heroOf = (db, p) => JSON.parse(db.heroes.get(p.hero).data);
+const makeWorld = (db, p) => { p.go('newWorld', { name: 'Home', seed: 'abc' }); return db.worlds.where('owner', p.account)[0].id; };
+
+test('sha256 agrees with node', () => { for (const s of ['', 'abc', 'héllo 🌍', 'x'.repeat(200)]) assert.equal(sha256(s), createHash('sha256').update(s).digest('hex')); });
+
+test('a new hero starts with no moves, no wings and nothing for its kind', () => {
+  const { db, people: [a] } = server('Ann'), hero = heroOf(db, a), s = derive(hero);
+  assert.equal(hero.look.wings, null); assert.equal(hero.look.hat, null); assert.deepEqual(hero.tech, []); assert.deepEqual(hero.owned, []);
+  for (const k of ['dash', 'charge', 'glide', 'fly', 'dive', 'lock']) assert.ok(!s[k], k);
+  const frog = derive(newHero('x', { kind: 'frog', weapon: 0 })), giant = derive(newHero('y', { kind: 'troll', size: 4, weapon: 0 }));
+  assert.deepEqual(frog, giant);
+});
+
+test('signing in needs the right code, and too many wrong ones make you wait', () => {
+  const { db, clock, as } = server('Ann'), other = as('new-browser');
+  other('signin', { name: 'ann', code: 'WRONG-WRONG-1' }); assert.equal(db.sessions.get('new-browser'), undefined);
+  other('signin', { name: 'ANN', code: CODE }); assert.equal(db.sessions.get('new-browser').account, db.sessions.get('browser-Ann').account);
+  other('signout'); for (let i = 0; i < 5; i++) other('signin', { name: 'ann', code: 'WRONG-WRONG-1' });
+  assert.throws(() => other('signin', { name: 'ann', code: CODE }), Refusal); clock.now += 61e3; other('signin', { name: 'ann', code: CODE }); assert.ok(db.sessions.get('new-browser'));
+  assert.throws(() => as('b2')('signup', { name: 'aNN', code: CODE }), /name/);
+  assert.ok(![...db.accounts.rows.values()].some((r) => JSON.stringify(r).includes(CODE)));
+});
+
+test('only friends can come into a world, and the hero comes along', () => {
+  const { db, people: [a, b] } = server('Ann', 'Bob'), world = makeWorld(db, a);
+  assert.throws(() => b.go('enter', { world, zone: 'land', hero: b.hero }), /friends/);
+  b.go('friend', { name: 'ann' }); assert.throws(() => b.go('enter', { world, zone: 'land', hero: b.hero }), /friends/);
+  const f = db.friends.where('b', b.account)[0]; assert.throws(() => b.go('accept', { id: f.id }), Refusal);
+  a.go('accept', { id: f.id }); b.go('enter', { world, zone: 'land', hero: b.hero }); // its owner is not even there
+  assert.equal(db.actors.get(b.account).world, world);
+  assert.throws(() => b.go('enter', { world, zone: 'land', hero: a.hero }), /not yours/);
+  a.go('unfriend', { id: f.id }); assert.equal(db.actors.get(b.account), undefined);
+});
+
+test('a foe that falls gives XP to everyone who fought it, once', () => {
+  const { db, clock, people: [a, b] } = server('Ann', 'Bob'), world = makeWorld(db, a);
+  a.go('friend', { name: 'Bob' }); b.go('friend', { name: 'Ann' });
+  for (const p of [a, b]) p.go('enter', { world, zone: 'land', hero: p.hero });
+  a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4, state: '[1,0,1]' }] }); b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 1 }] });
+  const id = `${world}/land/p1.0`, foe = db.foes.get(id); assert.equal(foe.keeper, a.account); assert.equal(foe.level, 4); assert.ok(foe.hp > 46);
+  b.go('steer', { list: [['p1.0', '[9,9,9]']] }); assert.equal(db.foes.get(id).state, '[1,0,1]');
+  b.go('hit', { list: [['p1.0', 10]] }); a.go('hit', { list: [['p1.0', 3000]] }); a.go('hit', { list: [['p1.0', 3000]] });
+  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 5); assert.ok(h.gold > 25); }
+  a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.ok(db.foes.get(id).dead > 0, 'it stays down for a while');
+  clock.now += 6 * 60e3; for (const p of [a, b]) p.go('move', { s: '[0,0,0,0]', hp: 100, most: 100 });
+  b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.equal(db.foes.get(id).dead, 0); assert.equal(db.foes.get(id).keeper, b.account);
+});
+
+test('XP buys moves and abilities in order, and can be taken back', () => {
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
+  assert.throws(() => a.go('technique', { id: 'fly' }), /Wings/); a.go('technique', { id: 'dash' }); assert.ok(derive(heroOf(db, a)).dash); assert.equal(heroOf(db, a).xp, 0);
+  assert.throws(() => a.go('learn', { id: 'mag.fire.spark' }), /XP/);
+  const row = db.heroes.get(a.hero), h = JSON.parse(row.data); h.xp = 20; db.heroes.put({ ...row, data: JSON.stringify(h) });
+  assert.throws(() => a.go('learn', { id: 'mag.fire.fire-tornado' }), /cannot/);
+  a.go('learn', { id: 'mag.fire.spark' }); a.go('learn', { id: 'mag.fire.fire-tornado' }); assert.deepEqual(heroOf(db, a).slots.slice(0, 2), ['mag.fire.spark', 'mag.fire.fire-tornado']);
+  assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);
+  assert.throws(() => a.go('learn', { id: 'str.grappling.iron-grip' }), Refusal); // not open yet
+  a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('technique', { id: 'glide' }); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
+});
+
+test('chests, shops, bounties and town projects', () => {
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'd0', hero: a.hero });
+  a.go('chest', { id: 'c1', level: 3 }); assert.throws(() => a.go('chest', { id: 'c1', level: 3 }), /already/);
+  let h = heroOf(db, a); assert.equal(h.bag.length, 1); assert.ok(h.gold > 40); const [item] = h.bag, before = h.gold;
+  a.go('equip', { uid: item.uid }); h = heroOf(db, a); assert.equal(h.gear[item.kind].uid, item.uid);
+  a.go('bounty', { kind: 'raider', name: 'raiders', level: 2 });
+  for (let i = 0; i < 6; i++) { a.go('claim', { list: [{ id: `x.${i}`, kind: 'raider', level: 1 }] }); a.go('hit', { list: [[`x.${i}`, 999]] }); }
+  a.go('payday'); assert.throws(() => a.go('payday'), Refusal); assert.ok(heroOf(db, a).gold > before);
+  const row = db.heroes.get(a.hero); h = JSON.parse(row.data); h.gold = 130; db.heroes.put({ ...row, data: JSON.stringify(h) });
+  a.go('build', { id: 'forge' }); assert.equal(db.marks.get(`${world}/town:forge`).value, 1); assert.throws(() => a.go('build', { id: 'forge' }), /gold/);
+});
+
+test('every ability of the open paths can be learned, says what it does, and 15 or so bring target lock', () => {
+  const hero = newHero('x', { weapon: 0 }); hero.xp = 9999; let left = [...MOVES.keys()];
+  for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
+  assert.deepEqual(left, []); assert.ok(MOVES.size >= 250); assert.ok(derive(hero).lock);
+  for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }
+  const locks = [...MOVES.values()].filter((m) => m.lock).length; assert.ok(locks >= 10 && locks <= 20);
+  assert.equal(new Set([...MOVES.keys()].map((id) => id.split('.')[0])).size, 9); assert.equal(PATHS.size, 69);
+});
