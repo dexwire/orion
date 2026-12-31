@@ -108,6 +108,9 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .about h4 { margin: 0.4rem 0 0; }
 .cost { color: var(--muted); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 0.7rem; align-content: start; overflow: auto; padding: 4px; margin: -4px; }
+.body > .cards { flex: 1; }
+#hud.under { opacity: 0; pointer-events: none; }
+#hud.under * { pointer-events: none !important; }
 .cards.three { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.9rem 1rem; background: var(--well); border-radius: 0.75rem; text-align: left; }
 .card > button, .card > .ok { margin-top: auto; }

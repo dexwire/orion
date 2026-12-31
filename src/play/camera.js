@@ -37,7 +37,9 @@ export function createCamera() {
     from.set(at.x - fwd.z * side, at.y + up, at.z + fwd.x * side);
     const open = zone.sight(chest, from, 0.25); if (open < 1) from.lerpVectors(chest, from, Math.max(0, open - 0.05));
     want.set(from.x - fwd.x * cp * dist, from.y + Math.sin(cam.pitch) * dist, from.z - fwd.z * cp * dist);
-    const clear = Math.max(0.1, zone.sight(from, want, 0.28)); cam.clear = clear < cam.clear ? clear : damp(cam.clear, clear, 3, dt);
+    let clear = Math.max(0.1, zone.sight(from, want, 0.28));
+    for (const e of zone.exits) { const dx = want.x - from.x, dz = want.z - from.z, l = Math.hypot(dx, dz) || 1, ex = e.x - from.x, ez = e.z - from.z, along = (ex * dx + ez * dz) / l; if (along > 0 && Math.abs(ex * dz - ez * dx) / l < 2.4 && along - 1.4 < l) clear = Math.min(clear, Math.max(0.2, (along - 1.4) / l)); } // not through a gateway either
+    cam.clear = clear < cam.clear ? clear : damp(cam.clear, clear, 3, dt);
     if (cam.clear < 0.999) want.sub(from).multiplyScalar(cam.clear).add(from);
     camera.position.lerp(want, cam.fresh ? 1 : 1 - Math.exp(-(cam.clear < 0.6 ? 30 : 16) * dt)); look.lerp(from, cam.fresh ? 1 : 1 - Math.exp(-18 * dt)); cam.fresh = false;
     const low = zone.height(camera.position.x, camera.position.z) + 0.25; if (camera.position.y < low) camera.position.y = low;

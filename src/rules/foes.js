@@ -50,7 +50,8 @@ export function membersOf(pack) {
   if (pack.boss) return [{ id: `${pack.id}.0`, kind: LAIR[pack.biome], level, x: pack.x, z: pack.z, biome: pack.biome, seed: pack.seed }];
   if (pack.giant) return [{ id: `${pack.id}.0`, kind: 'rockgiant', level, x: pack.x, z: pack.z, biome: pack.biome, seed: pack.seed }];
   const lives = LIVES[pack.biome], main = lives[Math.floor(rand() * lives.length)], other = lives[Math.floor(rand() * lives.length)];
-  return Array.from({ length: pack.size }, (_, i) => { const a = (i / pack.size) * Math.PI * 2 + rand(), out = pack.size > 1 ? 1.6 + rand() * 1.6 : 0; return { id: `${pack.id}.${i}`, kind: i && rand() < 0.45 ? other : main, level, x: pack.x + Math.cos(a) * out, z: pack.z + Math.sin(a) * out, biome: pack.biome, seed: Math.floor(rand() * 1e6) }; });
+  const size = Math.min(pack.size, level + 1); // close to town they come in twos
+  return Array.from({ length: size }, (_, i) => { const a = (i / size) * Math.PI * 2 + rand(), out = size > 1 ? 1.6 + rand() * 1.6 : 0; return { id: `${pack.id}.${i}`, kind: i && rand() < 0.45 ? other : main, level, x: pack.x + Math.cos(a) * out, z: pack.z + Math.sin(a) * out, biome: pack.biome, seed: Math.floor(rand() * 1e6) }; });
 }
 /** How a foe looks, worked out from its seed. */
 export function lookOf(kind, seed) {

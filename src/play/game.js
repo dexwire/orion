@@ -71,11 +71,16 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   // ---------------------------------------------------------------- From the server
   function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); } }
   function onFoe(r) { if (place && r.zone === `${game.world.id}/${place.id_}`) { place.foes.row(r); if (r.dead) gates(); } }
-  net.on('actors', (row, old) => { if (row) { const o = place?.people.get(row.id); if (o && row.zone !== `${game.world?.id}/${place.id_}`) { place.people.gone(row.id); } else onActor(row); if (!row && old?.id === net.account) game.kicked?.(); } else if (old) { if (old.id === net.account && place && !net.moving) game.onKicked?.(); place?.people.gone(old.id); } });
-  net.on('foes', (row, old) => { if (row) onFoe(row); else if (old && place) place.foes.lost(old.id.slice(old.zone.length + 1)); });
+  const zoneId = () => (place ? `${game.world.id}/${place.id_}` : '');
+  net.on('actors', (row, old) => {
+    if (!place) return; const id = (row ?? old).id, stays = row?.zone === zoneId();
+    if (id === net.account) { if (!stays && !net.moving) game.onKicked?.(); return; }
+    if (stays) onActor(row); else if (place.people.get(id)) { ui.toast(`${place.people.get(id).name} has left.`); place.people.gone(id); }
+  });
+  net.on('foes', (row, old) => { if (row) onFoe(row); else if (old && place && old.zone === zoneId()) place.foes.lost(old.id.slice(old.zone.length + 1)); });
   net.on('marks', () => blessing());
   net.on('casts', (row) => {
-    if (!row || !place || row.zone !== `${game.world.id}/${place.id_}` || Date.now() - row.at > 6000 + net.skew) return; const d = JSON.parse(row.data);
+    if (!row || !place || row.zone !== `${game.world.id}/${place.id_}` || Date.now() - row.at > 6000) return; const d = JSON.parse(row.data);
     if (d.k === 'gain') { if (d.to === net.account) gain(d); return; } if (d.k === 'fx') return place.foes.shake(d.list, row.from); if (d.k === 'built') return ui.big(`${d.by} had something built in town`);
     if (row.from === net.account) return; if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });

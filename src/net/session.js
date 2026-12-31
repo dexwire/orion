@@ -2,7 +2,8 @@
 export function createSession(backend = null) {
   let db = backend?.db, parsed = '', hero = null; const ears = [];
   const s = {
-    moving: false, heroId: null, skew: 0, get backend() { return backend; }, get alone() { return !backend || !!backend.alone; },
+    moving: false, heroId: null, now: () => Date.now() - (backend?.skew ?? 0), // the server's clock
+    get backend() { return backend; }, get alone() { return !backend || !!backend.alone; },
     /** Changes who keeps the worlds: this browser or the online database. */
     use(other) { if (other === backend) return; backend?.close(); backend = other; db = other?.db; s.heroId = null; parsed = ''; hero = null; if (other) for (const [table, f] of ears) other.listen(table, f); },
     get account() { return db?.sessions.get(backend.who)?.account ?? null; }, get name() { return db?.players.get(s.account)?.name ?? ''; },

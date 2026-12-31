@@ -1,0 +1,11 @@
+{
+  "name": "orion-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p .",
+    "build": "esbuild client.ts --bundle --minify --format=esm --target=es2022 --legal-comments=eof --outfile=../vendor/spacetime.js"
+  },
+  "dependencies": { "spacetimedb": "2.19.0" },
+  "devDependencies": { "esbuild": "^0.25.0", "typescript": "^5.9.0" }
+}
