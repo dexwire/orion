@@ -16,7 +16,7 @@ export function createCamera() {
     cam.dist = clamp(cam.dist * (1 + input.zoom), 2.6, 12); cam.idle = lk.x || lk.y ? 0 : cam.idle + dt;
     if (cam.fresh || at.distanceTo(me) > 9) at.set(me.x, me.y, me.z);
     else {
-      const slack = 0.55, dx = me.x - at.x, dz = me.z - at.z, d = Math.hypot(dx, dz), left = Math.min(slack * 2, Math.min(d, slack) * Math.exp(-2 * dt) + Math.max(0, d - slack) * Math.exp(-7 * dt)), k = d > 1e-4 ? (d - left) / d : 0;
+      const slack = 0.2, dx = me.x - at.x, dz = me.z - at.z, d = Math.hypot(dx, dz), left = Math.min(slack * 2, Math.min(d, slack) * Math.exp(-5 * dt) + Math.max(0, d - slack) * Math.exp(-11 * dt)), k = d > 1e-4 ? (d - left) / d : 0;
       at.x += dx * k; at.z += dz * k; at.y = damp(at.y, me.y, me.grounded ? 9 : Math.abs(me.y - at.y) > 1 ? 9 : 4, dt);
     }
     let far = 1;
@@ -41,7 +41,7 @@ export function createCamera() {
     for (const e of zone.exits) { const dx = want.x - from.x, dz = want.z - from.z, l = Math.hypot(dx, dz) || 1, ex = e.x - from.x, ez = e.z - from.z, along = (ex * dx + ez * dz) / l; if (along > 0 && Math.abs(ex * dz - ez * dx) / l < 2.4 && along - 1.4 < l) clear = Math.min(clear, Math.max(0.2, (along - 1.4) / l)); } // not through a gateway either
     cam.clear = clear < cam.clear ? clear : damp(cam.clear, clear, 3, dt);
     if (cam.clear < 0.999) want.sub(from).multiplyScalar(cam.clear).add(from);
-    camera.position.lerp(want, cam.fresh ? 1 : 1 - Math.exp(-(cam.clear < 0.6 ? 30 : 16) * dt)); look.lerp(from, cam.fresh ? 1 : 1 - Math.exp(-18 * dt)); cam.fresh = false;
+    camera.position.lerp(want, cam.fresh ? 1 : 1 - Math.exp(-45 * dt)); look.lerp(from, cam.fresh ? 1 : 1 - Math.exp(-45 * dt)); cam.fresh = false;
     const low = zone.height(camera.position.x, camera.position.z) + 0.25; if (camera.position.y < low) camera.position.y = low;
     cam.shake = Math.max(0, cam.shake - dt * 2.6);
     if (cam.shake) { const s = cam.shake ** 2 * 0.06, t = performance.now() / 1000; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }

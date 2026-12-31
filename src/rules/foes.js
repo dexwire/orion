@@ -4,7 +4,7 @@
 //   [ move, damage, wait before it strikes, rest after it, reach, more ]
 const FOES = {
   // people of the wild
-  raider: { name: 'Raider', hp: 46, speed: 4.2, look: { kind: ['human', 'goblin', 'orc'], weapon: 0, cloth: ['#7a2f2a', '#5a4a3a'], hair: ['short', 'mohawk'] }, moves: [['bite', 9, 0.5, 0.9, 2]] },
+  raider: { name: 'Raider', hp: 46, speed: 4.2, look: { kind: ['human', 'goblin', 'orc'], weapon: 0, cloth: ['#7a2f2a', '#5a4a3a'], hair: ['short', 'none'] }, moves: [['bite', 9, 0.5, 0.9, 2]] },
   slinger: { name: 'Slinger', hp: 32, speed: 3.8, far: 11, look: { kind: ['goblin', 'fox', 'lizard'], weapon: 2, cloth: ['#7a5a2a', '#4a5a3a'] }, moves: [['shoot', 7, 0.7, 1.3, 15, { el: 'force' }]] },
   brute: { name: 'Brute', hp: 92, speed: 3.2, look: { kind: ['orc', 'troll', 'bull'], weapon: 1, size: 3, cloth: ['#4a3a34'] }, moves: [['slam', 15, 0.9, 1.4, 3.1]] },
   hexer: { name: 'Hexer', hp: 38, speed: 3.4, far: 10, look: { kind: ['gnome', 'elf', 'devilkin'], weapon: 3, cloth: ['#4a2a6a', '#2a2a4a'] }, moves: [['pool', 12, 1.1, 1.9, 13, { el: 'shadow', r: 2.2 }], ['shoot', 8, 0.7, 1.4, 14, { el: 'shadow' }]] },
@@ -46,7 +46,7 @@ export const bossOf = (kind) => FOES[LAIR[kind]];
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Who is in a pack of a zone: [{ id, kind, level, x, z, biome, seed }]. The same for everybody. */
 export function membersOf(pack) {
-  const rand = random(pack.seed ^ 0x51f15e), level = Math.max(1, Math.min(12, Math.round(pack.level)));
+  const rand = random(pack.seed ^ 0x51f15e), level = Math.max(1, Math.min(14, Math.round(pack.level)));
   if (pack.boss) return [{ id: `${pack.id}.0`, kind: LAIR[pack.biome], level, x: pack.x, z: pack.z, biome: pack.biome, seed: pack.seed }];
   if (pack.giant) return [{ id: `${pack.id}.0`, kind: 'rockgiant', level, x: pack.x, z: pack.z, biome: pack.biome, seed: pack.seed }];
   const lives = LIVES[pack.biome], main = lives[Math.floor(rand() * lives.length)], other = lives[Math.floor(rand() * lives.length)];

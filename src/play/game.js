@@ -37,7 +37,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       await pause(); if (mine !== token) return; const view = zoneId === 'land' ? createLandView(renderer, zone) : createCaveView(renderer, zone); if (settings.detail === 'low') view.setGrass?.(0.35); else if (settings.detail === 'medium') view.setGrass?.(0.7);
       const aside = net.alone || at || zoneId !== 'land' ? 0 : (Math.random() - 0.5) * 5, spot = at ?? { ...zone.spawn, x: zone.spawn.x + Math.cos(zone.spawn.yaw ?? 0) * aside, z: zone.spawn.z - Math.sin(zone.spawn.yaw ?? 0) * aside }, y = zone.floor(spot.x, spot.z, zone.height(spot.x, spot.z) + 2, 0.4);
       await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) { view.dispose(); return; }
-      game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
+      if (game.world?.id !== world.id) game.goal = null; game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
       await wear(); await pause(); view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world); cam.snap(spot.yaw ?? 0); audio.sound(zone.kind === 'cave' ? 'rumble' : 'open', null, { gain: 0.4 }); loop();
     },
     leave() { token++; leavePlace(); game.world = null; },
@@ -51,7 +51,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     const w = place = game.place = {
       zone, view, scene, effects, me: null, talking: null, sound: audio.sound, time: () => time, id_: zoneId,
       say: (t) => ui.toast(t), text: (at, t, color, big) => ui.number(at, t, color, big), deny: (what, why) => { ui.deny(what); audio.ui('off'); if (why) ui.toast(why); return false; },
-      lacks: (id) => { if (!w.told?.has(id)) { (w.told ??= new Set()).add(id); ui.toast(`You have not learned to dash yet. It costs 3 XP (${input.name('tree')}).`); } return false; },
+
       shake: (v) => { if (settings.shake) cam.shake = Math.min(1.2, Math.max(cam.shake, v)); }, rumble: (...a) => { if (settings.rumble) input.rumble(...a); }, camYaw: () => cam.yaw, paused: () => ui.busy() && net.alone,
       cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500)); },
       others: () => others.list(), friend: (id) => others.get(id), aim: () => game.locked, target, fell, fallen: (f) => { gates(); if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
@@ -107,14 +107,14 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   let near = null;
   function look() {
     const { me, zone, folk, people } = place, was = near; near = null; if (me.hp <= 0) { near = null; return was && ui.near(null); }
-    const friend = people.list().find((o) => o.hp <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 2.4), chest = zone.chests.find((c) => !place.opened.has(c.id) && Math.hypot(c.x - me.x, c.z - me.z) < 2.3), exit = zone.exits.find((e) => Math.hypot(e.x - me.x, e.z - me.z) < e.r + 1.2), glass = zone.town?.glass && Math.hypot(zone.town.glass.x - me.x, zone.town.glass.z - me.z) < 3 ? zone.town.glass : null, who = folk.near(me.x, me.z, 2.8);
+    const friend = people.list().find((o) => o.hp <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 2.4), chest = zone.chests.find((c) => !place.opened.has(c.id) && Math.hypot(c.x - me.x, c.z - me.z) < 2.3 && Math.abs((c.y ?? me.y) - me.y) < 2.5), exit = zone.exits.find((e) => Math.hypot(e.x - me.x, e.z - me.z) < e.r + 1.2), glass = zone.town?.glass && Math.hypot(zone.town.glass.x - me.x, zone.town.glass.z - me.z) < 3 ? zone.town.glass : null, who = folk.near(me.x, me.z, 2.8);
     if (friend) near = { kind: 'help', friend, text: `Hold to help ${friend.name} up` }; else if (chest) near = { kind: 'chest', chest, text: 'Open the chest' }; else if (exit) near = { kind: 'exit', exit, text: exit.to === 'land' ? 'Back to the open air' : `Go into ${exit.name}`, more: exit.level ? `Foes of level ${exit.level}` : '' }; else if (glass) near = { kind: 'glass', text: 'Look into the Worldglass', more: 'Travel between worlds' }; else if (who) near = { kind: 'folk', who, text: `Talk to ${who.name}`, more: ui.role(who.role) };
     if (near?.text !== was?.text) ui.near(near);
   }
   let helping = 0;
   function use() {
     if (!near || ui.busy()) return; const n = near;
-    if (n.kind === 'chest') { const c = n.chest; if (place.foes.near(c.x, c.z, 9).some((f) => f.target)) return ui.toast('Not while something is after you.'); place.opened.add(c.id); net.act('chest', { id: c.id, level: c.level, boss: !!c.boss }).then(() => { audio.sound('open', c); }).catch((e) => ui.toast(e.message)); place.effects.gold({ x: c.x, y: place.zone.height(c.x, c.z), z: c.z }, 16); place.effects.lift({ x: c.x, y: place.zone.height(c.x, c.z), z: c.z }, 'gold'); }
+    if (n.kind === 'chest') { const c = n.chest; if (place.foes.near(c.x, c.z, 9).some((f) => f.target)) return ui.toast('Not while something is after you.'); place.opened.add(c.id); net.act('chest', { id: c.id, level: c.level, boss: !!c.boss }).then(() => { audio.sound('open', c); }).catch((e) => ui.toast(e.message)); place.effects.gold({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 16); place.effects.lift({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 'gold'); }
     if (n.kind === 'exit') { const e = n.exit; travel(game.world, e.to, e.to === 'land' ? e.out : null); } if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'folk') { place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
   }
   function travel(world, zone, at) { net.moving = true; return game.enter(world, zone, at).catch((e) => { console.error(e); ui.loading(null); ui.toast(e.message || 'That did not work.'); game.onKicked?.(); }).finally(() => { net.moving = false; }); }
@@ -126,7 +126,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   // ---------------------------------------------------------------- Every frame
   function loop() { stop?.(); let last = performance.now(), on = true; const tick = (now) => { if (!on) return; requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return; pace(dt); try { frame(dt); } catch (e) { console.error(e); if (++game.faults > 200) throw e; } }; game.faults = 0; stop = () => { on = false; }; requestAnimationFrame(tick); }
   /** Draws fewer pixels on a computer that cannot keep up. */
-  function pace(dt) { frames++; slow += (dt - slow) * 0.03; if (frames % 150 || !settings.adapt) return; const s = game.scale; if (slow > 0.026 && s > 0.55) game.scale = s * 0.85; else if (slow < 0.0125 && s < 1) game.scale = Math.min(1, s * 1.08); if (s !== game.scale) resize(); }
+  function pace(dt) { frames++; slow += (dt - slow) * 0.03; if (frames % 150 || !settings.adapt) return; const s = game.scale; if (slow > 0.026 && s > 0.55) game.scale = s * 0.85; else if (slow < 0.0125 && s < 1) game.scale = Math.min(1, s * 1.08); if (s !== game.scale) resize(); if (slow > 0.024 && game.scale < 0.75 && place && !place.thin) { place.thin = true; place.view.setGrass?.(0.35); } }
   function frame(dt) {
     if (!place) return; const { me, zone, view, effects, foes, people, folk, powers } = place, busy = ui.busy(), halt = busy && net.alone; input.open = busy; input.update(dt); ui.input(dt); if (!place) return; if (busy) input.still();
     if (!halt) {
@@ -147,6 +147,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function draw(dt) {
     const { me, zone, view, reticle } = place, l = game.locked; if (!ui.busy() || !net.alone) cam.update(dt, me, input, zone, l ? { x: l.x, y: l.y + l.tall * 0.55, z: l.z, id: l.id } : null);
     if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.min(2.2, 0.55 + l.tall * 0.3); const h = me.held, k = h ? (h.power >= 1 ? 'both' : ELEMENTS[h.m.el] && ['fire', 'rage', 'gold', 'poison'].includes(h.m.el) ? 'fire' : h.m.el === 'shadow' ? 'both' : 'bolt') : me.power1 > 0 && me.attackTime >= 0 ? (me.power1 >= 1 ? 'both' : 'bolt') : null; if (k) reticle.show(k, h ? h.power : me.power1); }
+    for (const list of [place.folk.all, place.foes.all(), place.people.list()]) for (const f of list) { const m = f.model; if (!m?.root.visible) continue; const on = Math.hypot(f.x - me.x, f.z - me.z) < 17; if (m.shades !== on) { m.shades = on; m.root.traverse((o) => { if (o.isMesh && (o.castShadow || o.shades)) { o.shades = true; o.castShadow = on; } }); } } // far away, shadows of people are not worth drawing
     for (const f of place.folk.all) if (f.model?.root.visible && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 1.5) f.model.root.visible = false; // someone right in front of the lens
     reticle.update(dt, time, l ? mark : null, !!l, camera); view.update(time); view.prepare(camera, me, dt, game.size[1]); post.view(0, 0, ...game.size); renderer.clear(); renderer.render(view.scene, camera); post.show();
   }

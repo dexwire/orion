@@ -67,9 +67,11 @@ test('a foe that falls gives XP to everyone who fought it, once', () => {
 
 test('XP buys moves and abilities in order, and can be taken back', () => {
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
-  assert.throws(() => a.go('technique', { id: 'fly' }), /Wings/); a.go('technique', { id: 'dash' }); assert.ok(derive(heroOf(db, a)).dash); assert.equal(heroOf(db, a).xp, 0);
+  const xp = (n) => { const row = db.heroes.get(a.hero); db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), xp: n }) }); };
+  assert.ok(!derive(heroOf(db, a)).dash); assert.throws(() => a.go('technique', { id: 'dash' }), /XP/); // nobody starts with it, nor with enough to buy it
+  xp(8); assert.throws(() => a.go('technique', { id: 'fly' }), /Wings/); a.go('technique', { id: 'dash' }); assert.ok(derive(heroOf(db, a)).dash); assert.equal(heroOf(db, a).xp, 0);
   assert.throws(() => a.go('learn', { id: 'mag.fire.spark' }), /XP/);
-  const row = db.heroes.get(a.hero), h = JSON.parse(row.data); h.xp = 20; db.heroes.put({ ...row, data: JSON.stringify(h) });
+  xp(20);
   assert.throws(() => a.go('learn', { id: 'mag.fire.fire-tornado' }), /cannot/);
   a.go('learn', { id: 'mag.fire.spark' }); a.go('learn', { id: 'mag.fire.fire-tornado' }); assert.deepEqual(heroOf(db, a).slots.slice(0, 2), ['mag.fire.spark', 'mag.fire.fire-tornado']);
   assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);

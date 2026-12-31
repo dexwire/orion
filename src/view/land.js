@@ -18,7 +18,7 @@ const GROUND = {
 /** Works out the colour of the ground and what grows there, once for every metre. */
 function surveyGround(land) {
   const { size, biomes, trodden } = land;
-  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, 8]);
+  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, v.r > 25 ? 10 : v.r > 15 ? 8 : 6]);
   const colors = new Float32Array(n * n * 3), kinds = new Float32Array(n * n * 8); // for kinds, see GROUNDS in surface.js
   const cover = { grass: new Float32Array(n * n), fern: new Float32Array(n * n), flower: new Float32Array(n * n) };
   const c = new THREE.Color(), d = new THREE.Color();
@@ -60,6 +60,7 @@ function surveyGround(land) {
       }
       if (oasis > 0) c.lerp(GROUND.meadow[0], oasis * 0.85);
       for (const p of land.pools) heat = Math.max(heat, smooth(p.r + 2.6, p.r, Math.hypot(x - p.x, z - p.z)));
+      if (x > -24 && x < 20 && z > 118 && z < 152) for (const p of land.stream) heat = Math.max(heat, smooth(3.4, 1.4, Math.hypot(x - p.x, z - p.z)));
       c.lerp(GROUND.ember, heat * 0.55);
       c.lerp(GROUND.shore, icy);
       c.lerp(GROUND.mud, Math.max(wet * 0.8, pool * 0.6));
@@ -366,8 +367,8 @@ export function createLandView(renderer, land) {
     },
   });
   const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), things = createProps(land.props), hills = new THREE.Group();
-  const smokes = land.pools.filter((p) => p.r === 9).map(createSmoke);
-  hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh), ...land.exits.map((e) => createPortal(e, time, DEEP_COLORS[e.kind])));
+  const smokes = land.pools.filter((p) => p.r > 8).map(createSmoke);
+  hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools, stream: land.stream }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh), ...land.exits.map((e) => createPortal(e, time, DEEP_COLORS[e.kind])));
   still(hills);
   scene.add(hills);
   for (const s of land.sites) if (s.biome === 'swamp') scene.add(createMist(land, s, time));
