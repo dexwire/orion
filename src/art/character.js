@@ -38,7 +38,7 @@ export function wholeLook(look = {}) {
   return out;
 }
 /** The same for townsfolk and foes, who never have a mohawk or a topknot, not even where it is usual for their kind. */
-export const plainLook = (look) => { const out = wholeLook(look); return /mohawk|topknot|spik/.test(out.hair) ? { ...out, hair: 'short' } : out; };
+export const plainLook = (look) => { const out = wholeLook(look); return /mohawk|topknot|spik/.test(out.hair) || (out.hair === 'crest' && creatureById(out.kind).usual.hair !== 'crest') ? { ...out, hair: 'short' } : out; };
 /** Loads what is needed to make a character. */
 export const loadLook = (look) => { const whole = wholeLook(look); return loadBodies([...partsNeeded(whole), ...(FIRST[whole.kind]?.names ?? [])]); };
 
