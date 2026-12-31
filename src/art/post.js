@@ -114,8 +114,8 @@ export function createPost(renderer) {
       }
       finish.uniforms.uMap.value = picture.texture;
       finish.uniforms.uGlow.value = down[0].texture;
-      renderer.setViewport(0, 0, innerWidth, innerHeight);
-      renderer.setScissor(0, 0, innerWidth, innerHeight);
+      renderer.setViewport(0, 0, picture.width, picture.height);
+      renderer.setScissor(0, 0, picture.width, picture.height);
       put(finish, null);
       renderer.autoClear = auto;
       renderer.shadowMap.needsUpdate = shadows;

@@ -136,12 +136,13 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       me.wet = zone.wet(me.x, me.y, me.z); me.paved = zone.kind !== 'cave' && zone.town && Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const share = zone.biomes?.(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
       audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: zone.kind === 'cave' ? zone.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: zone.kind === 'cave', share });
     }
-    draw(dt); ui.update(dt, time);
+    if (!game.hold) draw(dt); ui.update(dt, time);
   }
   const mark = { pos: new THREE.Vector3(), size: 1 };
   function draw(dt) {
     const { me, zone, view, reticle } = place, l = game.locked; if (!ui.busy() || !net.alone) cam.update(dt, me, input, zone, l ? { x: l.x, y: l.y + l.tall * 0.55, z: l.z, id: l.id } : null);
     if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.min(2.2, 0.55 + l.tall * 0.3); const h = me.held, k = h ? (h.power >= 1 ? 'both' : ELEMENTS[h.m.el] && ['fire', 'rage', 'gold', 'poison'].includes(h.m.el) ? 'fire' : h.m.el === 'shadow' ? 'both' : 'bolt') : me.power1 > 0 && me.attackTime >= 0 ? (me.power1 >= 1 ? 'both' : 'bolt') : null; if (k) reticle.show(k, h ? h.power : me.power1); }
+    for (const f of place.folk.all) if (f.model?.root.visible && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 1.5) f.model.root.visible = false; // someone right in front of the lens
     reticle.update(dt, time, l ? mark : null, !!l, camera); view.update(time); view.prepare(camera, me, dt, game.size[1]); post.view(0, 0, ...game.size); renderer.clear(); renderer.render(view.scene, camera); post.show();
   }
   addEventListener('resize', resize); resize(); loadBodies(['Blinx', 'Sledge', 'Gimpers', 'Muddletop']); return game;

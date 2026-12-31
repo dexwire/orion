@@ -17,7 +17,7 @@ export function createStage(renderer) {
   function tick(now) {
     if (!on) return; requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt; wait -= dt;
     if (figure) { if (wait < 0 && f.attackTime < 0) { f.attackTime = 0; f.combo = swing ? 2 : Math.floor(Math.random() * 3); swing = false; wait = 6 + Math.random() * 5; } if (f.attackTime >= 0 && (f.attackTime += dt) > 1) f.attackTime = -1; f.yaw = turn; figure.pose(f, dt, time); figure.root.rotation.y = turn; tall += (figure.tall - tall) * Math.min(1, dt * 6); }
-    const wide = camera.aspect > 1.05, d = (wide ? 3.6 : 5.4) + tall * 1.3, mid = tall * 0.52; camera.setViewOffset(size[0], size[1], wide ? size[0] * stage.side : 0, wide ? 0 : size[1] * 0.24, size[0], size[1]); camera.position.set(0, mid + 0.55, d); camera.lookAt(0, mid, 0); camera.updateProjectionMatrix();
+    const wide = camera.aspect > 1.05, d = (wide ? 3.6 : 5.4) + tall * 1.3, mid = tall * 0.52; camera.setViewOffset(size[0], size[1], wide ? -size[0] * stage.side : 0, wide ? 0 : size[1] * 0.24, size[0], size[1]); camera.position.set(0, mid + 0.55, d); camera.lookAt(0, mid, 0); camera.updateProjectionMatrix();
     prepare(camera, { x: 0, y: 0, z: 0 }, dt, size[1]); post.view(0, 0, ...size); renderer.clear(); renderer.render(scene, camera); post.show();
   }
   return stage;

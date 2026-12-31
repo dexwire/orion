@@ -11,7 +11,7 @@ export function randomLook(kind) {
 }
 /** done(look, name) is called at the end, or done(null) when they go back. known: only the look of someone who exists. */
 export function creator({ look, name = '', wings = false, known = false, input, focus, audio, stage, done, fail }) {
-  let l = wholeLook(look ?? randomLook()), tab = 'kind', called = name; const own = !stage, box = document.createElement('section'); box.className = `panel maker ${own ? 'over' : ''}`; document.querySelector('#screens').append(box);
+  let l = wholeLook(look ?? randomLook()), tab = 'kind', called = name; const box = document.createElement('section'); box.className = 'panel maker'; document.querySelector('#screens').append(box);
   const tabs = [['kind', 'Creature'], ['colors', 'Colours'], ['parts', 'Parts'], ['body', known ? 'Size' : 'Size and weapon'], ...(wings ? [['wings', 'Wings']] : [])];
   const swatches = (key, list, extra = []) => `<div class="swatches">${[...new Set([...extra, ...list])].map((c) => `<button type="button" data-set="${key}" data-v="${c ?? ''}" class="${(l[key] ?? '') === (c ?? '') ? 'on' : ''}" style="--c:${c ?? '#0000'}" aria-label="${c ?? 'Usual'}">${c ? '' : 'Usual'}</button>`).join('')}<label class="any" title="Any colour" style="--c:${l[key] ?? '#888888'}"><input type="color" data-key="${key}" value="${l[key] ?? '#888888'}" aria-label="Any colour">＋</label></div>`;
   const choice = (key, list, names = title) => `<div class="options">${list.map((v, i) => { const value = Array.isArray(list) && typeof v === 'number' ? v : v; return `<button type="button" data-set="${key}" data-v="${value}" class="${String(l[key]) === String(value) ? 'on' : ''}">${names(v, i)}</button>`; }).join('')}</div>`;

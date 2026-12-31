@@ -34,6 +34,6 @@ export function createFocus(input, audio) {
       if (p.has('B')) board ? board.close() : back?.(); if (p.has('X') && board) board.back(); if (p.has('START') && board) board.close(); if (!board) { if (p.has('LB')) tab?.(-1); if (p.has('RB')) tab?.(1); }
       if (input.scroll && input.device === 'gamepad') { let e = here; while (e && e !== document.body && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; e = e && e !== document.body ? e : [...(root()?.querySelectorAll('.scroll') ?? [])].find((q) => q.scrollHeight > q.clientHeight + 4); if (e) e.scrollTop += input.scroll * 1100 * dt; }
     },
-    first(box) { if (input.device !== 'touch') { const e = box.querySelector('[data-first]') ?? [...box.querySelectorAll(USED)].find(shown); if (e) go(e); } }, typing: () => !!board,
+    first(box) { if (input.device !== 'touch') { const e = box.querySelector('[data-first]') ?? box.querySelector('.tabs .on') ?? [...box.querySelectorAll(USED)].find(shown); if (e) go(e); } }, typing: () => !!board,
   };
 }

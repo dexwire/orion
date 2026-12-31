@@ -18,7 +18,7 @@ export function createHud({ input, net, audio }) {
   /** The buttons and what is on them. */
   function deal() {
     const hero = net.hero, me = game?.me; if (!hero || !me) return; const text = JSON.stringify([hero.slots, hero.tech, input.device, me.weapon, me.potions, me.has('dash'), me.has('lock')]); if (text === shownDeck) return; shownDeck = text;
-    const cell = (key, pic, name, more = '') => `<div class="cell ${more}" data-key="${key}">${pic}<u></u><kbd>${esc(input.name(key))}</kbd><small>${esc(name)}</small></div>`;
+    const cell = (key, pic, name, more = '') => `<div class="cell ${more}" data-key="${key}">${pic}<u></u>${more === 'empty' ? '' : `<kbd>${esc(input.name(key))}</kbd>`}<small>${esc(name)}</small></div>`;
     deck.innerHTML = cell('attack', icon(me.weapon < 2 ? 'wpn.melee' : 'wpn.ranged'), 'Attack', 'main') + hero.slots.map((id, i) => (id ? `<div class="cell" data-key="s${i}" style="--el:${ELEMENTS[MOVES.get(id).el][0]}">${pathIcon(id)}<u></u><kbd>${input.name(`s${i}`)}</kbd><small>${esc(MOVES.get(id).name)}</small></div>` : i < Math.max(1, hero.slots.filter(Boolean).length + 1) ? cell(`s${i}`, '', '', 'empty') : '')).join('') + (me.has('dash') ? cell('dash', icon('dex.mobility'), 'Dash') : '') + cell('potion', icon('cra.alchemy'), `${me.potions} left`, 'potion');
     if (input.device === 'touch') touch();
   }
