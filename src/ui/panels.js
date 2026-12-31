@@ -110,7 +110,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
     close() { if (!now) return; now = null; box.hidden = true; box.innerHTML = ''; if (game.place) game.place.talking = null; document.activeElement?.blur?.(); input.open = false; input.grab(); audio.ui('close'); },
     refresh() {
       if (!now || !net.hero || making) return; const here = document.activeElement, mine = box.contains(here), key = mine && here.dataset.do ? `[data-do="${here.dataset.do}"]${['id', 'n'].filter((k) => here.dataset[k] !== undefined).map((k) => `[data-${k}="${CSS.escape(here.dataset[k])}"]`).join('')}` : null; if (mine && here.matches('input')) return; const tops = [...box.querySelectorAll('.scroll')].map((e) => e.scrollTop); box.innerHTML = pages[now](); [...box.querySelectorAll('.scroll')].forEach((e, i) => { e.scrollTop = tops[i] ?? 0; });
-      if (key) { const e = box.querySelector(key); if (e && !e.disabled) e.focus({ preventScroll: true }); else focus.first(box.querySelector('.about') ?? box); }
+      if (key) { const e = box.querySelector(key); if (e && !e.disabled) e.focus({ preventScroll: true }); else if (box.querySelector('.ability.on')) box.querySelector('.ability.on').focus({ preventScroll: true }); else focus.first(box.querySelector('.about') ?? box); }
     },
     input(dt) {
       if (making) return making.input(dt); if (!now) return; if (input.pressed('pause') || (input.device === 'keyboard' && !document.activeElement?.matches?.('input') && ((now === 'tree' && input.pressed('tree')) || (now === 'bag' && input.pressed('bag')) || (now === 'map' && input.pressed('map'))))) return panels.close();

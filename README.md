@@ -1,0 +1,70 @@
+# Orion
+
+A third-person action game in the browser. Every world is made from a seed, with a town, villages and dungeons. You make a hero, beat foes, and spend the XP on a tree of 966 abilities. Friends can walk into each other's worlds.
+
+It puts four older games together: the looks of [Perimeter](https://github.com/dexwire/perimeter), the tree and XP of [Classless](https://github.com/dexwire/classless), the movement, charging and targeting of Dungeon, and the shared worlds of IMC.
+
+## How it plays
+
+- **Heroes.** 24 creatures, with horns, ears, tails, hair, beards, colours and five sizes to mix. Looks change nothing about strength.
+- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (3 XP), charged attacks (4), wings (6), flight (10) and the storm dive (8) are learned. Target lock comes with some of the abilities.
+- **The tree.** As in Classless: three choices at every step until you reach a path, and 1, 2, 3 and 5 XP for the abilities in it. 266 abilities work now, in 19 of the 69 paths. The others say that they are not open yet. Unlearning gives the XP back.
+- **The world.** Foes get stronger further away from town. Each dungeon has a lair that opens once its guards have fallen, with a boss and a chest inside.
+- **The town.** A smith, a trader, a hatter, a crier with bounties, and a steward who builds things for everyone in that world.
+- **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in town, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
+- **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
+- **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.
+
+## Controls
+
+| | Controller | Keyboard and mouse |
+| --- | --- | --- |
+| Move, look | Sticks | W A S D, mouse |
+| Jump, hold for wings | A | Space |
+| Attack, hold to charge | RT | Left click |
+| Abilities 1 to 5 | LT, LB, RB, LB+RB, B | Right click, Q, E, R, C |
+| Dash | X | Shift |
+| Lock on, change target | R3, flick the right stick | T, X |
+| Talk, open, enter | Y | F |
+| Potion | Down | H |
+| Learn, bag, map, menu | Up, right, left, Start | Tab, I, M, Esc |
+
+In menus, the stick or the pad moves, A picks, B goes back and LB and RB change the page. Text fields open a keyboard on the screen. Touch screens get their own buttons.
+
+## Running it
+
+It is plain JavaScript without a build step. `npm start` and open http://127.0.0.1:8080. `npm test` runs the tests.
+
+| Folder | What it holds |
+| --- | --- |
+| `src/rules` | The tree, what every ability does, heroes, things and foes |
+| `src/world` | Making land and dungeons from a seed |
+| `src/art`, `src/view` | Models, textures and light, and drawing a place |
+| `src/play` | Moving, fighting, foes, camera, controls and sound |
+| `src/ui` | Everything that is shown over the picture |
+| `src/net` | `logic.js` has the rules of the shared worlds. `local.js` runs them in the page, `cloud.js` asks the database |
+| `server` | The SpacetimeDB database around `logic.js` |
+
+`src/art/bodies` is made by `npm run bake` from the models in `src/art`.
+
+## The shared worlds
+
+They need a [SpacetimeDB](https://spacetimedb.com) database, published once from your own login:
+
+```sh
+curl -sSf https://install.spacetimedb.com | sh   # only once
+spacetime login
+cd server
+npm install
+spacetime publish orion-worlds --server maincloud
+```
+
+If the name is taken, choose another and put it in `src/net/config.js`. Publish again after every change to `src/net/logic.js`, `src/rules` or `server/src`. After a change to the tables, also run `spacetime generate --lang typescript --out-dir bindings --module-path .` and `npm run build`.
+
+To try it on one computer: `spacetime start`, publish with `--server local`, and open `http://127.0.0.1:8080/?host=http://127.0.0.1:3000`.
+
+Recovery codes are kept only as a hash and nobody can read them. Player names, heroes, worlds and who is friends with whom can be read by anyone who looks at the database directly. Moving and aiming are worked out in each player's browser, so this is made for playing with friends, not against cheaters.
+
+## Credits
+
+[three.js](https://threejs.org) (MIT). Icons from [game-icons.net](https://game-icons.net) (CC BY 3.0). Grenze Gotisch and Alegreya Sans (SIL Open Font License, in `fonts`). [SpacetimeDB](https://spacetimedb.com) client library, bundled in `vendor/spacetime.js`.

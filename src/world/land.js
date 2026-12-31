@@ -3,7 +3,7 @@
 import { KEEP, MIRROR, WALL, WELL } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
 import { Zone, seedOf, turned } from './zone.js';
-import { dungeonName, personName, placeName } from './names.js';
+import { dungeonName, freshName, placeName } from './names.js';
 
 export const SIZE = 512, HALF = SIZE / 2;
 export const RADIUS = 232; // how far out heroes can go
@@ -196,6 +196,7 @@ export function createLand(worldSeed) {
 
   // ---- What stands there
   const props = [], colliders = [], folk = [], packs = [], chests = [], exits = [], drums = [];
+  const named = new Set();
   const taken = new Map(), KEY = 16;
   const take = (x, z, r) => { const t = { x, z, r }, w = r + 3; for (let i = Math.floor((x - w) / KEY); i <= (x + w) / KEY; i++) for (let j = Math.floor((z - w) / KEY); j <= (z + w) / KEY; j++) { const k = i * 1000 + j; if (!taken.has(k)) taken.set(k, []); taken.get(k).push(t); } };
   const free = (x, z, r) => (taken.get(Math.floor(x / KEY) * 1000 + Math.floor(z / KEY)) ?? []).every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
@@ -323,7 +324,7 @@ export function createLand(worldSeed) {
     folk.push({ ...T(0, K.z - 2.6), y: floor + 0.56, yaw: town.yaw + Math.PI, role: 'steward', stays: true });
     folk.push({ ...T(3.4, 4.2), yaw: town.yaw + 0.6, role: 'crier', stays: true });
     for (let i = 0; i < 9; i++) { const a = rand() * TURN, out = 8 + rand() * 11, p = T(Math.cos(a) * out, Math.sin(a) * out); folk.push({ ...p, yaw: a, role: 'folk', roam: 5 }); }
-    folk.forEach((f, i) => Object.assign(f, { id: `t${i}`, name: personName(rand), seed: Math.floor(rand() * 1e6) }));
+    folk.forEach((f, i) => Object.assign(f, { id: `t${i}`, name: freshName(rand, named), seed: Math.floor(rand() * 1e6) }));
   }
 
   function buildVillage(v, i) {
@@ -341,7 +342,7 @@ export function createLand(worldSeed) {
     if (v.home !== 'roost') put({ kind: 'totem', x: v.x + Math.cos(road + 0.5) * 9, z: v.z + Math.sin(road + 0.5) * 9, yaw: Math.PI / 2 - road + Math.PI, seed: i % 2 }, { r: 0.4 });
     if (['meadow', 'desert'].includes(v.biome)) { const a = road + Math.PI, x = v.x + Math.cos(a) * 19, z = v.z + Math.sin(a) * 19; put({ kind: 'windmill', x, z, yaw: Math.atan2(x - v.x, z - v.z) + Math.PI }, { r: 2.5, tall: 1.95 }); colliders.push({ x, z, r: 1.95, top: height(x, z) + 8.3, peak: height(x, z) + 10.4 }); take(x, z, 4); }
     const who = { house: 'goblin', burrow: 'kobold', gnomehut: 'gnome', roost: 'owl' }[v.home];
-    for (let k = 0; k < 5; k++) { const a = rand() * TURN, d = 3 + rand() * 5; folk.push({ id: `v${i}${k}`, x: v.x + Math.cos(a) * d, z: v.z + Math.sin(a) * d, yaw: a, role: k ? 'folk' : 'elder', stays: !k, roam: 4, kin: who, name: personName(rand), seed: Math.floor(rand() * 1e6) }); }
+    for (let k = 0; k < 5; k++) { const a = rand() * TURN, d = 3 + rand() * 5; folk.push({ id: `v${i}${k}`, x: v.x + Math.cos(a) * d, z: v.z + Math.sin(a) * d, yaw: a, role: k ? 'folk' : 'elder', stays: !k, roam: 4, kin: who, name: freshName(rand, named), seed: Math.floor(rand() * 1e6) }); }
     chests.push({ id: `cv${i}`, x: v.x + Math.cos(road + 2.6) * 7.4, z: v.z + Math.sin(road + 2.6) * 7.4, yaw: rand() * TURN, level: v.site.level });
     put({ kind: 'treasure', x: chests.at(-1).x, z: chests.at(-1).z, yaw: chests.at(-1).yaw, scale: 0.8 }, { r: 0.85, tall: 0.6 });
   }

@@ -56,6 +56,9 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .title form { display: grid; gap: 0.5rem; width: 100%; }
 .note { color: var(--muted); }
 .code { font-weight: 800; font-size: 1.3rem; padding: 0.9rem 1.1rem; background: var(--bg); border: 1px solid var(--gold); border-radius: 0.6rem; user-select: all; overflow-wrap: anywhere; }
+.outside > .scroll > * + * { margin-top: 0.6rem; }
+.outside > .scroll > h4 { margin-top: 1.4rem; }
+.outside > .scroll > h4:first-child { margin-top: 0; }
 .outside > .scroll, .maker > .scroll { flex: 1; min-height: 0; padding-right: 0.75rem; }
 .outside footer, .maker footer { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-right: 1.5rem; }
 .maker footer input { flex: 1 1 100%; }

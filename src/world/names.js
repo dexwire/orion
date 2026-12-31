@@ -14,5 +14,7 @@ const DEEP = {
 };
 export const placeName = (rand) => pick(rand, FIRST) + pick(rand, LAST);
 export const personName = (rand) => pick(rand, FACE);
+/** The same, but nobody twice while there are names left. used: a Set. */
+export const freshName = (rand, used) => { let i = Math.floor(rand() * FACE.length); for (let k = 0; k < FACE.length && used.has(FACE[i]); k++) i = (i + 1) % FACE.length; used.add(FACE[i]); return FACE[i]; };
 export const dungeonName = (rand, kind) => `The ${pick(rand, DEEP[kind][0])} ${pick(rand, DEEP[kind][1])}`;
 export const worldName = (rand) => `${pick(rand, FIRST)}${pick(rand, ['mark', 'lands', ' Reach', ' Isles', 'wild', ' March', 'deep', ' Vale'])}`;
