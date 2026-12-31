@@ -8,7 +8,6 @@ import { Kit, ball, box, cone, limb, plume, ring, rod } from './kit.js';
 import { mix, noise, random, smooth } from './noise.js';
 import { Clay } from './sculpt.js';
 import { bombKit } from './shots.js';
-import { createRig } from './rig.js';
 import { WRIST } from './gear.js';
 
 // moves: an emoji for each thing the hero does with the bottom, left and right buttons, shown on screen. The rules are in sim.js.
@@ -23,11 +22,6 @@ export const HEROES = [
 export const PLAYER_COLORS = HEROES.map((hero) => hero.color);
 
 const built = [];
-/** Builds hero number `index` and returns { root, pose(fighter, dt, time), wear(wearing) }. The sculpting is done once. */
-export function createHero(index) {
-  return createRig(index, HEROES[index].color, modelOf(index));
-}
-
 /** What hero number `index` is made of. The parts are shared, so nobody may change them. */
 export const modelOf = (index) => (built[index] ??= HEROES[index].build(HEROES[index]));
 
@@ -41,7 +35,7 @@ const paintTo = (hex) => { const to = new THREE.Color(hex); return (c, amount) =
 const onArm = (kit, at, angle) => new Kit().include(kit, { at, rot: [0, 0, angle] });
 
 /** A closed hand around a grip. at: the wrist, (dx, dy): which way the arm points. */
-function fist(clay, layer, bone, [x, y, z], [dx, dy], size, options = {}) {
+export function fist(clay, layer, bone, [x, y, z], [dx, dy], size, options = {}) {
   const at = (along, out, front) => [x + dx * along - dy * out, y + dy * along + dx * out, z + front];
   layer.blob(bone, at(size * 0.85, 0, 0), [size * 0.95, size, size * 0.95], { blend: size * 0.6, mirror: true, ...options });
   for (let i = 0; i < 4; i++) {
@@ -52,7 +46,7 @@ function fist(clay, layer, bone, [x, y, z], [dx, dy], size, options = {}) {
 }
 
 // An eye with a pupil and a highlight, looking forward and slightly outward. The lid gives it an expression.
-function eyes(kit, { x, y, z, size, iris, white, pupil = [0.45, 0.6], lid, lidOpen = 0.35, lidTilt = 0.25, turn = 0.25, glowing = false }) {
+export function eyes(kit, { x, y, z, size, iris, white, pupil = [0.45, 0.6], lid, lidOpen = 0.35, lidTilt = 0.25, turn = 0.25, glowing = false }) {
   const out = (d) => [x + Math.sin(turn) * d, z - Math.cos(turn) * d];
   const put = (geometry, color, d, dy, scale, finish) => {
     const [px, pz] = out(d);
@@ -89,18 +83,18 @@ function plumage(kit, rows, colors, { from = -Math.PI, to = Math.PI, z = 0, top,
   });
 }
 
-function belt(kit, y, radius, depth = 1, color = DARK_LEATHER) {
+export function belt(kit, y, radius, depth = 1, color = DARK_LEATHER) {
   kit.add(ring(radius, 0.036), color, { at: [0, y, 0], rot: [Math.PI / 2, 0, 0], scale: [1, depth, 1.6] });
 }
 
-function pouch(kit, at, size = 0.09, turn = 0) {
+export function pouch(kit, at, size = 0.09, turn = 0) {
   kit.add(box(), LEATHER, { at, rot: [0, turn, 0], scale: [size * 1.8, size * 1.9, size * 1.1], top: '#8a5a38' });
   kit.add(ball(14, 8), DARK_LEATHER, { at: [at[0], at[1] + size * 0.75, at[2]], rot: [0, turn, 0], scale: [size * 1.05, size * 0.55, size * 0.75] });
   kit.add(ball(8, 6), BRASS, { at: [at[0] - Math.sin(turn) * size * 0.72, at[1] + size * 0.35, at[2] - Math.cos(turn) * size * 0.72], scale: size * 0.18, finish: 'metal' });
 }
 
 /** Shut eyes, shown for a blink and when a blow lands. */
-function closedLids({ x, y, z, size, turn }, color) {
+export function closedLids({ x, y, z, size, turn }, color) {
   return new Kit()
     .add(ball(20, 14), color, { at: [x, y, z], rot: [0, -turn, 0], scale: size * 1.19, mirror: true })
     .add(limb([-0.8, 0, 0.8].map((s) => { const a = turn + s * 0.8; return [x + Math.sin(a) * size * 1.18, y - size * (0.32 - Math.abs(s) * 0.2), z - Math.cos(a) * size * 1.18]; }), [size * 0.05, size * 0.08, size * 0.05], 6), '#2a1a16', { mirror: true });

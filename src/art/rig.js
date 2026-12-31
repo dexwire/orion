@@ -1,10 +1,10 @@
 // Moves a hero. Every number of a pose is a small spring that chases the pose the hero should be in now.
 // That gives weight: moves start gently, overshoot a little and settle, and a blow simply kicks the springs.
 import * as THREE from 'three';
-import { DASH, HOP, BOMB, NOVA, SPIN, STORM, ROLL, swingOf } from './shape.js';
+import { DASH, HOP, NOVA, SPIN, ROLL, swingOf } from './shape.js';
 import { DRESSED, SKIN } from './sculpt.js';
 import { itemById } from './cosmetics.js';
-import { KEYS, POSES } from './poses.js';
+import { KEYS } from './poses.js';
 import { WRIST, createBands, createDome, createLightning, createRibbon, createStreak } from './gear.js';
 
 const N = Object.fromEntries(KEYS.map((key, i) => [key, i]));
@@ -80,18 +80,11 @@ function createLoose(bones, names, { pull, stiff = 70, damp = 7 }) {
 }
 
 const LOOSE = [
-  [
-    [['tail1', 'tail2', 'tail3', 'tail4'], { pull: (m, i, t) => ({ x: m.ahead * 0.018 - m.up * 0.03 + 0.04 * Math.sin(t * 1.3 + i), y: -m.turn * 0.13 + m.swing * 0.05 + Math.sin(t * 2.1 - i * 0.8 + m.walk) * (0.07 + m.stride * 0.07) }), stiff: 60, damp: 6 }],
-    [['scarf1', 'scarf2'], { pull: (m, i, t) => ({ x: -clamp(m.ahead * 0.13, -0.2, 0.95) * (i ? 0.45 : 1) + clamp(m.up * 0.06, -0.6, 0.6) + Math.sin(t * (7 + m.ahead) + i * 1.4) * (0.02 + m.ahead * 0.014), z: m.turn * 0.14 - m.swing * 0.06 }), stiff: 90, damp: 6 }],
-  ],
-  [],
-  [
-    ...['R', 'L'].map((s) => [[`ear${s}`, `ear2${s}`], { pull: (m, i, t) => { const k = s === 'R' ? 1 : -1; return { y: -k * clamp(m.ahead * 0.055, -0.2, 0.4) - m.turn * 0.05, z: k * (clamp(-m.up * 0.07, -0.5, 0.6) - m.bob * 0.12 + Math.max(0, Math.sin(t * 0.9 + k)) ** 24 * 0.35 - m.sad * 0.5) }; }, stiff: 170, damp: 7 }]),
-  ],
-  [
-    [['beard1', 'beard2'], { pull: (m, i) => ({ x: clamp(m.up * 0.05, -0.12, 0.35) + m.bob * 0.1, z: -m.turn * 0.06 + m.swing * 0.04 }), stiff: 130, damp: 7 }],
-    [['hat1', 'hat2', 'hat3'], { pull: (m, i, t) => ({ x: -clamp(m.ahead * 0.035, -0.1, 0.25) - m.bob * 0.1, z: clamp(m.up * 0.05, -0.4, 0.4) + m.turn * 0.07 - m.swing * 0.04 + Math.sin(t * 1.4 - i) * 0.03 }), stiff: 80, damp: 5 }],
-  ],
+  [['tail1', 'tail2', 'tail3', 'tail4'], { pull: (m, i, t) => ({ x: m.ahead * 0.018 - m.up * 0.03 + 0.04 * Math.sin(t * 1.3 + i), y: -m.turn * 0.13 + m.swing * 0.05 + Math.sin(t * 2.1 - i * 0.8 + m.walk) * (0.07 + m.stride * 0.07) }), stiff: 60, damp: 6 }],
+  [['scarf1', 'scarf2'], { pull: (m, i, t) => ({ x: -clamp(m.ahead * 0.13, -0.2, 0.95) * (i ? 0.45 : 1) + clamp(m.up * 0.06, -0.6, 0.6) + Math.sin(t * (7 + m.ahead) + i * 1.4) * (0.02 + m.ahead * 0.014), z: m.turn * 0.14 - m.swing * 0.06 }), stiff: 90, damp: 6 }],
+  ...['R', 'L'].map((s) => [[`ear${s}`, `ear2${s}`], { pull: (m, i, t) => { const k = s === 'R' ? 1 : -1; return { y: -k * clamp(m.ahead * 0.055, -0.2, 0.4) - m.turn * 0.05, z: k * (clamp(-m.up * 0.07, -0.5, 0.6) - m.bob * 0.12 + Math.max(0, Math.sin(t * 0.9 + k)) ** 24 * 0.35 - m.sad * 0.5) }; }, stiff: 170, damp: 7 }]),
+  [['beard1', 'beard2'], { pull: (m, i) => ({ x: clamp(m.up * 0.05, -0.12, 0.35) + m.bob * 0.1, z: -m.turn * 0.06 + m.swing * 0.04 }), stiff: 130, damp: 7 }],
+  [['hat1', 'hat2', 'hat3'], { pull: (m, i, t) => ({ x: -clamp(m.ahead * 0.035, -0.1, 0.25) - m.bob * 0.1, z: clamp(m.up * 0.05, -0.4, 0.4) + m.turn * 0.07 - m.swing * 0.04 + Math.sin(t * 1.4 - i) * 0.03 }), stiff: 80, damp: 5 }],
 ];
 
 const BLINK_TIME = 0.11;
@@ -118,7 +111,7 @@ export function createRig(index, color, model) {
   }
   const skeleton = new THREE.Skeleton(clay.names.map((name) => bones[name]), clay.names.map((name) => new THREE.Matrix4().makeTranslation(...clay.bones[name].at.map((v) => -v))));
   const wrap = (skin) => {
-    const mesh = new THREE.SkinnedMesh(skin, SKIN);
+    const mesh = new THREE.SkinnedMesh(skin, model.skin ?? SKIN);
     body.add(mesh);
     mesh.bind(skeleton, new THREE.Matrix4());
     mesh.castShadow = mesh.receiveShadow = true;
@@ -136,6 +129,7 @@ export function createRig(index, color, model) {
     return holder;
   };
   const skin = geometry && wrap(geometry); // a rock monster has none
+  for (const extra of model.extras ?? []) wrap(extra);
   const small = []; // things nobody can make out from afar
   for (const [name, kit] of Object.entries(rigid)) {
     const part = attach(kit, name);
@@ -156,7 +150,6 @@ export function createRig(index, color, model) {
   const weapon = held(model.weapon);
   weapon.scale.setScalar(model.weaponScale ?? 1);
   const map = model.map && held(model.map);
-  const bomb = model.bomb && held(model.bomb);
   const bands = model.fork && createBands(model.fork);
   if (bands) body.add(bands.group);
   // Each wing sits in a frame that is mirrored for the left side, so both take the same angles.
@@ -180,7 +173,7 @@ export function createRig(index, color, model) {
   bolts?.forEach((bolt) => { bolt.position.set(...model.lightning); weapon.add(bolt); });
   const ribbon = model.edge && createRibbon(model.glow ?? color, model.edge, weapon, root);
   // The dash is Blinx's own, unless the model says otherwise.
-  const streakColor = model.streak ?? (index === 0 && model.edge ? color : null);
+  const streakColor = model.streak;
   const streak = streakColor ? createStreak(streakColor) : null;
   if (streak) root.add(streak.group);
 
@@ -188,11 +181,11 @@ export function createRig(index, color, model) {
   const bend = { armR: new THREE.Vector3(0.45, -0.75, 0.5), armL: new THREE.Vector3(-0.45, -0.75, 0.5), legR: new THREE.Vector3(0.12, 0, -1), legL: new THREE.Vector3(-0.12, 0, -1) };
   const arms = ['R', 'L'].map((s) => createReach(bones, [`arm${s}`, `fore${s}`, `hand${s}`], clay, new THREE.Vector3(0, -0.2, 1)));
   const legs = ['R', 'L'].map((s) => createReach(bones, [`leg${s}`, `shin${s}`, `foot${s}`], clay, new THREE.Vector3(0, 0, -1)));
-  const loose = (LOOSE[index] ?? []).map(([names, options]) => createLoose(bones, names, options));
+  const loose = LOOSE.filter(([names]) => names.every((name) => bones[name])).map(([names, options]) => createLoose(bones, names, options));
   const legLength = clay.bones.legR.at[1] - clay.bones.footR.at[1];
 
   const poses = {};
-  for (const [name, pose] of Object.entries(model.poses ?? POSES[index])) {
+  for (const [name, pose] of Object.entries(model.poses)) {
     if (name === 'leaning' || name === 'carrying') continue;
     poses[name] = name === 'swings' ? pose.map((s) => ({ ...s, windup: list(s.windup), middle: list(s.middle), end: list(s.end) })) : list(pose);
   }
@@ -234,6 +227,11 @@ export function createRig(index, color, model) {
   return {
     root,
     size,
+    bones,
+    weapon,
+    /** Where the weapon hand and the other one are, in the world. */
+    hands(out, second = false) { return bones[second ? 'handL' : 'handR'].getWorldPosition(out); },
+    dispose() { root.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.skeleton?.dispose(); if (o.material?.isShaderMaterial) o.material.dispose(); }); },
     /** Draws fewer details from far away. */
     detail(close) {
       if (skin) skin.castShadow = close;
@@ -355,14 +353,16 @@ export function createRig(index, color, model) {
         }
         for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], planted * (f.grounded ? 1 : 0.6));
       }
-      if (bomb) {
-        const t = f.special / BOMB.throwTime;
-        bomb.visible = t < 1;
-        if (t < 1) { goal.set(poses.windThrow); strength = 30; bounce = 1; fight = FIGHT; } else if (t < 2.6) { goal.set(poses.throw); strength = 55; bounce = 0.7; }
+      // Casting: drawn back for as long as it is held, then let go. f.act: 'throw' or 'call'. f.actTime: seconds since it began. f.actOut: seconds since it was let go, below 0 before.
+      const throwing = f.act === 'throw', calling = f.act === 'call';
+      if (throwing) {
+        const feet = goal.slice(N.rx);
+        goal.set(f.actOut < 0 ? poses.windThrow : poses.throw);
+        strength = f.actOut < 0 ? 26 : 55; bounce = f.actOut < 0 ? 1 : 0.7; fight = FIGHT;
+        for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], f.grounded ? planted : 0.3);
       }
-      const calling = poses.call && f.special < STORM.throwTime * 2.6;
       if (calling) {
-        const feet = goal.slice(N.rx), down = f.special > STORM.throwTime * 0.9;
+        const feet = goal.slice(N.rx), down = f.actOut >= 0;
         goal.set(down ? poses.storm : poses.call);
         strength = down ? 60 : 24; bounce = down ? 0.65 : 0.9; fight = FIGHT;
         const still = f.grounded ? planted : 0.3;
@@ -484,7 +484,6 @@ export function createRig(index, color, model) {
       if (v('two') > 0.01) left.lerp(grip.set(0, 0, 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
       from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
       arms[1].solve(from, left, chestTurn, bend.armL, end);
-      if (bomb) bomb.position.copy(left).add(grip.set(0, 0.13, 0));
       if (map) {
         map.visible = fight === 0 && f.down === 0 && f.dash === 0;
         map.position.copy(left).add(grip.set(-0.09, -0.03, -0.07));
