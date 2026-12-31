@@ -1,5 +1,5 @@
 // Everyone who is neither the hero nor a foe: the heroes of other players, and the folk of towns and villages.
-import { CREATURES, PARTS, COLORS, createCharacter, loadLook, wholeLook } from '../art/character.js';
+import { CREATURES, PARTS, COLORS, createCharacter, loadLook, plainLook } from '../art/character.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const still = () => ({ kind: 'player', weapon: 0, combo: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, grounded: true, gliding: false, airJumps: 0, attackTime: -1, blockedFlash: 0, charge: 0, domeless: 0, stun: 0, down: 0, stats: { downTime: 3 }, freeze: 0, hearts: 5, dash: 0, dashKind: 'dash', dashX: 0, dashZ: 0, spin: 0, act: null, actTime: 0, actOut: -1, tall: 1.5, r: 0.4 });
@@ -48,7 +48,7 @@ const LINES = [
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function folkLook(f) {
   const rand = random(f.seed ?? 1), pick = (l) => l[Math.floor(rand() * l.length)], c = f.kin ? CREATURES.find((k) => k.id === f.kin) : pick(CREATURES.filter((k) => k.id !== 'golem')), look = { kind: c.id, skin: pick(c.tones), cloth: pick(COLORS), hairColor: pick(COLORS.slice(0, 15)), size: 1 + Math.floor(rand() * 3), weapon: 0 };
-  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return wholeLook({ ...look, ...(OUTFIT[f.role] ?? {}) });
+  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return plainLook({ ...look, ...(OUTFIT[f.role] ?? {}) });
 }
 export function createFolk(scene, zone, w) {
   const all = zone.folk.map((f) => Object.assign(still(), { ...f, y: f.y ?? zone.floor(f.x, f.z, zone.height(f.x, f.z) + 0.8), home: { x: f.x, z: f.z, yaw: f.yaw }, wait: 1 + Math.random() * 4, goal: null, quiet: true, line: 0 })); let busy = false;
