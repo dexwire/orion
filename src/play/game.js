@@ -37,7 +37,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       await pause(); if (mine !== token) return; const view = zoneId === 'land' ? createLandView(renderer, zone) : createCaveView(renderer, zone); if (settings.detail === 'low') view.setGrass?.(0.35); else if (settings.detail === 'medium') view.setGrass?.(0.7);
       const aside = net.alone || at || zoneId !== 'land' ? 0 : (Math.random() - 0.5) * 5, spot = at ?? { ...zone.spawn, x: zone.spawn.x + Math.cos(zone.spawn.yaw ?? 0) * aside, z: zone.spawn.z - Math.sin(zone.spawn.yaw ?? 0) * aside }, y = zone.floor(spot.x, spot.z, zone.height(spot.x, spot.z) + 2, 0.4);
       await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) { view.dispose(); return; }
-      game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
+      if (game.world?.id !== world.id) game.goal = null; game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
       await wear(); await pause(); view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world); cam.snap(spot.yaw ?? 0); audio.sound(zone.kind === 'cave' ? 'rumble' : 'open', null, { gain: 0.4 }); loop();
     },
     leave() { token++; leavePlace(); game.world = null; },

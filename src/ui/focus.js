@@ -6,7 +6,7 @@ export function createFocus(input, audio) {
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('[hidden], [inert]'); };
   const root = () => board?.box ?? [...document.querySelectorAll('.panel:not([hidden])')].at(-1);
   const all = () => [...(root()?.querySelectorAll(USED) ?? [])].filter(shown);
-  const go = (e) => { e.focus({ preventScroll: true, focusVisible: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const go = (e) => { api.moved = true; e.focus({ preventScroll: true, focusVisible: true }); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
   function step(x, y) {
     const here = document.activeElement, list = all(); if (!list.length) return;
     if (!list.includes(here)) return go(list.find((e) => e.matches('[data-first], .on')) ?? list[0]);
@@ -26,7 +26,8 @@ export function createFocus(input, audio) {
     document.body.append(box); board = { box, close, back }; draw();
   }
   addEventListener('keydown', (e) => { if (!input.open) return; const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (!way || (e.target.matches('input:not([type=range])') && way[0])) return; e.preventDefault(); step(...way); });
-  return {
+  const api = {
+    moved: false,
     /** Call every frame while a menu is open. back: what B does. tab: what the bumpers do. */
     update(dt, { back, tab }) {
       const p = input.pads; if (input.menuWay) step(input.menuWay.x, input.menuWay.y); const here = document.activeElement;
@@ -36,4 +37,6 @@ export function createFocus(input, audio) {
     },
     first(box) { if (input.device !== 'touch') { const e = box.querySelector('[data-first]') ?? box.querySelector('.tabs .on') ?? [...box.querySelectorAll(USED)].find(shown); if (e) go(e); } }, typing: () => !!board,
   };
+  addEventListener('pointerdown', () => { api.moved = false; }, true);
+  return api;
 }
