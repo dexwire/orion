@@ -10,12 +10,14 @@ import { armAt, legAt } from '../src/art/gait.js';
 import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
 import { BULK } from '../src/rules/bulk.js';
 import { OPEN } from '../src/rules/open.js';
+import { NODES, trailTo, wayTo } from '../src/rules/tree.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { ITEMS, UNDYED, findOf } from '../src/rules/goods.js';
 import { FOE_IDS, TOP, foeById } from '../src/rules/foes.js';
 import { WAYS, healthOf, learnsFrom, loadoutOf, slotsAt, suits, wayOf, xpOf } from '../src/rules/loadout.js';
 import { canLearn, derive, fitting, growthOf, learn, newHero, levelOf, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
+const EVERY = () => [...NODES.keys()].filter((id) => id !== 'start');
 const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
 function server(...names) {
@@ -67,7 +69,7 @@ test('a foe that falls gives XP to everyone who fought it, once', () => {
   const id = `${world}/land/p1.0`, foe = db.foes.get(id); assert.equal(foe.keeper, a.account); assert.equal(foe.level, 4); assert.ok(foe.hp > 46);
   b.go('steer', { list: [['p1.0', '[9,9,9]']] }); assert.equal(db.foes.get(id).state, '[1,0,1]');
   b.go('hit', { list: [['p1.0', 10]] }); a.go('hit', { list: [['p1.0', 3000]] }); a.go('hit', { list: [['p1.0', 3000]] });
-  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 6); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
+  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 9); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
   a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.ok(db.foes.get(id).dead > 0, 'it stays down for a while');
   clock.now += 6 * 60e3; for (const p of [a, b]) p.go('move', { s: '[0,0,0,0]', hp: 100, most: 100 });
   b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.equal(db.foes.get(id).dead, 0); assert.equal(db.foes.get(id).keeper, b.account);
@@ -81,17 +83,19 @@ test('the codex has a full page for every foe', () => {
 test('XP buys moves and abilities in order, and can be taken back', () => {
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
   const xp = (n) => { const row = db.heroes.get(a.hero); db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), xp: n, earned: n + spentOn(JSON.parse(row.data)) }) }); };
+  for (const id of trailTo('dex.mobility')) { assert.throws(() => a.go('learn', { id: 'dex.mobility.quick-feet' }), /cannot/); a.go('learn', { id }); }
   assert.ok(!derive(heroOf(db, a)).dash); a.go('learn', { id: 'dex.mobility.quick-feet' }); assert.throws(() => a.go('learn', { id: 'dex.mobility.dash' }), /XP/); // nobody starts with it, nor with enough to get it
+  for (const id of EVERY()) if (!heroOf(db, a).nodes.includes(id)) { xp(1); a.go('learn', { id }); }
   xp(4); assert.throws(() => a.go('learn', { id: 'dex.wings.flight' }), /cannot/); a.go('learn', { id: 'dex.mobility.dash' }); assert.ok(derive(heroOf(db, a)).dash); assert.equal(heroOf(db, a).xp, 0); a.go('unlearn', { id: 'dex.mobility.dash' }); a.go('unlearn', { id: 'dex.mobility.quick-feet' }); xp(0);
   assert.throws(() => a.go('learn', { id: 'mag.fire.spark' }), /XP/);
   xp(20);
   assert.throws(() => a.go('learn', { id: 'mag.fire.fire-tornado' }), /cannot/);
   a.go('learn', { id: 'mag.fire.spark' }); a.go('learn', { id: 'mag.fire.fire-tornado' }); assert.deepEqual(heroOf(db, a).slots.slice(0, 2), ['mag.fire.spark', 'mag.fire.fire-tornado']);
   assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);
-  const old = { ...newHero('x', { weapon: 0 }), xp: 0, earned: 14, owned: ABILITIES.get('mag.fire.spark').path.abilities.slice(0, 3).map((q) => q.id) }; // bought at other prices
-  assert.equal(spentOn(old), 9); old.earned = 5; for (const id of [...old.owned].reverse()) assert.ok(unlearn(old, ABILITIES.get(id))); assert.equal(old.xp, 5);
-  const wide = newHero('x', { weapon: 0 }), firsts = [...ABILITIES.values()].filter((q) => q.tier === 1).slice(0, 12); wide.xp = wide.earned = 100;
-  assert.ok(firsts.every((q) => learn(wide, q))); assert.equal(wide.xp, 100 - 55 - 20); assert.equal(spentOn(wide), 75); for (const q of firsts) assert.ok(unlearn(wide, q)); assert.equal(wide.xp, 100);
+  const old = { ...newHero('x', { weapon: 0 }), xp: 0, earned: 18, nodes: trailTo('mag.fire'), owned: ABILITIES.get('mag.fire.spark').path.abilities.slice(0, 3).map((q) => q.id) }; // bought at other prices
+  assert.equal(spentOn(old), 13); old.earned = 9; for (const id of [...old.owned].reverse()) assert.ok(unlearn(old, ABILITIES.get(id))); assert.equal(old.xp, 5);
+  const wide = { ...newHero('x', { weapon: 0 }), nodes: EVERY() }, firsts = [...ABILITIES.values()].filter((q) => q.tier === 1).slice(0, 12); wide.xp = 100; wide.earned = 205;
+  assert.ok(firsts.every((q) => learn(wide, q))); assert.equal(wide.xp, 100 - 55 - 20); assert.equal(spentOn(wide), 75 + 105); for (const q of firsts) assert.ok(unlearn(wide, q)); assert.equal(wide.xp, 100);
   for (const p of new Set([...ABILITIES.values()].map((q) => q.path))) for (const q of p.abilities) assert.ok(!q.needs || q.cost >= q.needs.cost * 2.5, q.id);
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('learn', { id: 'dex.wings.fledgling' }); assert.equal(heroOf(db, a).look.wings, 'usual'); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
@@ -118,7 +122,7 @@ test('chests, bounties and town projects', (t) => {
 });
 
 test('every ability of the open paths can be learned, says what it does, and a few bring target lock', () => {
-  const hero = newHero('x', { weapon: 0 }); hero.xp = 99999; let left = [...MOVES.keys()];
+  const hero = { ...newHero('x', { weapon: 0 }), nodes: EVERY() }; hero.xp = 99999; let left = [...MOVES.keys()];
   for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
   assert.deepEqual(left, []); assert.equal(MOVES.size, 994); assert.ok(derive(hero).lock);
   for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }
@@ -152,9 +156,9 @@ test('weapons are learned: bare hands first, then better with every ability of t
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
   let h = heroOf(db, a); assert.equal(h.look.weapon, BARE); assert.equal(h.look.stage, 0); assert.equal(h.gear.weapon, null); const fists = derive(h).damage;
   assert.throws(() => a.go('arm', { weapon: 0 }), /learned/); assert.throws(() => a.go('chest', { id: 'c1', level: 3 }), Refusal); assert.throws(() => a.go('buy', { id: 'sword' }), /sells/);
-  a.go('learn', { id: 'wpn.melee.common-weapons' }); h = heroOf(db, a); assert.equal(h.look.weapon, 0); assert.equal(h.look.stage, 1); assert.ok(derive(h).damage > fists); assert.equal(JSON.parse(db.actors.get(a.account).look).weapon, 0);
+  for (const id of [...trailTo('wpn.melee'), 'wpn.melee.common-weapons']) a.go('learn', { id }); h = heroOf(db, a); assert.equal(h.look.weapon, 0); assert.equal(h.look.stage, 1); assert.ok(derive(h).damage > fists); assert.equal(JSON.parse(db.actors.get(a.account).look).weapon, 0);
   for (const [n, w] of ARMS.entries()) for (const id of w.from) {
-    const hero = newHero('x', { kind: 'fox' }), path = PATHS.get(id); let stage = 0; hero.xp = 999; assert.equal(givenBy(path.abilities[0].id), n);
+    const hero = { ...newHero('x', { kind: 'fox' }), nodes: EVERY() }, path = PATHS.get(id); let stage = 0; hero.xp = 999; assert.equal(givenBy(path.abilities[0].id), n);
     for (const q of path.abilities) { const was = derive(hero); assert.ok(learn(hero, q), q.id); const s = derive(hero); assert.equal(s.weapon, n); assert.ok(s.damage > (q.step ? was.damage : 0), q.id); assert.ok(hero.look.stage >= stage); stage = hero.look.stage; }
     assert.equal(stage, 5); assert.equal(w.names.length, 5); for (const q of [...path.abilities].reverse()) assert.ok(unlearn(hero, q)); assert.equal(inHand(hero).weapon, BARE);
   }
@@ -187,7 +191,7 @@ test('everyone starts out tiny and grows with their health, and nobody grows wit
 });
 
 test('bare fists are slow, and learning to fight with them makes them fast', () => {
-  const hero = newHero('x', { kind: 'fox' }); hero.xp = 999; assert.ok(!derive(hero).quick); let was = 0;
+  const hero = { ...newHero('x', { kind: 'fox' }), nodes: EVERY() }; hero.xp = 999; assert.ok(!derive(hero).quick); let was = 0;
   for (const q of PATHS.get('wpn.unarmed').abilities) { learn(hero, q); const { quick } = derive(hero); assert.ok(quick > was, q.id); was = quick; } assert.ok(was > 0.7);
 });
 
@@ -221,4 +225,15 @@ test('XP goes by how a foe compares with who beats it', () => {
   const row = db.heroes.get(a.hero), path = ABILITIES.get('mag.fire.spark').path; db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), owned: path.abilities.map((q) => q.id) }) }); const level = levelOf(heroOf(db, a)); assert.equal(level, 5);
   const beat = (n, id, lv) => { const was = heroOf(db, a).xp; for (let i = 0; i < n; i++) { a.go('claim', { list: [{ id: `${id}${i}.0${id === 'c' ? '+1' : ''}`, kind: 'raider', level: lv }] }); a.go('hit', { list: [[`${id}${i}.0${id === 'c' ? '+1' : ''}`, 4000]] }); } return heroOf(db, a).xp - was; };
   assert.equal(beat(20, 'a', 1), 0, 'nothing from those far below'); const same = beat(20, 'b', 5), above = beat(20, 'd', 8); assert.ok(Math.abs(same - 20 * xpOf('raider', 5)) <= 1, `${same}`); assert.ok(above > same * 1.5); assert.equal(beat(5, 'c', 5), 0, 'nor from those who were called to help');
+});
+
+test('every choice on the way is bought, and a new hero can pay for any first ability', () => {
+  for (const p of PATHS.values()) {
+    const hero = newHero('x', { kind: 'fox' }), way = trailTo(p.id), a = p.abilities[0]; assert.ok(!learn(hero, a) && !learn(hero, NODES.get(way[1])), 'not before what leads there');
+    for (const id of way) assert.ok(learn(hero, NODES.get(id)), id); assert.ok(learn(hero, a), a.id); assert.ok(hero.xp >= 0 && hero.xp <= 2); assert.equal(levelOf(hero), 1); assert.ok(!learn(hero, NODES.get(way[0])), 'once is enough');
+    assert.ok(!unlearn(hero, NODES.get(p.id)), 'something builds on it'); assert.ok(unlearn(hero, a)); for (const id of way.reverse()) assert.ok(unlearn(hero, NODES.get(id))); assert.equal(hero.xp, hero.earned); assert.deepEqual(hero.nodes, []);
+  }
+  const ids = ['mag.fire', 'dex.mobility'].flatMap((id) => PATHS.get(id).abilities.slice(0, 3).map((a) => a.id)), before = { ...newHero('y', { kind: 'fox' }), xp: 7, earned: 26, owned: ids, nodes: undefined }, now = readHero(JSON.stringify(before));
+  assert.deepEqual(now.owned, ids); assert.deepEqual(now.nodes.sort(), wayTo(ids).sort()); assert.equal(now.xp, 7); assert.ok(levelOf(now) >= 1 + Math.floor(Math.sqrt(19 / 6))); assert.ok(unlearn(now, ABILITIES.get(ids[5]))); assert.equal(now.xp, 11, 'full price back');
+  const idle = readHero(JSON.stringify({ ...newHero('z', { kind: 'fox' }), xp: 3, earned: 3, nodes: undefined })); assert.equal(idle.xp, 6);
 });

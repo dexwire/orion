@@ -1,10 +1,13 @@
 // What a hero is worth: their numbers from what they have learned and wear, what they can learn next, and the things they find. Used by the page and by the server.
 import { ARMS, dress, givenBy, inHand } from './arms.js';
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
+import { NODES, wayTo } from './tree.js';
+import { OPEN } from './open.js';
 import { MOVES, statLine, works } from './moves.js';
 import { LOOKS, UNDYED, wornAs } from './goods.js';
 
-export const START_XP = 3, SLOTS = 5, BAG = 30, NEW_PATH = 10;
+export const START_XP = 6, NODE_COST = 1, HEAD = 4, SLOTS = 5, BAG = 30, NEW_PATH = 10;
+// START_XP: enough for the longest way to a first ability. NODE_COST: what each choice on the way costs. HEAD: what a usual way costs, which does not count for the level.
 
 /** Moves that could be bought apart from the tree once, and the abilities that bring them now. */
 const MOVED = { dash: ['dex.mobility.quick-feet', 'dex.mobility.dash'], charge: ['dex.power-moves.wind-up', 'dex.power-moves.gather-power'], glide: ['dex.wings.fledgling', 'dex.wings.glide'], fly: ['dex.wings.fledgling', 'dex.wings.glide', 'dex.wings.flight'], dive: ['dex.wings.fledgling', 'dex.wings.wing-beat', 'dex.wings.storm-dive'] };
@@ -17,34 +20,45 @@ export function modern(hero) {
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
+  if (!hero.nodes && OPEN.nodes) { hero.nodes = wayTo(hero.owned); hero.earned = (hero.earned ?? hero.xp) + hero.nodes.length * NODE_COST; if (!hero.owned.length && hero.xp < START_XP) { hero.earned += START_XP - hero.xp; hero.xp = START_XP; } } // what leads to what they know is theirs already
   return hero;
 }
 export const readHero = (text) => modern(JSON.parse(text));
 
 /** Nobody starts with a weapon, or with anything nicer to wear than old shorts. */
-export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, jobs: [], kills: 0 });
+export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], nodes: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, jobs: [], kills: 0 });
 
+/** Whether something is a choice on the way to abilities, and no ability. */
+export const isNode = (a) => !!a && a === NODES.get(a.id) && a.id !== 'start';
+/** The choices a hero has bought. Foes and heroes from before have what leads to their abilities. */
+export const nodesOf = (hero) => hero.nodes ?? wayTo(hero.owned);
+const led = (hero, id) => !hero.nodes || id === 'start' || hero.nodes.includes(id);
+/** The first choice that is still missing on the way to something. */
+const gap = (hero, a) => { let first = null; for (let n = isNode(a) ? a.parent : NODES.get(a.path.id); n && !led(hero, n.id); n = n.parent) first = n; return first; };
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
 const workable = (path) => works(path.abilities[0].id);
 const begun = (hero) => hero.owned.filter((id) => ABILITIES.get(id)?.tier === 1).length, entry = (n) => Math.min(NEW_PATH, n);
 /** What an ability costs this hero. The first path costs 1 XP to begin, the second 2, and so on up to NEW_PATH. For something known, what it was worth. */
-export const costOf = (hero, a) => (a.tier > 1 ? a.cost : entry(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
-/** What everything a hero knows costs. It does not matter in which order it was learned. */
+export const costOf = (hero, a) => (isNode(a) ? NODE_COST : a.tier > 1 ? a.cost : entry(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
+/** What everything a hero knows costs, with the choices that lead there. It does not matter in which order it was learned. */
 export function spentOn(hero) {
-  let n = 0, paths = 0;
+  let n = nodesOf(hero).length * NODE_COST, paths = 0;
   for (const id of hero.owned) { const a = ABILITIES.get(id); if (a) n += a.tier > 1 ? a.cost : entry(++paths); }
   return n;
 }
 /** What unlearning gives back: never more than the hero has paid, because some learned at older, lower prices. */
-export const backFor = (hero, a) => Math.min(costOf(hero, a), Math.max(0, (hero.earned ?? 0) - hero.xp - spentOn({ ...hero, owned: hero.owned.filter((id) => id !== a.id) })));
-export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(spentOn(hero) / 6));
+export const backFor = (hero, a) => Math.min(costOf(hero, a), Math.max(0, (hero.earned ?? 0) - hero.xp - spentOn({ ...hero, nodes: nodesOf(hero).filter((id) => id !== a.id), owned: hero.owned.filter((id) => id !== a.id) })));
+export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(Math.max(0, spentOn(hero) - HEAD) / 6));
 
-export const canLearn = (hero, a) => works(a.id) && !hero.owned.includes(a.id) && (a.mastery ? known(hero, a.path) >= MASTERY_NEEDS : !a.needs || hero.owned.includes(a.needs.id));
-export const canUnlearn = (hero, a) => hero.owned.includes(a.id) && (a.mastery || (!a.path.abilities.some((b) => b.needs === a && hero.owned.includes(b.id)) && (known(hero, a.path) > MASTERY_NEEDS || !hero.owned.includes(a.path.abilities.at(-1).id))));
+export const canLearn = (hero, a) => (isNode(a) ? !!hero.nodes && !hero.nodes.includes(a.id) && !gap(hero, a) && a.paths.some(workable) : led(hero, a.path.id) && canStep(hero, a));
+const canStep = (hero, a) => works(a.id) && !hero.owned.includes(a.id) && (a.mastery ? known(hero, a.path) >= MASTERY_NEEDS : !a.needs || hero.owned.includes(a.needs.id));
+export const canUnlearn = (hero, a) => (isNode(a) ? !!hero.nodes?.includes(a.id) && !(a.children ?? []).some((c) => hero.nodes.includes(c.id)) && !(a.path && hero.owned.some((id) => id.startsWith(`${a.id}.`))) : canDrop(hero, a));
+const canDrop = (hero, a) => hero.owned.includes(a.id) && (a.mastery || (!a.path.abilities.some((b) => b.needs === a && hero.owned.includes(b.id)) && (known(hero, a.path) > MASTERY_NEEDS || !hero.owned.includes(a.path.abilities.at(-1).id))));
 /** Why an ability cannot be learned yet, or ''. */
-export const missing = (hero, a) => (!works(a.id) ? 'This path is not open yet.' : a.mastery && known(hero, a.path) < MASTERY_NEEDS ? `Needs any ${MASTERY_NEEDS} others from ${a.path.name}. You know ${known(hero, a.path)}.` : a.needs && !hero.owned.includes(a.needs.id) ? `Needs ${a.needs.name}.` : hero.xp < costOf(hero, a) ? `Needs ${costOf(hero, a)} XP. You have ${hero.xp}.` : '');
+export const missing = (hero, a) => (isNode(a) ? (!a.paths.some(workable) ? 'This path is not open yet.' : gap(hero, a) ? `Open ${gap(hero, a).name} first.` : hero.xp < NODE_COST ? `Needs ${NODE_COST} XP. You have ${hero.xp}.` : '') : !works(a.id) ? 'This path is not open yet.' : gap(hero, a) ? `Open ${gap(hero, a).name} first.` : a.mastery && known(hero, a.path) < MASTERY_NEEDS ? `Needs any ${MASTERY_NEEDS} others from ${a.path.name}. You know ${known(hero, a.path)}.` : a.needs && !hero.owned.includes(a.needs.id) ? `Needs ${a.needs.name}.` : hero.xp < costOf(hero, a) ? `Needs ${costOf(hero, a)} XP. You have ${hero.xp}.` : '');
 export function learn(hero, a) {
   if (!a || !canLearn(hero, a) || hero.xp < costOf(hero, a)) return false;
+  if (isNode(a)) { hero.xp -= NODE_COST; hero.nodes.push(a.id); return true; }
   const bare = !inHand(hero).stage;
   hero.xp -= costOf(hero, a); hero.owned.push(a.id); if (bare) hero.arm = givenBy(a.id) ?? hero.arm; dress(hero);
   if (MOVES.get(a.id).do) { const free = hero.slots.indexOf(null); if (free >= 0) hero.slots[free] = a.id; }
@@ -53,7 +67,8 @@ export function learn(hero, a) {
 }
 export function unlearn(hero, a) {
   if (!a || !canUnlearn(hero, a)) return false;
-  hero.xp += backFor(hero, a); hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id)); if (a.id === WINGED) hero.look.wings = null; dress(hero);
+  hero.xp += backFor(hero, a); if (isNode(a)) { hero.nodes = hero.nodes.filter((id) => id !== a.id); return true; }
+  hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id)); if (a.id === WINGED) hero.look.wings = null; dress(hero);
   return true;
 }
 /** Damage of a blow. It grows with what one knows about the weapon, and a little with everything else. */

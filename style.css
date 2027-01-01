@@ -188,6 +188,8 @@ button.main:disabled, .card button:disabled { background: var(--line); }
 .wrap3 { row-gap: 0.7rem; margin-top: 0.8rem !important; }
 .prompt { text-align: center; font: 600 1.75rem/1.1 var(--display); margin-block: 0.2rem 0.7rem !important; text-wrap: balance; }
 .choice, .node { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.55rem 0.35rem; border: 2px solid transparent; border-radius: 1rem; background: var(--press); color: var(--text); text-align: center; line-height: 1.15; min-width: 0; }
+.toll { font-style: normal; font-size: 0.85rem; font-weight: 700; color: var(--ink); } .toll.has { opacity: 0.65; } .choice.on .toll { color: inherit; }
+.opener { display: grid; justify-items: center; gap: 0.3rem; padding-block: 0.9rem 0.2rem; } .opener .why { margin: 0; }
 .choice svg { width: 1.7rem; height: 1.7rem; color: var(--ink); }
 .choice strong { font: 600 1.15rem/1 var(--display); }
 .choice small, .node small { color: inherit; font-weight: 700; }
