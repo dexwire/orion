@@ -97,7 +97,10 @@ export function makeItem(rand, level, { kind, rare, type } = {}) {
   return item;
 }
 export const worth = (item) => Math.round((14 + item.tier * 11) * [1, 1.9, 3.6, 6.5][item.rare]);
-export const sells = (item) => Math.max(1, Math.round(worth(item) * 0.3));
+const talk = (hero) => (hero ? Math.min(0.5, derive(hero).haggle ?? 0) : 0);
+/** What a shop asks a hero for something, and what it pays for it. */
+export const priceOf = (item, hero) => Math.max(1, Math.round(worth(item) * (1 - talk(hero))));
+export const sells = (item, hero) => Math.max(1, Math.round(worth(item) * 0.3 * (1 + talk(hero))));
 export function itemLines(item) {
   const lines = [];
   if (item.kind === 'weapon') lines.push(`${Math.round(11 + (item.tier - 1) * 3.2)} damage a blow`);

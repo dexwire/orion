@@ -313,6 +313,18 @@ function createFlying(scene) {
   };
 }
 
+/** Walls that an ability raises: a row of rocks, or of stakes tied together. */
+function createWalls(scene) {
+  const made = {}, parts = {
+    rock: (i) => new Kit().add(boulder(21 + i, 2, 0.28), ['#8f8475', '#7d7468', '#9a8d78'][i], { scale: [0.95, 1.5 + i * 0.16, 0.75], at: [0, 0.75, 0], finish: 'stone' }).add(boulder(31 + i, 1, 0.35), '#6f675c', { scale: [0.55, 0.45, 0.6], at: [0.5, 0.2, 0.5 - i * 0.4], finish: 'stone' }),
+    stake: (i) => { const k = new Kit(); for (let j = 0; j < 4; j++) { const x = (j - 1.5) * 0.4, tall = 1.5 + ((i * 3 + j * 7) % 5) * 0.12; k.add(rod(0.16, 0.18, tall, 8), ['#7a5230', '#6a4528', '#85603c'][(i + j) % 3], { at: [x, tall / 2, 0] }).add(rod(0.005, 0.16, 0.36, 8), '#c8a070', { at: [x, tall + 0.18, 0] }); } return k.add(rod(0.06, 0.06, 1.7, 6), '#4a3320', { at: [0, 0.9, 0.2], rot: [0, 0, Math.PI / 2] }); },
+  };
+  return (spots, yaw, look) => {
+    const all = spots.map((s, i) => { const o = (made[`${look}${i % 3}`] ??= parts[look](i % 3).build()).clone(); o.position.set(s.x, s.y - 2.4, s.z); o.rotation.y = yaw + (look === 'rock' ? ((i * 37) % 10) * 0.05 - 0.25 : 0); scene.add(o); return o; });
+    return { show: (v, k) => all.forEach((o, i) => { o.position.y = spots[i].y - 2.4 * (1 - Math.min(1, v, Math.max(0, k * 4 - i * 0.12))) ** 2; }), end: () => all.forEach((o) => scene.remove(o)) };
+  };
+}
+
 export function createEffects(scene, zone) {
   const pictures = createPictures(scene, zone), circles = createCircles(scene, zone), flying = createFlying(scene);
   const chips = new Pool(scene, boulder(3, 0, 0.5), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), 160);
@@ -331,7 +343,7 @@ export function createEffects(scene, zone) {
   const puff = (at, count, speed, size) => burst(dust, count, at, { speed, up: 0.8, size, life: 0.7, gravity: 0, drag: 3.5, grow: 1.2, colors: DUST });
   const of = (el) => ELEMENTS[el] ?? ELEMENTS.force, over = (at, up) => ({ x: at.x, y: at.y + up, z: at.z });
   const api = {
-    circles, flying, puff,
+    circles, flying, puff, wall: createWalls(scene),
     step: (at) => puff(at, 6, 1.8, 0.13),
     dash(at, color) { puff(at, 10, 3.2, 0.18); burst(sparks, 16, over(at, 0.8), { speed: 3, up: 1.5, size: 0.07, life: 0.35, gravity: 2, colors: [color, '#ffffff'] }); },
     /** A blow that landed. */
@@ -344,8 +356,10 @@ export function createEffects(scene, zone) {
       burst(sparks, Math.round(18 + r * 6 * much), low, { speed: r * 1.7, up: 4, size: 0.075, life: 0.5, gravity: 8, stretch: 3, colors: [a, b, a] });
       if (el === 'fire') { pictures.fire(at, r, 1.4, 0); pictures.fire(at, r * 0.65, 1.1, 0.05); burst(dust, 10, low, { speed: r * 1.4, up: 2, size: 0.35, life: 0.9, gravity: 0, drag: 2.5, grow: 1.3, colors: ['#5c5148', '#6e5a4c'] }); }
       if (el === 'storm') for (let i = 0; i < 5; i++) { const t = Math.random() * 6.3, d = r * 0.75 * Math.random(); pictures.bolt({ x: at.x + Math.cos(t) * d, y: at.y, z: at.z + Math.sin(t) * d }, 11, 0.8, i * 0.03); }
-      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison') pictures.dome(at, r, 0.5, 0);
-      if (el === 'force' || el === 'rage' || el === 'fire') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
+      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison' || el === 'light' || el === 'moon' || el === 'mind' || el === 'time' || el === 'sound') pictures.dome(at, r, 0.5, 0);
+      if (el === 'water') burst(drops, 34, low, { speed: r * 1.5, up: 6, size: 0.07, life: 0.9, spread: r * 0.4, gravity: 13, stretch: 2, colors: ['#bfe8f4', '#5ca8e0', '#ffffff'] });
+      if (el === 'sound') { pictures.wave(at, r * 1.9, b, 0.6); pictures.wave(at, r * 2.5, a, 0.8); }
+      if (el === 'force' || el === 'rage' || el === 'fire' || el === 'stone') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
     },
     slam(at, r) { pictures.wave(at, r * 2.4, '#ffcf8a', 0.42); pictures.crack(at, r * 1.4); puff(over(at, 0.15), 18, r * 2, 0.3); burst(chips, 12, over(at, 0.2), { speed: 3.5, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); },
     bolt(at, wide = 1, el = 'storm') { pictures.bolt(at, 14, wide, 0); pictures.wave(at, 3.4 * wide, of(el)[0], 0.35); burst(sparks, 12, at, { speed: 4, up: 5, size: 0.06, life: 0.4, gravity: 9, stretch: 4, colors: of(el) }); },

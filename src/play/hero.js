@@ -38,20 +38,25 @@ export class Me {
   power(base, sort, foe) {
     let k = 1 + this.stat('might') + this.stat(sort) + (this.world.auraMight?.() ?? 0);
     if (foe) { if (foe.hp >= foe.most * 0.98) k += this.stat('first'); if (foe.hp < foe.most / 2) k += this.stat('finish'); if (foe.target !== this) k += this.stat('back'); if (foe.held()) k += this.stat('held'); }
+    if (this.hurtT < 4) k += this.stat('revenge'); if (this.hp < this.most / 2) k += this.stat('grit'); const next = this.buffs.find((b) => b.next); if (next && foe) { k += next.next; next.next = 0; if (!next.shield && !next.blocks) next.left = 0; }
     const crit = Math.random() < 0.03 + this.stat('crit');
     return { damage: base * k * (crit ? 2 : 1) * (0.94 + Math.random() * 0.12), crit };
   }
 
   // ---------------------------------------------------------------- Being hit
   /** from: where it came from. kind: 'near', 'shot' or 'ground'. Returns whether it hurt. */
-  hurt(amount, from, { kind = 'near', el, foe, shove = 5 } = {}) {
+  hurt(amount, from, { kind = 'near', el, foe, shove = 5, at } = {}) {
     if (this.hp <= 0 || this.dash > 0 || this.safe > 0 || this.diving || this.hurtT < TUNE.mercy || this.world.paused?.()) return false;
     if (kind === 'shot' && this.buffs.some((b) => b.noshots)) { this.world.effects.dome(this, 1.6); return false; }
     this.foeT = 0;
     if (this.has('ward') && this.ward <= 0) { this.ward = this.base.ward; this.world.effects.dome(this, 1.5); this.world.sound('dome', this); this.hurtT = 0; return false; }
-    if (Math.random() < this.stat('dodge')) { this.world.text(this, 'Missed', '#c8d4e8'); this.hurtT = 0.2; return false; }
-    let d = amount * Math.max(0.15, 1 - this.stat('guard') - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof');
-    d = Math.max(1, d - this.stat('armor') - (this.speed < 0.3 ? this.stat('still') : 0)); this.ward = this.base.ward ?? 0;
+    if (kind === 'shot' && foe && this.buffs.some((b) => b.reflect)) { this.world.effects.dome(this, 1.6); this.world.effects.arc({ x: this.x, y: this.y + 1, z: this.z }, { x: foe.x, y: foe.y + 1, z: foe.z }, el ?? 'light'); this.world.powers.strike(foe, amount * 1.5, 'spell', { el: el ?? 'light' }); this.hurtT = 0.3; return false; }
+    const block = this.buffs.find((b) => b.blocks > 0); if (block) { block.blocks--; if (!block.blocks && !Object.keys(block.stats).length && !block.shield) block.left = 0; this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.hurtT = 0; return false; }
+    const back = kind === 'near' && !at && foe ? this.stat('counter') : 0;
+    if (Math.random() < this.stat('dodge') + (kind === 'shot' ? this.stat('shotproof') : 0)) { this.world.text(this, 'Missed', '#c8d4e8'); this.hurtT = 0.2; if (back) this.world.powers.strike(foe, back * this.base.scale, 'melee', { el: 'steel' }); return false; }
+    let d = amount * Math.max(0.15, 1 - this.stat('guard') - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof'); if (kind === 'ground' || (at && kind !== 'shot')) d *= 1 - this.stat('wideproof');
+    d = Math.max(1, d - this.stat('armor') - (this.speed < 0.3 ? this.stat('still') : 0)); this.ward = this.base.ward ?? 0; if (this.base.cap) d = Math.min(d, this.most * this.base.cap);
+    for (const b of this.buffs) if (b.shield > 0) { const took = Math.min(b.shield, d); b.shield -= took; d -= took; } if (d <= 0) { this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.quiet = this.hurtT = 0; return false; }
     this.quiet = this.hurtT = 0; this.hearts -= 0.01; this.flash = 1;
     if (!this.has('steady') && !this.guarded()) { const dx = this.x - from.x, dz = this.z - from.z, l = Math.hypot(dx, dz) || 1; this.knockX = (dx / l) * shove; this.knockZ = (dz / l) * shove; }
     if (el === 'fire' || el === 'poison') this.ails[el] = { left: 3, every: 0.5, hurts: Math.max(1, amount * 0.07) }; if (el === 'ice') this.ails.ice = { left: 2 };
@@ -117,7 +122,7 @@ export class Me {
   }
   letGo() {
     const { m, power } = this.held; this.held = null; this.actOut = 0; this.mp -= m.mp ?? 0; if (m.mp) this.mp = Math.min(this.base.mp, this.mp + this.stat('thrift'));
-    const wait = m.cool * (1 - Math.min(0.6, this.stat('cool'))) * (1 + 0.25 * power); this.cool[m.id] = this.waits[m.id] = wait; if (m.slow) this.stunned = 0.25; if (m.spin) this.spin = 0.46;
+    const wait = m.cool * (1 - Math.min(0.6, this.stat('cool'))) * (1 + 0.25 * power); this.cool[m.id] = this.waits[m.id] = wait; if (this.stat('castheal')) this.heal(this.stat('castheal'), true); if (m.slow) this.stunned = 0.25; if (m.spin) this.spin = 0.46;
     this.world.powers.cast(m, power);
   }
 
@@ -129,7 +134,7 @@ export class Me {
     this.most = this.stat('hp'); this.hp = Math.min(this.hp, this.most);
     for (const k of ['hurtT', 'quiet', 'since', 'airTime', 'jumpT', 'foeT']) this[k] += dt; this.rested = (this.rested ?? 9) + dt; this.flash = Math.max(0, this.flash - dt * 4);
     for (const k of ['ward', 'lastWait', 'dashRest', 'safe', 'spin', 'stun', 'domeless', 'freeze', 'fast']) this[k] = Math.max(0, (this[k] ?? 0) - dt);
-    if (this.rested > TUNE.breathWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.breath * dt);
+    if (this.rested > TUNE.breathWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.breath * (1 + this.stat('breath')) * dt);
     for (const [k, a] of Object.entries(this.ails)) { a.left -= dt * (this.has('free') ? 3 : 1); if (a.hurts && (a.beat = (a.beat ?? a.every) - dt) <= 0) { a.beat = a.every; if (this.hp > 0) this.lose(a.hurts); } if (a.left <= 0) delete this.ails[k]; }
     if (this.hp > 0) {
       this.hp = Math.min(this.most, this.hp + (this.stat('regen') + (this.quiet > TUNE.regenWait / (this.has('calm') ? 2 : 1) ? TUNE.regen * (this.base.calm ?? 1) : 0)) * dt); this.mp = Math.min(this.base.mp, this.mp + this.stat('mregen') * (this.foeT > 6 ? 3 : 1) * dt);
@@ -167,7 +172,7 @@ export class Me {
     if (!this.grounded && !this.busy() && this.dash <= 0) {
       const fly = this.has('fly') && this.wind > 0;
       this.held2 = input.held('jump') ? (this.held2 ?? 0) + dt : 0;
-      if (this.has('glide') && !this.gliding && !this.flying && this.held2 > TUNE.flyHold && (this.vy < 2 || fly)) { this.gliding = true; this.flying = fly; w.sound('wings', this); }
+      if (this.has('glide') && !(this.climbing > 0) && !this.gliding && !this.flying && this.held2 > TUNE.flyHold && (this.vy < 2 || fly)) { this.gliding = true; this.flying = fly; w.sound('wings', this); }
       if (this.flying && this.held2 > 0 && this.wind > 0) { this.vy = damp(this.vy, TUNE.climb, 4, dt); this.wind -= TUNE.windClimb * dt; } else if (this.flying && this.wind > 0) { this.vy = damp(this.vy, 0, 4, dt); this.wind -= TUNE.windUse * dt; } else if (this.gliding) { this.flying = false; this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); if (!this.held2) this.gliding = false; }
       if (this.flying && input.pressed('jump') && this.lastTap < 0.3) this.flying = this.gliding = false; if (input.pressed('jump')) this.lastTap = 0; this.lastTap = (this.lastTap ?? 9) + dt;
     }
@@ -181,8 +186,10 @@ export class Me {
     if (this.runs) { const r = this.runs; r.left -= dt; px = r.x * r.v; pz = r.z * r.v; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = r; r.step?.(); if (r.left <= 0) { this.runs = null; this.dash = 0; r.end?.(); } }
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
-    const parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
+    const ox = this.x, oz = this.z, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
     for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; zone.push(this, BODY.r, BODY.tall, this.grounded ? TUNE.step : 0.25); }
+    this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
+    if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down
     if (!this.grounded || this.vy > 0) {
       if (this.diving) this.dive(dt); else if (!this.gliding) this.vy = Math.max(-24, this.vy - TUNE.gravity * (this.dash > 0 && !this.runs ? 0.4 : this.vy > 0 && !this.thrown && !input.held('jump') ? 1.5 : 1) * dt);

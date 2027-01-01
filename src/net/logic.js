@@ -5,7 +5,7 @@
 //   ctx.db      the tables listed in TABLES. Each has get(id), put(row), del(id) and where(column, value).
 import { ABILITIES } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
-import { BAG, SLOTS, canLearn, derive, learn, learnTechnique, levelOf, makeItem, newHero, sells, stockOf, techniqueById, unlearn, worth } from '../rules/hero.js';
+import { BAG, SLOTS, canLearn, derive, learn, learnTechnique, levelOf, makeItem, newHero, priceOf, sells, stockOf, techniqueById, unlearn } from '../rules/hero.js';
 import { foeById, healthOf, xpOf } from '../rules/foes.js';
 import { sha256 } from './sha256.js';
 
@@ -70,12 +70,13 @@ const cleanLook = (look) => {
   return out;
 };
 function pack(hero, item) { // into the bag, or sold on the spot if it is full
-  if (hero.bag.length < BAG) hero.bag.push(item); else hero.gold += sells(item);
+  if (hero.bag.length < BAG) hero.bag.push(item); else hero.gold += sells(item, hero);
 }
 function reward(ctx, account, zone, gain, from) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
   const hero = JSON.parse(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
+  if (gain.foe && s.study) gain.xp = Math.floor(gain.xp * (1 + s.study) + ctx.random());
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   if (gain.item) pack(hero, gain.item);
   if (gain.foe) {
@@ -226,7 +227,7 @@ const ACTS = {
       for (const o of here(ctx, a.zone)) {
         const at = spotOf(o);
         if (!hitters.split(',').includes(o.id) && Math.hypot(at.x - spot.x, at.z - spot.z) > REACH) continue;
-        const lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.7 : 0.07);
+        const own = ctx.db.heroes.get(o.hero), luck = own ? derive(JSON.parse(own.data)).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.7 : 0.07) * (1 + luck);
         reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), item: lucky ? makeItem(ctx.random, f.level + (kind.boss ? 1 : 0), { rare: kind.boss ? (ctx.random() < 0.3 ? 3 : 2) : undefined }) : undefined, foe: f.kind, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
       }
     }
@@ -263,13 +264,13 @@ const ACTS = {
     if (item.kind === 'weapon') hero.look.weapon = item.type;
     save(ctx, row, hero); face(ctx, hero);
   },
-  sell(ctx, { uid }) { const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid); if (!item) no('You do not have that.'); hero.bag = hero.bag.filter((i) => i !== item); hero.gold += sells(item); save(ctx, row, hero); },
+  sell(ctx, { uid }) { const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid); if (!item) no('You do not have that.'); hero.bag = hero.bag.filter((i) => i !== item); hero.gold += sells(item, hero); save(ctx, row, hero); },
   buy(ctx, { shop, uid }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), w = ctx.db.worlds.get(actor.world), item = shopOf(ctx.db, w, hero, shop, ctx.now).find((i) => i.uid === uid);
     if (!item || hero.bag.some((i) => i.uid === uid) || Object.values(hero.gear).some((i) => i?.uid === uid)) no('That is sold out.');
-    if (hero.gold < worth(item)) no('You need more gold.');
+    if (hero.gold < priceOf(item, hero)) no('You need more gold.');
     if (hero.bag.length >= BAG) no('Your bag is full. Sell something first.');
-    hero.gold -= worth(item); hero.bag.push(item); save(ctx, row, hero);
+    hero.gold -= priceOf(item, hero); hero.bag.push(item); save(ctx, row, hero);
   },
   wear(ctx, { id, price }) { // hats and the like. Only for looks, so the page may name the price.
     const { row, hero } = mine(ctx); price = num(price, 15, 500); id = text(id, 16);

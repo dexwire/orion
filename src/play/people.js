@@ -1,16 +1,19 @@
 // Everyone who is neither the hero nor a foe: the heroes of other players, and the folk of towns and villages.
+import { formLook, petLook } from '../rules/moves.js';
 import { CREATURES, PARTS, COLORS, createCharacter, loadLook, plainLook } from '../art/character.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const still = () => ({ kind: 'player', weapon: 0, combo: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, grounded: true, gliding: false, airJumps: 0, attackTime: -1, blockedFlash: 0, charge: 0, domeless: 0, stun: 0, down: 0, stats: { downTime: 3 }, freeze: 0, hearts: 5, dash: 0, dashKind: 'dash', dashX: 0, dashZ: 0, spin: 0, act: null, actTime: 0, actOut: -1, tall: 1.5, r: 0.4 });
 const round = (v) => Math.round(v * 100) / 100;
 
+/** What a hero has turned into, for a while: a row like those of helpers. */
+const changed = (me) => { const f = me.buffs.find((b) => b.form)?.form, g = me.buffs.find((b) => b.grow)?.grow ?? 1, m = me.buffs.find((b) => b.mount)?.mount ?? 0; return f || g !== 1 || m ? [['@', f ? [f.kind, f.size, f.skin] : 0, g, m]] : []; };
 /** How a hero is told to others, a few times a second. */
-export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0), blows, me.combo, ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
+export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0), blows, me.combo, ...changed(me), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
 
 /** The heroes of friends in this place. rows: what the server says of them. */
 export function createOthers(scene, w) {
-  const all = new Map(), PETS = { wolf: { kind: 'wolf', size: 1 }, fox: { kind: 'fox', size: 0 }, bear: { kind: 'bear', size: 4, weapon: 1 }, squire: { kind: 'human', size: 1, cloth: '#e8b83c' }, cog: { kind: 'golem', size: 0, skin: '#b08a4a', weapon: 2 }, turret: { kind: 'golem', size: 1, skin: '#8a8f98', weapon: 2 }, colossus: { kind: 'golem', size: 4, skin: '#b08a4a', weapon: 1 } };
+  const all = new Map();
   const dress = (o) => { const text = o.lookText; loadLook(JSON.parse(text)).then(() => { if (o.lookText !== text || !all.has(o.id)) return; const old = o.model; o.model = createCharacter(JSON.parse(text)); o.tall = o.model.tall; scene.add(o.model.root); if (old) { scene.remove(old.root); old.dispose(); } }).catch((e) => console.error(e)); };
   const drop = (o) => { for (const m of [o, ...(o.pets ?? [])]) if (m.model) { scene.remove(m.model.root); m.model.dispose(); } };
   return {
@@ -18,9 +21,10 @@ export function createOthers(scene, w) {
     row(r) {
       let o = all.get(r.id); if (!o) { o = Object.assign(still(), { id: r.id, blows: null, pets: [], fresh: true }); all.set(r.id, o); }
       let s; try { s = JSON.parse(r.state); } catch { s = null; } o.name = r.name; o.hp = r.hp; o.most = r.most; o.at = Date.now();
-      if (r.look !== o.lookText) { o.lookText = r.look; o.weapon = JSON.parse(r.look).weapon ?? 0; dress(o); }
+      const now = s?.find((q) => q?.[0] === '@'), base = JSON.parse(r.look), look = now?.[1] ? JSON.stringify(formLook(base, { kind: now[1][0], size: now[1][1], skin: now[1][2] ?? undefined })) : r.look; o.grow = now?.[2] ?? 1; o.mount = now?.[3] ?? 0; o.own = base;
+      if (look !== o.lookText) { o.lookText = look; o.weapon = base.weapon ?? 0; dress(o); }
       if (!s) return; o.to = { x: s[0], y: s[1], z: s[2], yaw: s[3], speed: s[4] }; const b = s[5] ?? 1; o.bits = b; if (o.fresh) { Object.assign(o, o.to); o.fresh = false; } o.vx = -Math.sin(s[3]) * s[4]; o.vz = -Math.cos(s[3]) * s[4];
-      if (o.blows !== null && s[6] !== o.blows) { o.attackTime = 0; } o.blows = s[6]; o.combo = s[7] ?? 0; o.petRows = s.slice(8);
+      if (o.blows !== null && s[6] !== o.blows) { o.attackTime = 0; } o.blows = s[6]; o.combo = s[7] ?? 0; o.petRows = s.slice(8).filter((q) => q[0] !== '@');
     },
     gone(id) { const o = all.get(id); if (o) { all.delete(id); drop(o); } },
     update(dt, time) {
@@ -28,9 +32,9 @@ export function createOthers(scene, w) {
         if (!o.to) continue; const d = Math.hypot(o.to.x - o.x, o.to.z - o.z), k = d > 8 ? 1 : 1 - Math.exp(-11 * dt), b = o.bits;
         o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? (b & 256 ? 'call' : 'throw') : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
         if (o.attackTime >= 0 && (o.attackTime += dt) > 0.75) o.attackTime = -1;
-        if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; o.model.pose(o, dt, time); o.model.root.position.set(o.x, o.y, o.z); o.model.root.rotation.y = o.yaw; }
+        if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; const was = o.model.grown ?? 1, size = was + ((o.grow ?? 1) - was) * Math.min(1, dt * 5); if (Math.abs(size - was) > 1e-4) { o.model.root.scale.multiplyScalar(size / was); o.model.grown = size; } o.model.pose(o, dt, time); o.model.root.position.set(o.x, o.y, o.z); o.model.root.rotation.y = o.yaw; }
         const rows = o.petRows ?? []; while (o.pets.length > rows.length) { const p = o.pets.pop(); drop(p); }
-        rows.forEach(([sort, x, y, z, yaw], i) => { let p = o.pets[i]; if (!p || p.sort !== sort) { if (p) drop(p); p = o.pets[i] = Object.assign(still(), { sort, x, y, z }); const look = PETS[sort]; if (look) loadLook(look).then(() => { if (o.pets[i] === p) { p.weapon = look.weapon ?? 0; p.model = createCharacter(look); scene.add(p.model.root); } }); } const q = 1 - Math.exp(-9 * dt); p.speed = damp(p.speed, Math.hypot(x - p.x, z - p.z) * 5, 8, dt); p.x += (x - p.x) * q; p.y += (y - p.y) * q; p.z += (z - p.z) * q; p.yaw = wrap(p.yaw + wrap(yaw - p.yaw) * q); if (p.model) { p.model.pose(p, dt, time); p.model.root.position.set(p.x, p.y, p.z); p.model.root.rotation.y = p.yaw; } });
+        rows.forEach(([sort, x, y, z, yaw], i) => { let p = o.pets[i]; if (!p || p.sort !== sort) { if (p) drop(p); p = o.pets[i] = Object.assign(still(), { sort, x, y, z }); const look = petLook(sort, o.own); if (look) loadLook(look).then(() => { if (o.pets[i] === p) { p.weapon = look.weapon ?? 0; p.model = createCharacter(look); scene.add(p.model.root); } }); } const q = 1 - Math.exp(-9 * dt); p.speed = damp(p.speed, Math.hypot(x - p.x, z - p.z) * 5, 8, dt); p.x += (x - p.x) * q; p.y += (y - p.y) * q; p.z += (z - p.z) * q; p.yaw = wrap(p.yaw + wrap(yaw - p.yaw) * q); if (p.model) { p.model.pose(p, dt, time); p.model.root.position.set(p.x, p.y, p.z); p.model.root.rotation.y = p.yaw; } });
       }
     },
     clear() { for (const o of all.values()) drop(o); all.clear(); },

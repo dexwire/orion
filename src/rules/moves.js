@@ -7,13 +7,21 @@
 //   mp, cool            mana, and seconds before it can be used again
 //   el                  what it is made of, which gives its colour (see ELEMENTS)
 //   fx                  what it does to foes: { stun, slow, root, fear, blind, weak, burn: seconds, push, pull, lift: metres }
+//                       burn, venom and bleed all hurt as time goes by. sleep ends at the next blow. soft: foes hit half as hard. charm: foes turn on each other
 //   self                stats it adds to you for `time` seconds. all: true gives them to friends near you too
+//   shield, blocks      a buff that takes this much damage for you, or this many whole hits. next: how much harder your next blow lands. reflect: shots fly back
+//   pay, mana, brew     health it costs, mana it gives, potions it puts in your belt
+//   hits, late          a strike, cone or blast that lands several times, or only after some seconds
+//   stops, give         a zone or wall that foes' shots cannot pass, and stats for everyone inside
+//   form, grow, mount   what you turn into, how big, and what you ride
 // lock: true lets you keep a target in sight.
 import { ABILITIES, PATHS } from './traits.js';
+import { MAGIC } from './paths/magic.js';
 
 export const ELEMENTS = {
   fire: ['#ff7a1c', '#ffe08a'], ice: ['#5cc8ff', '#effbff'], storm: ['#6a8cff', '#e8f0ff'], force: ['#e8b86a', '#fff4d8'], steel: ['#c8d4e8', '#ffffff'], life: ['#5cf08a', '#efffe0'],
   shadow: ['#a04af0', '#f0c8ff'], poison: ['#9ae03c', '#f4ffc0'], rage: ['#ff3c3c', '#ffc0a0'], gold: ['#ffc23c', '#fff6c8'],
+  water: ['#2f8fe8', '#c8f0ff'], stone: ['#b07e4a', '#f4dcb4'], light: ['#ffe25c', '#fffdf0'], moon: ['#a0b0ff', '#f4f6ff'], sound: ['#ff5cc0', '#ffe0f4'], time: ['#3ce0d0', '#eaffff'], mind: ['#d878ff', '#ffe8ff'], blood: ['#d01e3c', '#ff9a9a'],
 };
 /** What each stat is called where it is explained. A share is shown in percent. */
 export const STATS = {
@@ -23,8 +31,10 @@ export const STATS = {
   speed: ['speed', 1], jump: ['jump height', 1], push: ['harder shoves', 1], area: ['wider areas', 1], reach: ['reach with swords and hammers', 1], far: ['range', 1], cool: ['shorter waits', 1], quick: ['faster attacks', 1],
   shots: ['more shot with every attack', 0, 1], pierce: ['more foe that every shot goes through', 0, 1], leech: ['health whenever a sword or hammer hits'], killheal: ['health when a foe falls'], hurtheal: ['health back after every hit you take'], thorns: ['damage to whoever hits you up close'],
   petmight: ['damage by your helpers', 1], pethp: ['longer lives for your helpers', 1], healing: ['stronger healing', 1], potion: ['stronger potions', 1], potions: ['more potions in your belt', 0, 1], gold: ['gold found', 1], airjump: ['more jump in the air', 0, 1], thrift: ['mana back after every spell'],
+  eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
+  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['chance that foes drop something', 1], haggle: ['better prices in shops', 1],
 };
-export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike'];
+export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home'];
 
 const S = 60; // seconds: a mastery's wait
 const DATA = {
@@ -101,7 +111,7 @@ const DATA = {
     { do: 'buff', time: 8, cool: 22, el: 'steel', all: true, self: { armor: 3 } },
     { do: 'nova', dmg: 6, r: 5, cool: 12, el: 'steel', fx: { slow: 4, taunt: 4 } },
     { guard: 0.06, steady: true, say: 'You are never slowed or shoved.' },
-    { eproof: 0.3, say: 'Fire, ice, storms and poison do 30% less damage.' },
+    { eproof: 0.3 },
     { do: 'buff', time: 12, cool: S, el: 'steel', self: { guard: 0.65 }, free: true }],
   'con.regeneration': [
     { regen: 0.8 },
@@ -169,12 +179,12 @@ const DATA = {
     { do: 'heal', heal: 12, all: true, r: 6, time: 6, tick: 6, cool: 20, el: 'life' },
     { do: 'heal', heal: 45, all: true, r: 8, revive: true, cool: 45, el: 'life' },
     { do: 'heal', heal: 12, all: true, r: 6, cure: true, cool: 10, el: 'life' },
-    { eproof: 0.2, say: 'Fire, ice, storms and poison do 20% less damage.' },
+    { eproof: 0.2 },
     { cool: 0.05 },
     { healing: 0.2 },
     { healing: 0.2 },
     { do: 'zone', heal: 7, r: 4, time: 8, every: 1, here: true, cool: 24, el: 'life' },
-    { do: 'bolt', dmg: 22, far: 18, cool: 6, el: 'poison', fx: { burn: 4 } },
+    { do: 'bolt', dmg: 22, far: 18, cool: 6, el: 'poison', fx: { venom: 4 } },
     { do: 'buff', time: 8, cool: 18, el: 'life', all: true, self: { crit: 0.15 } },
     { regen: 0.6, healing: 0.1 },
     { do: 'buff', time: 10, cool: S, el: 'life', all: true, self: { guard: 0.5, regen: 8 } }],
@@ -289,7 +299,7 @@ const DATA = {
     { do: 'buff', time: 14, cool: 26, el: 'poison', self: { speed: 0.25, might: 0.15 } },
     { do: 'heal', heal: 50, all: true, r: 5, cure: true, cool: 40, el: 'life' },
     { do: 'bolt', dmg: 28, r: 3, far: 16, lob: true, cool: 6, el: 'fire', look: 'flask', fx: { burn: 2 } },
-    { do: 'bolt', dmg: 20, r: 2.4, far: 16, lob: true, cool: 9, el: 'poison', look: 'flask', fx: { weak: 8, burn: 3 } },
+    { do: 'bolt', dmg: 20, r: 2.4, far: 16, lob: true, cool: 9, el: 'poison', look: 'flask', fx: { weak: 8, venom: 3 } },
     { potion: 0.35 },
     { do: 'buff', time: 12, cool: 34, el: 'poison', grow: 1.5, self: { melee: 0.4, reach: 0.4, hp: 40 } },
     { do: 'buff', time: 7, cool: 26, el: 'shadow', hide: true, self: { back: 0.4 } },
@@ -317,7 +327,7 @@ const DATA = {
 
 /** What each ability does, by its id. Ones that are missing do not work yet. */
 export const MOVES = new Map();
-for (const [id, list] of Object.entries(DATA)) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
+for (const [id, list] of Object.entries({ ...DATA, ...MAGIC })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
 export const works = (id) => MOVES.has(id);
 
 const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`, num = (v) => String(Math.round(v * 10) / 10), secs = (v) => `${num(v)} second${v === 1 ? '' : 's'}`;
@@ -325,28 +335,50 @@ export const statLine = (stats) => Object.entries(stats).filter(([k]) => STATS[k
   let [name, share, count] = STATS[k];
   if (count) return v === 1 ? `one ${name.replace('potions', 'potion')}` : `${v} ${name.replace('more jump', 'more jumps').replace('more foe', 'more foes')}`;
   if (v < 0 && name.startsWith('less')) name = name.replace('less', 'more'); // a drawback
-  return `${share ? pct(v) : num(v)} ${/^(less|more|longer|stronger|faster|harder|wider|shorter|chance|health|mana|damage to whoever)/.test(name) ? '' : 'more '}${name}`;
+  return `${share ? pct(v) : num(v)} ${/^(less|more|longer|stronger|faster|harder|wider|shorter|better|chance|health|mana|seconds|damage to whoever|damage around)/.test(name) ? '' : 'more '}${name}`;
 });
 const list = (parts) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
-const FX = { stun: (t) => `stuns for ${secs(t)}`, slow: (t) => `slows for ${secs(t)}`, root: (t) => `holds foes in place for ${secs(t)}`, fear: (t) => `scares foes off for ${secs(t)}`, blind: (t) => `makes foes miss for ${secs(t)}`, weak: (t) => `makes foes take 30% more damage for ${secs(t)}`, silence: (t) => `stops foes from attacking for ${secs(t)}`, burn: (t) => `keeps burning for ${secs(t)}`, push: () => 'shoves foes away', pull: () => 'drags foes together', lift: () => 'throws foes into the air', taunt: () => 'makes foes come after you' };
-const PETS = { wolf: 'A wolf', fox: 'foxes', bear: 'A giant bear', squire: 'A squire', cog: 'A clockwork helper', turret: 'A turret', colossus: 'A clockwork giant' };
+const FX = { stun: (t) => `stuns for ${secs(t)}`, slow: (t) => `slows for ${secs(t)}`, root: (t) => `holds foes in place for ${secs(t)}`, fear: (t) => `scares foes off for ${secs(t)}`, blind: (t) => `makes foes miss for ${secs(t)}`, weak: (t) => `makes foes take 30% more damage for ${secs(t)}`, silence: (t) => `stops foes from attacking for ${secs(t)}`, burn: (t) => `keeps burning for ${secs(t)}`, push: () => 'shoves foes away', pull: () => 'drags foes together', lift: () => 'throws foes into the air', taunt: () => 'makes foes come after you',
+  venom: (t) => `poisons for ${secs(t)}`, bleed: (t) => `makes foes bleed for ${secs(t)}`, sleep: (t) => `puts foes to sleep for ${secs(t)}, or until something hurts them`, soft: (t) => `halves the damage foes deal for ${secs(t)}`, charm: (t) => `turns foes against each other for ${secs(t)}` };
+/** What the things say that are on or off. Left out where an ability says it in its own words. */
+export const FLAGS = {
+  sight: () => 'You see foes on the map.', softland: () => 'You land softly from any height.', wade: () => 'Water does not slow you down.', steady: () => 'You are never slowed or shoved.', timid: () => 'Weak foes leave you alone unless you start it.', runhit: () => 'Attacks no longer slow your steps.',
+  climb: () => 'You can climb any wall or cliff: walk into it and hold jump. It takes breath.', cap: (v) => `No single hit can take more than ${pct(v)} of your health.`, aura: (v) => `Friends near you take ${pct(v)} less damage.`, auraMight: (v) => `Friends near you deal ${pct(v)} more damage.`, petguard: (v) => `While a helper is with you, you take ${pct(v)} less damage.`,
+  ward: (v) => `The first hit after ${v} quiet seconds does nothing.`, killspeed: (v) => `When a foe falls, you run 30% faster for ${v} seconds.`, still: (v) => `While you stand still, every hit does ${v} less damage.`, calm: () => 'You start to heal by yourself sooner after a fight, and twice as fast.', rescue: () => 'You help friends back on their feet twice as fast.', free: () => 'Burns, poison and frost leave you sooner.',
+  last: (v, m) => (m.wake ? `Once in ${v} seconds, being knocked out fills your health instead.` : `Once in ${v} seconds, a hit that would knock you out leaves you with 1 health.`), swift: () => 'If you have wings, you fly 30% faster.', chests: () => 'Chests hold a third more gold.', lasting: (v) => `What your abilities do to foes lasts ${pct(v)} longer.`,
+};
+/** Helpers: [ one, many, look, speed, more ]. mine: it looks like you. bait: foes go for it first. */
+export const PETS = {
+  wolf: ['A wolf', 'wolves', { kind: 'wolf', weapon: 0, size: 1, cloth: '#5a7a4a' }, 7], fox: ['A fox', 'foxes', { kind: 'fox', weapon: 0, size: 0, cloth: '#7a8a3a' }, 7.5], bear: ['A giant bear', 'giant bears', { kind: 'bear', weapon: 1, size: 4, cloth: '#4a6a3a' }, 6], squire: ['A squire', 'squires', { kind: 'human', weapon: 0, size: 1, cloth: '#e8b83c' }, 6.4],
+  cog: ['A clockwork helper', 'clockwork helpers', { kind: 'golem', weapon: 2, size: 0, skin: '#b08a4a' }, 6.6], turret: ['A turret', 'turrets', { kind: 'golem', weapon: 2, size: 1, skin: '#8a8f98' }, 0], colossus: ['A clockwork giant', 'clockwork giants', { kind: 'golem', weapon: 1, size: 4, skin: '#b08a4a' }, 5],
+  spirit: ['A small spirit', 'small spirits', { kind: 'mushroom', weapon: 3, size: 0, skin: '#8ae0ff', hairColor: '#3f9ae0', cloth: '#5cc8ff' }, 7], elemental: ['An elemental', 'elementals', { kind: 'golem', weapon: 1, size: 2, skin: '#e0582c', cloth: '#ff9a3c' }, 5.6], guardian: ['A stone guardian', 'stone guardians', { kind: 'golem', weapon: 1, size: 3, skin: '#8a8378' }, 4.8],
+  tree: ['A walking tree', 'walking trees', { kind: 'mushroom', weapon: 1, size: 4, skin: '#6a4a2c', hairColor: '#3f8a3a', cloth: '#4a6a2a' }, 4.6], sprout: ['A walking sapling', 'walking trees', { kind: 'mushroom', weapon: 0, size: 2, skin: '#7a5a34', hairColor: '#5aa83c', cloth: '#4a6a2a' }, 6], ghost: ['An old warrior', 'old warriors', { kind: 'human', weapon: 0, size: 2, skin: '#a8c8f0', cloth: '#6a8ad0', hair: 'long', hairColor: '#e8f0ff', beard: 'long' }, 6.4],
+  raised: ['A raised warrior', 'raised warriors', { kind: 'human', weapon: 0, size: 2, skin: '#9ab8b0', eye: '#7affd8', cloth: '#2f3a44', hair: 'none' }, 5.4], shade: ['Your shadow', 'shadows', { kind: 'human', weapon: 0, size: 2, skin: '#1e1628', cloth: '#2a1a3a', hairColor: '#120c1a' }, 7, { mine: true }], image: ['An image of you', 'images of you', { kind: 'human', weapon: 0, size: 2 }, 0, { mine: true, bait: true }],
+  beast: ['A huge beast', 'huge beasts', { kind: 'bull', weapon: 1, size: 4, skin: '#5a4ab0', cloth: '#3a2a7a' }, 6], ancient: ['Something ancient', 'ancient things', { kind: 'dragonkin', weapon: 1, size: 4, skin: '#4a2a7a', cloth: '#2a1a4a', wings: 'bat' }, 5.6], deep: ['Something from the deep', 'things from the deep', { kind: 'frog', weapon: 1, size: 4, skin: '#2f6a9a', cloth: '#1f3a5a' }, 5], owl: ['A small companion', 'small companions', { kind: 'owl', weapon: 3, size: 0, cloth: '#7a4ab0' }, 7.5], nightmare: ['A nightmare', 'nightmares', { kind: 'devilkin', weapon: 0, size: 3, skin: '#3a2050', cloth: '#1a1024' }, 6.6], soldier: ['A soldier of light', 'soldiers that are not there', { kind: 'human', weapon: 0, size: 2, skin: '#d0b0ff', cloth: '#a06af0', hair: 'none' }, 6],
+};
+/** What somebody looks like who has turned into something else. */
+export const formLook = (look, form) => (form ? { kind: form.kind, size: form.size ?? look.size, skin: form.skin, cloth: look.cloth, weapon: look.weapon, wings: look.wings, wingColor: look.wingColor } : look);
+/** What a helper looks like. mine: the look of the hero it belongs to. */
+export const petLook = (sort, mine) => { const [, , look, , more] = PETS[sort] ?? PETS.wolf; if (!more?.mine || !mine) return look; return sort === 'shade' ? { ...mine, skin: look.skin, cloth: look.cloth, hairColor: look.hairColor } : mine; };
 const WHAT = {
   bolt: (m) => (m.lob ? `Lobs something heavy up to ${m.far} metres. It bursts for ${m.dmg} damage` : `${m.n > 1 ? `Sends ${m.n} bolts that deal` : 'Sends a bolt that deals'} ${m.dmg} damage${m.n > 1 ? ' each' : ''}${m.r ? ' to everything near where it lands' : ''}${m.home ? ' and never lose their way'.replace('lose their', m.n > 1 ? 'lose their' : 'loses its') : ''}`),
   nova: (m) => (m.dmg ? `Hits everything within ${m.r} metres for ${m.dmg} damage` : `Reaches everything within ${m.r} metres`),
-  cone: (m) => `Hits everything in front of you, up to ${m.r} metres, for ${m.dmg} damage`,
+  cone: (m) => !m.dmg ? `Reaches everything in front of you, up to ${m.r} metres` : `Hits everything in front of you, up to ${m.r} metres, for ${m.dmg} damage`,
   line: (m) => `Goes through every foe in a line of ${m.far} metres for ${m.dmg} damage`,
   chain: (m) => `Leaps between ${m.n} foes for ${m.dmg} damage each`,
-  zone: (m) => (m.heal ? `Marks a circle for ${secs(m.time)}. Everyone in it heals ${num(m.heal / m.every)} a second` : `${m.follow ? 'Surrounds you' : 'Covers a circle'} for ${secs(m.time)} and deals ${num(m.dmg / m.every)} damage a second in it`),
-  wall: (m) => `Raises a wall ${m.len} metres long for ${secs(m.time)}. It deals ${num(m.dmg / m.every)} damage a second`,
+  zone: (m) => `${m.follow ? 'Surrounds you' : 'Marks a circle'} for ${secs(m.time)}${m.dmg ? ` and deals ${num(m.dmg / m.every)} damage a second in it` : ''}${m.heal ? `. Everyone in it heals ${num(m.heal / m.every)} a second` : ''}${m.give ? `. Everyone in it gets ${list(statLine(m.give))}` : ''}`,
+  wall: (m) => `Raises a wall ${m.len} metres long for ${secs(m.time)}${m.dmg ? `. It deals ${num(m.dmg / m.every)} damage a second` : ''}`,
   rain: (m) => `Rains down on a wide circle for ${secs(m.time)}. Every blow deals ${m.dmg} damage`,
-  buff: (m) => { const has = [...statLine(m.self), m.say, m.hide && 'foes cannot see you', m.free && 'nothing slows you', m.fresh && 'your other abilities are ready at once', m.pulse && 'foes near you are hurt and run', m.grow && 'you grow huge'].filter(Boolean); return `For ${secs(m.time)}${m.all ? ', for you and friends near you' : ''}: ${list(has)}`; },
-  heal: (m) => `Heals ${m.all ? 'you and friends near you' : 'you'} for ${m.heal}${m.tick ? ` now and ${m.tick} more every second for ${secs(m.time)}` : ''}${m.cure ? ', and takes away burns, poison and frost' : ''}${m.revive ? ', and brings back friends who were knocked out' : ''}${m.fresh ? ', and makes your other abilities ready at once' : ''}`,
-  pet: (m) => `${m.n > 1 ? `${m.n} ${{ fox: 'foxes', squire: 'squires' }[m.pet]} fight` : `${PETS[m.pet]} fights`} beside you for ${secs(m.time)}. ${m.n > 1 ? 'Each of them deals' : 'It deals'} ${m.dmg} damage a hit`,
+  again: () => 'Does once more what you used last, at two thirds of its strength',
+  home: () => 'Takes you back to the way in, whole again',
+  buff: (m) => { const has = [...statLine(m.self ?? {}), m.say, m.shield && `a shield that takes ${m.shield} damage`, m.blocks && `the next ${m.blocks > 1 ? `${m.blocks} hits do` : 'hit does'} nothing to you`, m.next && `your next blow deals ${pct(m.next)} more damage`, m.reflect && 'arrows and bolts fly back at whoever sent them', m.form && `you are ${/^[aeiou]/.test(m.form.name) ? 'an' : 'a'} ${m.form.name}`, m.mount && 'you ride', m.grow < 1 && 'you are tiny', m.hide && 'foes cannot see you', m.free && 'nothing slows you', m.fresh && 'your other abilities are ready at once', m.pulse && 'foes near you are hurt and run', m.grow > 1 && 'you grow huge'].filter(Boolean); return `For ${secs(m.time)}${m.all ? ', for you and friends near you' : ''}: ${list(has)}`; },
+  heal: (m) => `${m.heal ? `Heals ${m.all ? 'you and friends near you' : 'you'} for ${m.heal}` : m.brew ? `Puts ${m.brew > 1 ? `${m.brew} potions` : 'a potion'} in your belt` : m.mana ? 'Draws power together' : 'Refreshes you'}${m.tick ? ` now and ${m.tick} more every second for ${secs(m.time)}` : ''}${m.cure ? ', and takes away burns, poison and frost' : ''}${m.revive ? ', and brings back friends who were knocked out' : ''}${m.fresh ? ', and makes your other abilities ready at once' : ''}`,
+  pet: (m) => { const [one, many, , , more] = PETS[m.pet], n = m.n > 1; return `${n ? `${m.n} ${many}` : one} ${more?.bait ? `${n ? 'draw' : 'draws'} your foes away` : `${n ? 'fight' : 'fights'} beside you`} for ${secs(m.time)}${m.dmg ? `. ${n ? 'Each of them deals' : 'It deals'} ${m.dmg} damage a hit` : ''}`; },
   trap: (m) => `Leaves ${m.n > 1 ? `${m.n} traps` : 'a trap'} on the ground. ${m.n > 1 ? 'Each bursts' : 'It bursts'} for ${m.dmg} damage when a foe comes near`,
   leap: (m) => (m.dmg ? `Leaps up to ${m.far} metres and lands for ${m.dmg} damage` : `Leaps up to ${m.far} metres`),
   rush: (m) => (m.dmg ? `Rushes ${m.far} metres through your foes for ${m.dmg} damage` : `Rushes ${m.far} metres before anything can hit you`),
-  blink: (m) => `Jumps ${m.far} metres in a flash and hits what is there for ${m.dmg} damage`,
-  strike: (m) => (m.dmg ? `Strikes one foe${m.far ? ` up to ${m.far} metres away` : ''} for ${m.dmg} damage` : 'Reaches one foe'),
+  blink: (m) => `Takes you ${m.far} metres away in a flash${m.dmg ? ` and hits what is ${m.leave ? 'around the spot you left' : 'there'} for ${m.dmg} damage` : ''}`,
+  strike: (m) => (m.dmg ? `Strikes one foe${m.far ? ` up to ${m.far} metres away` : ''} for ${m.dmg} damage` : `Reaches one foe${m.far ? ` up to ${m.far} metres away` : ''}`),
 };
 /** An ability in words: what it does here. */
 export function describe(id) {
@@ -354,14 +386,16 @@ export function describe(id) {
   if (!m) return '';
   const out = [];
   if (m.do) {
-    out.push(`${WHAT[m.do](m)}.`);
-    if (m.fx) { const text = list(Object.entries(m.fx).map(([k, v]) => FX[k](v))); out.push(`It ${text}.`); }
+    out.push(`${WHAT[m.do](m)}.`); if (m.hits) out.push(`It lands ${m.hits} times.`); if (m.late) out.push(`The damage comes ${secs(m.late)} later.`); if (m.do === 'strike' && m.r) out.push(`So does everything within ${m.r} metres of it.`.replace('So does', 'It also hits'));
+    if (m.fx) { const text = list(Object.entries(m.fx).map(([k, v]) => FX[k](v))), one = !m.r && (m.do === 'strike' || (m.do === 'bolt' && !m.n)); out.push(`It ${one ? text.replace('foes deal', 'it deals').replace('foes against each other', 'it against its friends').replace('foes together', 'it to you').replace('hurts them', 'hurts it').replaceAll('foes', 'it') : text}.`); }
     if (m.drain) out.push(m.share ? 'Friends near you heal by as much.' : 'You heal by as much.');
+    if (m.stops) out.push('Arrows and bolts of foes cannot pass.'); if (m.say && m.do !== 'buff') out.push(m.say); if (m.heal && m.brew) out.push(`It also puts ${m.brew > 1 ? `${m.brew} potions` : 'a potion'} in your belt.`); if (m.pay) out.push(`It costs you ${m.pay} health.`); if (m.mana) out.push(`It gives you ${m.mana} mana.`);
     if (m.self && m.do !== 'buff') out.push(`For ${secs(m.time)} it gives ${list(statLine(m.self))}.`);
   } else {
     const gives = statLine(m);
     if (gives.length) out.push(`Gives ${list(gives)}.`);
     if (m.say) out.push(m.say);
+    for (const k in FLAGS) if (m[k] && !m.says?.includes(k) && !(m.say && Object.keys(m).filter((q) => FLAGS[q]).length === 1)) out.push(FLAGS[k](m[k], m));
   }
   if (m.lock) out.push('Lets you lock on to a target.');
   return out.join(' ');
