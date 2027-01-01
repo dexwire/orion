@@ -174,5 +174,7 @@ test('heroes from before keep their moves, their clothes and their strength', ()
 
 test('everyone starts out tiny and grows with their health, and nobody grows without end', () => {
   const small = growthOf(derive(newHero('x', { kind: 'bull' })).hp); assert.ok(small < 0.7); let last = small;
-  for (const hp of [120, 200, 300, 500, 2000, 9000]) { const now = growthOf(hp); assert.ok(now > last && now < 1.55); last = now; }
+  for (const hp of [120, 200, 300, 500, 2000, 9000]) { const now = growthOf(hp); assert.ok(now > last && now < 2.46); last = now; }
+  const size = (n, key) => growthOf(derive({ ...newHero('x', { kind: 'bull' }), owned: [...ABILITIES.keys()].filter((id) => id.startsWith(key)).slice(0, n) }).hp);
+  assert.ok(size(60, 'mag.') < 0.9, 'others stay small'); assert.ok(size(14, 'con.') < 0.95); assert.ok(size(45, 'con.') > 1.5 && size(98, 'con.') > 2, 'much Constitution makes giants');
 });

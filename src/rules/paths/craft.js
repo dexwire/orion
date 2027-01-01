@@ -38,7 +38,7 @@ export const CRAFT = {
     { do: 'cone', dmg: 36, r: 6.5, cool: 9, el: 'fire', lock: true, fx: { burn: 4 } },
     { leech: 0.7, killheal: 3 },
     { do: 'heal', heal: 20, cure: true, all: true, r: 8, cool: 13, el: 'life' },
-    { ward: 20, hp: 6 },
+    { ward: 20, hp: 3 },
     { aura: 0.04, auraMight: 0.04 },
     { do: 'bolt', dmg: 36, r: 3.6, far: 18, lob: true, cool: 8, el: 'sound', look: 'flask', fx: { slow: 4, blind: 2 } },
     { do: 'buff', time: 14, cool: 24, el: 'poison', fresh: true, self: { might: 0.2, speed: 0.2, crit: 0.1 } },

@@ -234,7 +234,7 @@ Cut the Purse Strings | In a fight, take one thing off an enemy's belt. | 2/rest
 Bump and Grab | Knock into somebody and take the thing they hold. | 2/rest, save:Dex
 Steal Anything | Once a day, steal something nobody can steal: a name, a shadow, a crown being worn. | 1/day, expert:Sleight of Hand
 
-@ Constitution | con | 52 | Toughness, armor and staying alive
+@ Constitution | con | 52 | Toughness, armor and staying alive. Learn enough of it and you become a giant
 # Mitigation | Take the hit and shrug | Endurance | Stonewall | Bodyguard | Thick Skin
 Blocker | Reduce the damage you take by 1 each round. |
 Hardened | Ignore the damage from one attack. | 1/day

@@ -71,7 +71,7 @@ export const WEAPONS = {
     { do: 'nova', dmg: 60, r: 3.4, far: 16, late: 1.1, cool: 13, el: 'gold', fx: { stun: 1.2 } },
     { do: 'nova', dmg: 36, r: 4, cool: 11, el: 'force', spin: true, fx: { push: 5 } },
     { do: 'nova', dmg: 0, r: 8, cool: 20, el: 'rage', fx: { charm: 5 } },
-    { revenge: 0.2, hp: 6 },
+    { revenge: 0.2, hp: 3 },
     { do: 'cone', dmg: 20, r: 3.4, cool: 7, el: 'blood', fx: { bleed: 5 } },
     { do: 'strike', dmg: 32, cool: 10, el: 'steel', fx: { soft: 7, silence: 1.5 } },
     { do: 'strike', dmg: 26, hits: 7, cool: 60, el: 'gold', fx: { stun: 0.8 } }],

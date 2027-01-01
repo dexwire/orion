@@ -11,7 +11,7 @@ export const TUNE = {
   glideSink: -1.2, glideSpeed: 9.6, flySpeed: 7, climb: 4.4, flyHold: 0.18, ceiling: 26, wind: 100, windUse: 11, windClimb: 20,
   dive: 30, diveRest: 5, tap: 0.22, charge: 0.95, charged: 2.3, wider: 1.4, mercy: 0.6, regen: 5, regenWait: 6, combo: 0.55, revive: 3,
 };
-export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature and size, so that none has an edge
+export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature. Only giants need more room, see wide
 const HURTS = [1, 1.2, 1.9], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 let quick = 'heal'; try { quick = itemById(localStorage.getItem('orion.item'))?.id ?? 'heal'; } catch { /* nothing kept */ }
@@ -30,6 +30,7 @@ export class Me {
     this.most = this.stat('hp'); this.hp = Math.min(this.hp, this.most); this.mostMp = this.base.mp;
     this.potions ??= this.base.potions; this.potions = Math.max(this.potions, Math.min(this.potions + Math.max(0, this.base.potions - (this.mostPotions ?? this.base.potions)), this.base.potions)); this.mostPotions = this.base.potions;
   }
+  get wide() { return BODY.r * clamp(this.big ?? 1, 1, 1.7); }
   reset() { Object.assign(this, { stamina: TUNE.stamina, wind: TUNE.wind, quiet: 9, hurtT: 9, knockX: 0, knockZ: 0, pressed: {}, since: 9, held: null, flash: 0, lastAt: 9, ward: 0, ails: {}, shield: 0, lastWait: 0, fallen: null, airTime: 0, diving: null, jumpT: 9, foeT: 9 }); }
   place(x, y, z, yaw) { Object.assign(this, { ride: null, x, y, z, yaw, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, gliding: false, flying: false, attackTime: -1, act: null, held: null, dash: 0, diving: null }); }
   stat(name) { let v = this.base?.[name] ?? 0; for (const b of this.buffs) { const s = b.stats[name]; if (s) v += s; } return name === 'hp' ? v * (1 + (this.blessing ?? 0)) : v; }
@@ -212,7 +213,7 @@ export class Me {
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
-    for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, BODY.r, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
+    for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, this.wide, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
     if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down

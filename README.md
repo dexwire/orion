@@ -6,7 +6,7 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 
 ## How it plays
 
-- **Heroes.** 35 creatures, all with one heroic build, and horns, ears, tails, hair, beards and colours to mix. Everyone starts out tiny and grows with every bit of health they gain. Looks change nothing about strength.
+- **Heroes.** 35 creatures, all with one heroic build, and horns, ears, tails, hair, beards and colours to mix. Everyone starts out tiny and grows with every bit of health they gain. Health climbs slowly, apart from Constitution: each ability of it adds more than the last, and some forty of them make a hero a giant. Looks change nothing about strength.
 - **The start.** Everyone can run, jump and strike, wears old shorts, and has 3 XP. Dash, charged attacks, wings, flight and the storm dive are abilities of the tree, in the paths Mobility, Wings and Power Moves. Target lock comes with some of the abilities.
 - **The tree.** As in Classless: three choices at every step until you reach a path, and abilities in it that cost 1, 4, 10 and 25 XP, more with every step. Each new path you begin costs 1 XP more than the last, up to 10. All 994 work, in 71 paths. 606 go on a button, the rest always work. You can know as many as you like, and the Abilities page is where you choose the five on your buttons. Unlearning gives the XP back.
 - **Dungeons.** You walk straight in through the mouth and out again, with no loading screen. A warden stands at each one with work to do inside, and patches you up. Each dungeon has a lair that opens once its guards have fallen, with a boss inside.

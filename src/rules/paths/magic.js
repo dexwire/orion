@@ -99,7 +99,7 @@ export const MAGIC = {
     { wade: true, jump: 0.15, eproof: 0.1 },
     { do: 'buff', time: 6, cool: 18, mp: 5, el: 'life', grow: 0.3, hide: true, self: { dodge: 0.5, speed: 0.2 } },
     { do: 'leap', dmg: 32, r: 2.6, far: 11, mp: 5, cool: 7, el: 'life', lock: true, fx: { stun: 1.4 } },
-    { armor: 1.5, hp: 10 },
+    { armor: 1.5, hp: 5 },
     { quick: 0.18 },
     { dodge: 0.08, counter: 10 },
     { do: 'zone', dmg: 9, r: 3.6, time: 7, every: 0.5, follow: true, mp: 9, cool: 15, el: 'shadow', fx: { blind: 1 }, self: { dodge: 0.45 } },

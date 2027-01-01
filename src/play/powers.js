@@ -27,7 +27,7 @@ export function createPowers(w) {
   }
   /** A blow of the weapon in hand, on every frame it is out. */
   function blow(me, s, hurts, power) {
-    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', magic = me.weapon === 3, knives = me.weapon === 6, base = me.base.damage * hurts, reach = 1 + me.stat('reach'), el = power >= 1 ? 'shadow' : me.base.el ?? arm.el;
+    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', magic = me.weapon === 3, knives = me.weapon === 6, base = me.base.damage * hurts, reach = 1 + me.stat('reach') + Math.max(0, (me.big ?? 1) - 1) * 0.5, el = power >= 1 ? 'shadow' : me.base.el ?? arm.el;
     if (s.shot) {
       if (me.shot) return; me.shot = true;
       const many = 1 + (me.stat('shots') | 0);
