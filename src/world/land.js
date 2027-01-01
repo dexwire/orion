@@ -131,15 +131,15 @@ export function createLand(worldSeed) {
       // Long dunes with a steep side, and tables of red rock between them. Those keep off the paths.
       const wave = x * 0.17 + z * 0.09 + grain(x, z, 0.025, 7, 7, 6) * 9;
       h += b.desert * (1.7 + 1.5 * Math.sin(wave + 0.5 * Math.sin(wave)));
-      const table = smooth(0.66, 0.72, grain(x, z, 0.04, 133, 17, 7));
-      if (table > 0) h += b.desert * table * 8 * smooth(8, 13, path) * smooth(13, 20, Math.hypot(x - V.POND.x, z - V.POND.z));
+      const table = smooth(0.655, 0.735, grain(x, z, 0.04, 133, 17, 7) + (Math.abs(grain(x, z, 0.16, 51, 18, 14) - 0.5) - 0.25) * 0.05);
+      if (table > 0) h += b.desert * table * (6.2 + 4 * grain(x, z, 0.07, 77, 8, 15)) * smooth(8, 13, path) * smooth(13, 20, Math.hypot(x - V.POND.x, z - V.POND.z));
     }
     h -= b.swamp * 1.2;
     if (b.canyon > 0) {
       // Tables of red clay in two steps, with a winding canyon between them. The paths run along its floor.
       const spot = Math.min(...V.HOLLOWS.map((c) => Math.hypot(x - c.x, z - c.z) - c.r)), hollow = wild * smooth(0.42, 0.6, rough(x, z, 0.03, 8)) * 14;
-      const wall = Math.min(path, spot + 7, wild ? 19 - hollow : 99) + (grain(x, z, 0.07, 31, 88, 9) - 0.5) * 7;
-      h += b.canyon * (smooth(8, 10.5, wall) * 6 + smooth(14.5, 17, wall) * 6);
+      const fold = Math.abs(grain(x, z, 0.16, 51, 18, 14) - 0.5) * 2, wall = Math.min(path, spot + 7, wild ? 19 - hollow : 99) + (grain(x, z, 0.07, 31, 88, 9) - 0.5) * 7 - (1 - fold) * 1.5;
+      h += b.canyon * (smooth(8, 11, wall) * 6 + smooth(14.5, 17.8, wall) * (4.6 + 3 * grain(x, z, 0.045, 77, 8, 15)));
     }
     h *= calm;
     // Frostpeak: a broad mountain with folds in its sides. And its little sisters
@@ -181,8 +181,8 @@ export function createLand(worldSeed) {
       // Level in front of the opening, and a hill of rock behind it
       const s = dx * d.dx + dz * d.dz, t = Math.abs(dx * d.dz - dz * d.dx), l = d.tomb ? Math.hypot(x - d.x, z + 78) - 6 : Math.hypot(dx + d.dx * 4, dz + d.dz * 4);
       h = mix(d.y, h, smooth(8, 17, l)); if (d.tomb) continue;
-      const hill = smooth(2, 4.6, s) * smooth(25, 10, s) * smooth(13, 6, t);
-      h = Math.max(h, d.y + hill * (8.5 + 3 * noise(x * 0.15 + 400, z * 0.15 + 400)));
+      const bump = noise(x * 0.19 + 300, z * 0.19 + 300), round = (Math.abs((s - 10) / 15.5) ** 2.6 + (t / 13.5) ** 2.6) ** (1 / 2.6) + (bump - 0.5) * 0.24, hill = smooth(2, 4.8, s) * smooth(1.02, 0.42, round);
+      h = Math.max(h, d.y + hill * (9.5 + 3.5 * noise(x * 0.15 + 400, z * 0.15 + 400) - 3 * smooth(0.2, 0.9, round)));
     }
     for (const p of ponds) {
       const d = Math.hypot(x - p.x, z - p.z);

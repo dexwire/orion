@@ -20,6 +20,7 @@ function surveyGround(land) {
   const { size, biomes, trodden } = land;
   const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, v.r > 25 ? 10 : v.r > 15 ? 8 : 6]);
   const colors = new Float32Array(n * n * 3), kinds = new Float32Array(n * n * 8); // for kinds, see GROUNDS in surface.js
+  const crag = new Float32Array(n * n); // how much bare cliff there is
   const cover = { grass: new Float32Array(n * n), fern: new Float32Array(n * n), flower: new Float32Array(n * n) };
   const c = new THREE.Color(), d = new THREE.Color();
   for (let j = 0; j < n; j++) {
@@ -27,16 +28,15 @@ function surveyGround(land) {
       const x = i - half, z = j - half, k = j * n + i;
       const { forest, swamp, snow, desert, canyon, volcano, meadow } = biomes(x, z);
       const patch = noise(x * 0.17 + 40, z * 0.17 + 40), fine = noise(x * 0.6 + 90, z * 0.6 + 90);
-      const high = land.height(x, z);
       const slope = Math.hypot(land.height(x + 1, z) - land.height(x - 1, z), land.height(x, z + 1) - land.height(x, z - 1)) / 2;
       c.setRGB(0, 0, 0);
       for (const [w, [a, b], v] of [[meadow, GROUND.meadow, patch], [forest, GROUND.forest, patch * 0.6 + fine * 0.5], [swamp, GROUND.swamp, patch * 0.7 + fine * 0.4], [canyon, GROUND.canyon, patch * 0.6 + fine * 0.35], [snow, GROUND.snow, patch * 0.5 + 0.4], [volcano, GROUND.volcano, fine], [desert, GROUND.desert, 0.35 + patch * 0.4 + 0.22 * Math.sin((x * 0.7 + z * 1.6) + patch * 9)]]) {
         if (w > 0) c.add(d.copy(a).lerp(b, Math.min(1, v)).multiplyScalar(w));
       }
       // Bare rock where it is steep
-      const steep = smooth(0.75, 1.15, slope + (fine - 0.5) * 0.3);
-      c.lerp(d.copy(GROUND.rock).lerp(GROUND.coldRock, snow).lerp(GROUND.volcano[0], volcano).lerp(GROUND.redRock, desert).multiplyScalar(0.72 + fine * 0.3 + 0.26 * Math.sin(high * 1.5 + patch * 5)), steep * 0.92); // with layers
-      if (canyon > 0.02) c.lerp(d.copy(GROUND.clay[(((Math.floor(high * 1.1 + patch * 2.4)) % 5) + 5) % 5]).multiplyScalar(0.8 + fine * 0.3), steep * canyon);
+      const steep = smooth(0.75, 1.15, slope + (fine - 0.5) * 0.3); crag[k] = smooth(0.95, 1.5, slope) * smooth(land.rim + 17, land.rim + 11, Math.hypot(x, z));
+      c.lerp(d.copy(GROUND.rock).lerp(GROUND.coldRock, snow).lerp(GROUND.volcano[0], volcano).lerp(GROUND.redRock, desert).multiplyScalar(0.82 + fine * 0.3), steep * 0.92);
+      if (canyon > 0.02) c.lerp(d.copy(GROUND.clay[1]).lerp(GROUND.clay[2], patch).multiplyScalar(0.85 + fine * 0.3), steep * canyon);
       // Trodden paths, cobbled in the town, with a square around the well and one in the middle of each village
       const r = Math.hypot(x - land.town.x, z - land.town.z), out = Math.hypot(x, z);
       const square = smooth(15, 12.5, r + (fine - 0.5) * 3), town = smooth(41, 38, r);
@@ -79,11 +79,56 @@ function surveyGround(land) {
       cover.flower[k] = (meadow * smooth(0.5, 0.75, noise(x * 0.1 + 7, z * 0.1 + 7)) + forest * 0.1 + oasis * 0.3) * (1 - bare);
     }
   }
-  return { colors, kinds, cover, n, half };
+  return { colors, kinds, cover, crag, n, half };
+}
+
+const CUT = 3; // how many times finer cliffs are than the rest of the ground
+/** The same as noise, with a quicker way to roll its dice. */
+const dice = Float32Array.from({ length: 4096 }, (_, i) => { const s = Math.sin(i * 127.1 + 31.7) * 43758.5453; return s - Math.floor(s); });
+const quick = (x, y, z) => {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), at = (i, j, k) => dice[(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 9 & 4095];
+  const a = at(X, Y, Z), b = at(X, Y + 1, Z), c = at(X, Y, Z + 1), d = at(X, Y + 1, Z + 1), p = a + (at(X + 1, Y, Z) - a) * u, q = b + (at(X + 1, Y + 1, Z) - b) * u, r = c + (at(X + 1, Y, Z + 1) - c) * u, s = d + (at(X + 1, Y + 1, Z + 1) - d) * u, l = p + (q - p) * v;
+  return l + (r + (s - r) * v - l) * w;
+};
+/** How far a cliff stands out at some point: ledges that run level, with lumps, clefts and rubble. */
+function relief(x, y, z) {
+  const warp = quick(x * 0.07 + 300, y * 0.05 + 300, z * 0.07 + 300) * 5, layer = (y + warp) * 0.62, t = layer - Math.floor(layer), ledge = smooth(0, 0.22, t) * smooth(1, 0.72, t);
+  const lump = quick(x * 0.24 + 100, y * 0.3 + 100, z * 0.24 + 100), cleft = 1 - Math.abs(quick(x * 0.24 + 200, y * 0.07 + 200, z * 0.24 + 200) - 0.5) * 2, fine = quick(x * 1.1 + 100, y * 1.5 + 100, z * 1.1 + 100);
+  return ledge * 0.6 + lump * 1.5 + fine * 0.3 - smooth(0.78, 1, cleft) * 0.9 - 1.15; // mostly cut into the slope, so that nobody who walks along it is inside the rock
+}
+/** Steep ground is made of real rock: the same slope, cut finer, with stone that stands out from it. It joins the ground around it without a seam. */
+function cliffs(land, { colors, kinds, crag, n, half }, pi, pj, size, out) {
+  let any = false; for (let j = pj; j <= pj + size && !any; j++) for (let i = pi; i <= pi + size; i++) if (crag[j * n + i]) { any = true; break; } if (!any) return;
+  const side = size * CUT + 4, slot = (gi, gj) => (gj - pj * CUT + 1) * side + gi - pi * CUT + 1, spots = new Array(side * side), m = new THREE.Vector3(), a = [], b = [];
+  /** The value of a list between four spots of the ground. */
+  const blend = (list, wide, i, j, u, v, e) => { const k = (j * n + i) * wide + e, r = k + wide, d = k + n * wide; return (list[k] * (1 - u) + list[r] * u) * (1 - v) + (list[d] * (1 - u) + list[d + wide] * u) * v; };
+  const split = (gi, gj) => { const i = Math.min(land.size - 1, Math.floor(gi / CUT)), j = Math.min(land.size - 1, Math.floor(gj / CUT)); return [i, j, gi / CUT - i, gj / CUT - j]; };
+  /** A point of the finer grid, pushed out. */
+  const at = (gi, gj) => {
+    const key = slot(gi, gj); let p = spots[key]; if (p) return p;
+    const x = gi / CUT - half, z = gj / CUT - half, [i, j, u, v] = split(Math.max(0, gi), Math.max(0, gj)), much = blend(crag, 1, i, j, u, v, 0); let y = land.height(x, z); p = [x, y, z];
+    if (much > 0) {
+      const e = 0.8, hx = land.height(x + e, z) - land.height(x - e, z), hz = land.height(x, z + e) - land.height(x, z - e); m.set(-hx, 2 * e * 0.8, -hz).normalize();
+      y = mix(y, (land.height(x + 0.5, z) + land.height(x - 0.5, z) + land.height(x, z + 0.5) + land.height(x, z - 0.5)) / 4, much); const d = Math.min(0.45, relief(x, y, z)) * much; p = [x + m.x * d, y + m.y * d * 0.7, z + m.z * d];
+    }
+    spots[key] = p; return p;
+  };
+  const made = new Int32Array(side * side).fill(-1), { positions, normals, tints, first, second, index } = out;
+  const point = (gi, gj) => {
+    const key = slot(gi, gj); if (made[key] >= 0) return made[key]; const id = positions.length / 3; made[key] = id;
+    const p = at(gi, gj), l = at(gi - 1, gj), r = at(gi + 1, gj), t = at(gi, gj - 1), d = at(gi, gj + 1); for (let q = 0; q < 3; q++) { a[q] = d[q] - t[q]; b[q] = r[q] - l[q]; }
+    m.set(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]).normalize(); const [i, j, u, v] = split(gi, gj), much = blend(crag, 1, i, j, u, v, 0);
+    positions.push(p[0], p[1], p[2]); normals.push(m.x, m.y, m.z); const light = mix(1, 0.72 + 0.42 * smooth(-0.1, 0.8, m.y) + 0.12 * quick(p[0] * 0.5 + 50, p[1] * 0.5 + 50, p[2] * 0.5 + 50), much); for (let e = 0; e < 3; e++) tints.push(Math.min(1, blend(colors, 3, i, j, u, v, e) * light));
+    for (let e = 0; e < 4; e++) { first.push(blend(kinds, 8, i, j, u, v, e) * (1 - much)); const w = blend(kinds, 8, i, j, u, v, 4 + e); second.push(e ? w * (1 - much) : mix(w, 1, much)); } return id;
+  };
+  for (let j = pj; j < pj + size; j++) for (let i = pi; i < pi + size; i++) {
+    const k = j * n + i; if (i >= land.size || j >= land.size || !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1])) continue;
+    for (let v = 0; v < CUT; v++) for (let u = 0; u < CUT; u++) { const x = i * CUT + u, z = j * CUT + v, p = point(x, z), q = point(x, z + 1), r = point(x + 1, z), s = point(x + 1, z + 1); index.push(p, q, r, q, s, r); }
+  }
 }
 
 // The ground is cut into patches, so each view only draws the ones it can see.
-function createGround(land, { colors, kinds, n, half }) {
+function createGround(land, { colors, kinds, crag, n, half }) {
   const group = new THREE.Group();
   const material = grounded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
   const PATCH = 32;
@@ -99,13 +144,14 @@ function createGround(land, { colors, kinds, n, half }) {
           normals.push(normal.x, normal.y, normal.z);
           tints.push(colors[k * 3], colors[k * 3 + 1], colors[k * 3 + 2]);
           for (let e = 0; e < 4; e++) { first.push(kinds[k * 8 + e]); second.push(kinds[k * 8 + 4 + e]); }
-          if (i < PATCH && j < PATCH) {
+          if (i < PATCH && j < PATCH && !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1])) {
             // Cut along the same diagonal as land.height.
             const a = j * (PATCH + 1) + i, b = a + PATCH + 1;
             index.push(a, b, a + 1, b, b + 1, a + 1);
           }
         }
       }
+      cliffs(land, { colors, kinds, crag, n, half }, pi, pj, PATCH, { positions, normals, tints, first, second, index });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));

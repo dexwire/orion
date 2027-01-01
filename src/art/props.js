@@ -2,8 +2,8 @@
 // Each builder returns a Kit. The same model is drawn many times at different sizes.
 import * as THREE from 'three';
 import { DETAILED } from './look.js';
-import { Kit, ball, boulder, box, brick, card, cone, crown, limb, plume, ring, rod } from './kit.js';
-import { noise, random } from './noise.js';
+import { Kit, ball, boulder, box, brick, card, cone, crown, limb, plume, ring, rod, lathe, rockEdge } from './kit.js';
+import { noise, mix, random, smooth } from './noise.js';
 import { hatKit } from './cosmetics.js';
 import { DWELLINGS } from './dwellings.js';
 import { MASONRY } from './masonry.js';
@@ -169,28 +169,45 @@ function bush({ seed }) {
 
 const STONES = ['#a39a88', '#8f8a80', '#b3a78e', '#99907c', '#a8a196'];
 
+/** One round, fluted drum of a column. ragged: how deep its top is broken. */
+function drum(r0, r1, h, ragged, seed) {
+  const sides = 48, rows = 7, at = [], index = [], lump = (a, y) => noise(Math.cos(a) * 1.7 + seed + 20, y * 1.3 + 20, Math.sin(a) * 1.7 + 20);
+  for (let j = 0; j <= rows; j++) for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2, t = j / rows, top = h * (1 - ragged * smooth(0.25, 0.75, lump(a, 0))), y = top * t, flute = 1 - 0.07 * Math.abs(Math.sin(a * 6)) ** 0.7, chip = 1 - 0.3 * smooth(0.62, 0.8, lump(a * 1.0, y * 1.6 + 5)), worn = 1 - 0.07 * (t < 0.01 || t > 0.99 ? 1 : 0), r = mix(r0, r1, t) * flute * chip * worn;
+    at.push(Math.cos(a) * r, y, Math.sin(a) * r);
+    if (j < rows) { const p = j * sides + i, q = j * sides + ((i + 1) % sides); index.push(p, p + sides, q, q, p + sides, q + sides); }
+  }
+  for (const [j, y] of [[0, 0], [rows, h * (1 - ragged * 0.62)]]) { const c = at.length / 3; at.push(0, y, 0); for (let i = 0; i < sides; i++) { const p = j * sides + i, q = j * sides + ((i + 1) % sides); if (j) index.push(c, q, p); else index.push(c, p, q); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
+}
+const OLD = ['#a79c88', '#9a9080', '#b3a994'];
+/** What an old people left: round columns, whole or broken, walls that have half fallen, and low terraces. */
 function ruin({ w, d, tall }) {
   const rand = random(Math.round(w * 10 + d * 3 + tall * 7));
-  const kit = new Kit();
-  const mossy = (p, n, c) => { if (n.y > 0.5 && noise(p.x * 0.9 + 60, p.z * 0.9 + 60, p.y) > 0.45) c.lerp(MOSS, 0.75); };
-  const stone = (x, y, z, sx, sy, sz, turn = 0) => kit.add(brick(rand() * 50), pick(STONES, rand), { at: [x, y, z], rot: [0, turn, 0], scale: [sx, sy, sz], finish: 'stone', paint: mossy });
-  const bottom = -0.8, cap = 0.24;
-  const courses = Math.round((tall - cap - bottom) / 0.42), h = (tall - cap - bottom) / courses;
-  kit.add(box(), '#4d463c', { at: [0, (tall + bottom) / 2 - 0.1, 0], scale: [w - 0.25, tall - bottom - 0.2, d - 0.25] });
+  const kit = new Kit(), bottom = -0.8;
+  const mossy = (p, n, c) => { const m = noise(p.x * 0.9 + 60, p.z * 0.9 + 60, p.y); if (n.y > 0.4 && m > 0.42) c.lerp(MOSS, 0.75); else if (p.y < 0.5 && m > 0.5) c.lerp(MOSS, 0.4 * (0.5 - Math.max(0, p.y))); };
+  if (Math.max(w, d) < 2.3) {
+    const r = Math.min(w, d) * 0.43, whole = tall > 3.3, seed = rand() * 40, put = (g, at, more = {}) => kit.add(g, pick(OLD, rand), { at, finish: 'stone', paint: mossy, skin: 'rock', ...more });
+    for (const [y, k, h] of [[bottom, 1.16, 0.98], [0.18, 1.06, 0.16]]) kit.add(rockEdge(seed + k), pick(OLD, rand), { at: [0, y + h / 2, 0], scale: [w * k, h, d * k], finish: 'stone', paint: mossy });
+    const y0 = 0.34, end = whole ? tall - 0.42 : tall, n = Math.max(1, Math.round((end - y0) / 0.95)), h = (end - y0) / n;
+    for (let i = 0; i < n; i++) { const off = (rand() - 0.5) * 0.05; put(drum(r * (1 - i * 0.02), r * (1 - (i + 1) * 0.02), h - 0.015, i === n - 1 && !whole ? 0.55 : 0, seed + i * 3), [off, y0 + i * h, (rand() - 0.5) * 0.05], { rot: [0, rand() * 3, 0] }); }
+    if (whole) { put(lathe([[r * 0.9, 0], [r * 1.0, 0.07], [r * 1.25, 0.16], [r * 1.28, 0.22], [0, 0.22]], 32), [0, end, 0]); kit.add(rockEdge(seed + 9), pick(OLD, rand), { at: [0, tall - 0.1, 0], scale: [w * 1.14, 0.2, d * 1.14], finish: 'stone', paint: mossy }); }
+    else { const a = rand() * 6.3, out = Math.max(w, d) * 0.95 + 0.35; put(drum(r * 0.95, r * 0.93, 0.85, 0.3, seed + 20), [Math.cos(a) * out, r * 0.72, Math.sin(a) * out], { rot: [Math.PI / 2 + 0.1, 0, a + 0.6] }); for (let i = 0; i < 4; i++) { const b = a + 1 + i * 1.1, q = out * (0.85 + rand() * 0.5); put(boulder(seed + i, 0, 0.5), [Math.cos(b) * q, 0.06, Math.sin(b) * q], { scale: 0.13 + rand() * 0.16 }); } }
+    return kit;
+  }
+  // Walls and terraces of large, worn blocks that do not quite line up. The top course has gaps.
+  const wall = Math.min(w, d) < 1.4, along = w >= d, long = Math.max(w, d), thick = Math.min(w, d), courses = Math.max(2, Math.round((tall - bottom) / 0.55)), h = (tall - bottom) / courses;
+  const block = (x, y, z, sx, sy, sz) => kit.add(rockEdge(rand() * 50), pick(OLD, rand), { at: [x + (rand() - 0.5) * 0.05, y, z + (rand() - 0.5) * 0.05], rot: [(rand() - 0.5) * 0.03, (rand() - 0.5) * 0.07, (rand() - 0.5) * 0.03], scale: [sx, sy, sz], finish: 'stone', paint: mossy });
+  if (!wall) kit.add(box(), '#6e665a', { at: [0, (tall + bottom) / 2 - 0.1, 0], scale: [w - 0.7, tall - bottom - 0.2, d - 0.7] });
   for (let i = 0; i < courses; i++) {
-    const y = bottom + h * (i + 0.5);
-    for (const [length, turn, off] of [[w, 0, d / 2 - 0.2], [d, Math.PI / 2, w / 2 - 0.2]]) {
-      const count = Math.max(2, Math.round(length / (0.75 + (i % 2) * 0.25)));
-      for (let k = 0; k < count; k++) {
-        const t = ((k + 0.5) / count - 0.5) * (length - 0.1);
-        for (const s of [-1, 1]) stone(turn ? s * off : t, y, turn ? t : s * off, length / count - 0.03, h - 0.02, 0.38, turn);
-      }
+    const y = bottom + h * (i + 0.5), runs = wall ? [[long, !along, [0], thick]] : [[w, false, [-d / 2 + 0.3, d / 2 - 0.3], 0.62], [d - 1.2, true, [-w / 2 + 0.3, w / 2 - 0.3], 0.62]];
+    for (const [length, turned, offs, deep] of runs) for (const off of offs) {
+      const count = Math.max(2, Math.round(length / 1.15)), cuts = Array.from({ length: count + 1 }, (_, k) => (k === 0 || k === count ? k / count : (k + (rand() - 0.5) * 0.5) / count));
+      for (let k = 0; k < count; k++) { const a = (cuts[k] - 0.5) * length, b = (cuts[k + 1] - 0.5) * length, m = (a + b) / 2; if (i === courses - 1 && wall && rand() < 0.35) continue; if (turned) block(off, y, m, deep, h - 0.015, b - a - 0.02); else block(m, y, off, b - a - 0.02, h - 0.015, deep); }
     }
   }
-  const nx = Math.round(w / 0.85), nz = Math.round(d / 0.85);
-  for (let i = 0; i < nx; i++) {
-    for (let j = 0; j < nz; j++) stone(((i + 0.5) / nx - 0.5) * w, tall - cap / 2, ((j + 0.5) / nz - 0.5) * d, w / nx, cap, d / nz);
-  }
+  if (!wall) { const nx = Math.round((w - 1) / 1.1), nz = Math.round((d - 1) / 1.1); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) block(((i + 0.5) / nx - 0.5) * (w - 1), tall - 0.14, ((j + 0.5) / nz - 0.5) * (d - 1), (w - 1) / nx - 0.03, 0.26, (d - 1) / nz - 0.03); }
+  for (let i = 0; i < 5; i++) { const t = (rand() - 0.5) * long, o = (thick / 2 + 0.3 + rand() * 0.5) * (rand() < 0.5 ? -1 : 1); kit.add(boulder(rand() * 30, 0, 0.5), pick(OLD, rand), { at: [along ? t : o, 0.08, along ? o : t], scale: 0.16 + rand() * 0.2, finish: 'stone', paint: mossy }); }
   return kit;
 }
 

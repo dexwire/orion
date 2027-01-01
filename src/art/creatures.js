@@ -55,15 +55,16 @@ function frameOf(p) {
 
 /** Everything sculpted: body and clothes. */
 function sculptBody(name, p) {
-  const f = frameOf(p), { S, E, W, lx, hips, middle } = f, { sh, t, at, lt, h, leg: L, grain } = p;
+  const f = frameOf(p), { S, E, W, lx, hips, middle } = f, { sh, sw, t, at, lt, h, leg: L, grain } = p;
   const clay = new Clay(f.bones, 0.0172 * Math.max(0.92, Math.min(1.12, 0.6 + sh * 0.45)), 1);
-  const H = (x, y, z) => [x * h, middle + y * h, z * h], base = p.tones[0], pale = to(p.pale ?? base), dark = to('#2a1c1a'), blush = to('#d8604a'), sock = to(p.socks ?? base), furry = grain === 'hair', light = `#${new THREE.Color(base).lerp(new THREE.Color('#fff2dc'), 0.22).getHexString()}`;
-  const skin = clay.layer({ color: base, grain, blend: 0.06, paint(q, n, c) {
+  const H = (x, y, z) => [x * h, middle + y * h, z * h], base = p.tones[0], pale = to(p.pale ?? base), dark = to('#2a1c1a'), blush = to('#d8604a'), sock = to(p.socks ?? base), furry = grain === 'hair', mixed = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`, light = mixed(base, '#fff2dc', 0.22), lip = mixed(base, '#b0483c', 0.34);
+  const lum = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
+  const skin = clay.layer({ color: base, grain, blend: 0.055, paint(q, n, c) {
     const y = (q.y - middle) / h, x = Math.abs(q.x) / h, z = q.z / h, up = q.y > f.neck + 0.02;
     if (p.pale) {
       // A pale front from the chin down, and a pale muzzle
       if (!up) pale(c, smooth(0.13 * t, 0.07 * t, Math.abs(q.x)) * smooth(0.1, -0.5, n.z) * (grain === 'scales' ? 0.92 - 0.25 * smooth(0.4, 0.95, Math.sin(q.y * 92)) : 0.85) * (Math.abs(q.x) < sh && q.y > L * 0.8 ? 1 : 0));
-      else if (p.head === 'muzzle') pale(c, smooth(-0.02, -0.075, y + (p.mask ? smooth(0.05, 0.16, x) * 0.05 * p.mask - 0.015 : 0)) * smooth(0.03, -0.12, z) * 0.9);
+      else if (p.head === 'muzzle') pale(c, smooth(-0.02, -0.075, y + (p.mask ? smooth(0.05, 0.16, x) * 0.05 * p.mask - 0.015 : 0)) * smooth(0.03, -0.12, z) * 0.9 + smooth(0.05, 0.02, Math.hypot(x - 0.075, y - 0.108)) * smooth(-0.1, -0.15, z) * 0.55);
       else if (p.head === 'frog') pale(c, smooth(-0.03, -0.09, y) * smooth(0.1, -0.1, z));
       if (q.z > 0.16 && !up) pale(c, smooth(-0.35, -0.75, n.y) * 0.7);
     }
@@ -71,86 +72,165 @@ function sculptBody(name, p) {
     if (p.socks) sock(c, Math.max(smooth(W[1] + 0.16, W[1] + 0.05, q.y) * smooth(S[0] + 0.1, S[0] + 0.16, Math.abs(q.x)), smooth(0.24, 0.12, q.y)) * 0.92);
     if (grain === 'scales' || p.head === 'frog') dark(c, spots(q, 17, 0.62, 0.76) * smooth(-0.2, 0.4, n.z) * 0.38);
     if (p.head === 'round' && up) {
-      blush(c, smooth(0.075, 0.015, Math.hypot(x - 0.115, (y + 0.075) * 1.2)) * smooth(0, -0.4, n.z) * 0.3 + smooth(0.07, 0.02, Math.hypot(x, (y + 0.055) * 1.1, z + 0.225 + p.nose * 0.025)) * 0.28 * Math.min(1.5, p.nose));
-      pale(c, smooth(0.08, 0.17, y) * smooth(-0.1, -0.7, n.z) * 0.15);
+      // Warm cheeks, nose and ears of a living face, and shade round the eyes
+      blush(c, smooth(0.07, 0.012, Math.hypot(x - 0.118, (y + 0.062) * 1.25)) * smooth(0, -0.4, n.z) * 0.34 + smooth(0.06, 0.02, Math.hypot(x, (y + 0.06) * 1.1, z + 0.235 + p.nose * 0.02)) * 0.3 * Math.min(1.5, p.nose));
+      pale(c, smooth(0.08, 0.17, y) * smooth(-0.1, -0.7, n.z) * 0.12);
+    } else if (!up && grain === 'skin') {
+      blush(c, smooth(W[1] + 0.02, W[1] - 0.06, q.y) * smooth(E[0], W[0], Math.abs(q.x)) * 0.14);
     }
   } });
-  // Trunk, neck, limbs
-  skin.blob('hips', [0, hips + 0.01, 0], [0.155 * t, 0.125, 0.142 * t])
-    .blob('chest', [0, mix(hips, sh, 0.5), -0.012 * (t - 1) * 4], [0.158 * t, (sh - hips) * 0.46, 0.138 * t], { top: light })
-    .blob('chest', [0, sh - 0.05, 0.008], [0.86 * p.sw + 0.03, 0.095 + 0.02 * t, 0.115 * mix(1, t, 0.6)], { top: light });
-  skin.limb(['chest', 'chest', 'head'], [[0, sh - 0.05, 0.015], [0, sh + 0.045, 0.012], [0, f.neck + 0.05, 0]], [0.11 * mix(1, t, 0.5), 0.078 * mix(1, t, 0.7), 0.085 * mix(1, t, 0.5)]);
-  const trunk = skin.shapes.length;
-  skin.limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[S[0] - 0.07, sh + 0.005, 0.01], S, [mix(S[0], E[0], 0.62), mix(S[1], E[1], 0.62), 0.036], [mix(E[0], W[0], 0.3), mix(E[1], W[1], 0.3), 0.035], W], [0.06, 0.063, 0.052, 0.052, 0.038].map((v) => v * mix(1, at, 0.9)), { mirror: true });
-  const legs = skin.shapes.length;
-  skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx + 0.012, L * 0.54 + 0.04, -0.034], [lx + 0.012, L * 0.4 + 0.02, -0.02], [lx + 0.012, 0.09, 0.02]], [0.086, 0.09, 0.064, 0.06, 0.044].map((v) => v * mix(1, lt, 0.9)), { mirror: true });
-  const x = lx + 0.014, k = mix(1, lt, 0.5);
-  if (p.feet === 'paw') skin.limb('footR', [[x, 0.075, 0.03], [x + 0.004, 0.06, -0.05], [x + 0.008, 0.048, -0.125]], [0.05 * k, 0.058 * k, 0.052 * k], { mirror: true }).blob('footR', [x - 0.032, 0.036, -0.165], [0.027 * k, 0.03, 0.036], { mirror: true, blend: 0.02 }).blob('footR', [x + 0.01, 0.036, -0.178], [0.027 * k, 0.03, 0.036], { mirror: true, blend: 0.02 }).blob('footR', [x + 0.05, 0.036, -0.16], [0.026 * k, 0.029, 0.035], { mirror: true, blend: 0.02 });
-  if (['claw', 'web'].includes(p.feet)) for (const [dx, dz] of [[-0.055, -0.19], [0.006, -0.225], [0.066, -0.18]]) skin.limb('footR', [[x, 0.08, 0.02], [x + dx * 0.5, 0.055, -0.09], [x + dx * (p.feet === 'web' ? 1.35 : 1), 0.034, dz]], [0.045 * k, 0.042 * k, 0.028], { mirror: true, blend: p.feet === 'web' ? 0.055 : 0.028 });
+  const a1 = mix(1, at, 0.9), l1 = mix(1, lt, 0.9), tt = mix(1, t, 0.6), deep = sh - hips, gut = p.gut ?? 0;
+  // Trunk: hips, belly, ribs, shoulders and neck
+  skin.blob('hips', [0, hips + 0.005, 0.004], [0.147 * t, 0.112, 0.134 * t])
+    .blob('hips', [0, hips + deep * 0.3, -0.006 - gut * 0.035], [0.134 * t + gut * 0.03, deep * 0.34, 0.118 * t + gut * 0.045])
+    .blob('chest', [0, sh - deep * 0.34, 0.002], [mix(0.148 * t, sw * 0.82, 0.35), deep * 0.36, 0.124 * t], { top: light })
+    .blob('chest', [sw * 0.4, sh - 0.076, -0.056 * tt], [0.08 * tt, 0.056, 0.052], { mirror: true, blend: 0.06, color: light })
+    .limb('chest', [[0.02, sh + 0.07, 0.022], [sw * 0.58, sh + 0.024, 0.012], [sw * 0.96, sh - 0.01, 0.01]], [0.05 * tt, 0.054 * tt, 0.05 * a1], { mirror: true, blend: 0.06 });
+  skin.limb(['chest', 'chest', 'head'], [[0, sh - 0.03, 0.015], [0, sh + 0.05, 0.01], [0, f.neck + 0.06, 0]], [0.09 * tt, 0.066 * mix(1, t, 0.7), 0.076 * tt]);
+  const trunk = skin.shapes.length, along = (a, b, k, z) => [mix(a[0], b[0], k), mix(a[1], b[1], k), z];
+  skin.limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[S[0] - 0.055, sh - 0.002, 0.01], S, along(S, E, 0.62, 0.036), along(E, W, 0.3, 0.035), W], [0.058, 0.06, 0.046, 0.046, 0.032].map((v) => v * a1), { mirror: true })
+    .blob('armR', [S[0] + 0.012, S[1] - 0.012, 0.008], [0.068 * a1, 0.066 * a1, 0.066 * a1], { mirror: true, blend: 0.05 })
+    .blob('armR', along(S, E, 0.52, 0.006), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.05 })
+    .blob('foreR', along(E, W, 0.26, 0.028), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.045 });
+  const legs = skin.shapes.length, x = lx + 0.014, k = mix(1, lt, 0.5);
+  skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx + 0.012, L * 0.54 + 0.04, -0.034], [lx + 0.012, L * 0.4 + 0.02, -0.02], [lx + 0.012, 0.09, 0.02]], [0.086, 0.088, 0.06, 0.054, 0.038].map((v) => v * l1), { mirror: true })
+    .blob('shinR', [lx + 0.016, L * 0.42 + 0.02, 0.012], [0.05 * l1, 0.07, 0.05 * l1], { mirror: true, blend: 0.04 });
+  if (p.feet === 'paw') {
+    skin.limb('footR', [[x, 0.08, 0.03], [x + 0.004, 0.064, -0.05], [x + 0.008, 0.05, -0.12]], [0.048 * k, 0.058 * k, 0.056 * k], { mirror: true });
+    for (const [dx, dz, r] of [[-0.036, -0.163, 0.029], [0.004, -0.182, 0.031], [0.044, -0.166, 0.029]]) skin.blob('footR', [x + dx * k, 0.036, dz], [r * k, 0.031, 0.04], { mirror: true, blend: 0.012 });
+  }
+  if (['claw', 'web'].includes(p.feet)) for (const [dx, dz] of [[-0.055, -0.19], [0.006, -0.225], [0.066, -0.18]]) skin.limb('footR', [[x, 0.08, 0.02], [x + dx * 0.5, 0.055, -0.09], [x + dx * (p.feet === 'web' ? 1.35 : 1), 0.034, dz]], [0.045 * k, 0.042 * k, 0.03], { mirror: true, blend: p.feet === 'web' ? 0.055 : 0.02 });
   if (p.feet === 'boot' || p.feet === 'hoof') skin.limb('footR', [[x, 0.08, 0.02], [x + 0.004, 0.05, -0.08]], [0.045, 0.05], { mirror: true });
 
   // The head
-  const head = skin.shapes.length;
+  const head = skin.shapes.length, eye = eyeOf(p), fine = { blend: 0.02 * h };
+  /** Lids round the eye: a ball over it, with an opening shaped like an almond. */
+  const socket = (wide, tall, tilt = 0, drop = 0) => {
+    const e = eye, o = (d) => H(e.x + Math.sin(e.turn) * d, e.y + drop, e.z - Math.cos(e.turn) * d);
+    skin.blob('head', H(e.x, e.y, e.z), e.size * 1.2 * h, { mirror: true, blend: 0.03 * h, color: light }).blob('head', o(e.size * 1.16), [e.size * wide * h, e.size * tall * h, e.size * 0.92 * h], { cut: true, mirror: true, blend: 0.006 * h, rot: [0, -e.turn, tilt] });
+  };
   if (p.head === 'round') {
-    const j = p.jaw;
-    skin.blob('head', H(0, 0.03, 0.012), [0.205 * h, 0.195 * h, 0.2 * h], { top: light })
-      .blob('head', H(0, -0.085, -0.045), [0.16 * h * j, 0.115 * h, 0.15 * h], { top: light })
-      .blob('head', H(0.098 * j, -0.085, -0.105), [0.066 * h, 0.06 * h, 0.06 * h], { mirror: true, blend: 0.05, color: light })
-      .blob('head', H(0, -0.175, -0.125), [0.062 * h * j * j, 0.045 * h, 0.05 * h], { blend: 0.06, color: light })
-      .blob('head', H(0.088, 0.0, -0.2), [0.056 * h, 0.05 * h, 0.04 * h], { cut: true, mirror: true, blend: 0.045 })
-      .limb('head', [H(0.03, 0.06, -0.185), H(0.09, 0.076, -0.178), H(0.155, 0.056, -0.135)], [0.017 * h, 0.022 * h * j, 0.014 * h], { mirror: true, blend: 0.045, color: light })
-      .limb('head', [H(-0.075, -0.115, -0.175), H(-0.035, -0.128, -0.193), H(0, -0.131, -0.198), H(0.035, -0.128, -0.193), H(0.075, -0.115, -0.175)], [0.01, 0.017, 0.019, 0.017, 0.01].map((v) => v * h * j), { blend: 0.028, color: light });
-    const n = p.nose, long = n > 2; // a troll's hangs down
-    skin.limb('head', long ? [H(0, 0.02, -0.18), H(0, -0.02, -0.255), H(0, -0.09, -0.31), H(0, -0.14, -0.3)] : [H(0, 0.012, -0.175), H(0, -0.028, -0.2 - n * 0.018), H(0, -0.056, -0.21 - n * 0.026)], long ? [0.026, 0.038, 0.044, 0.026].map((v) => v * h) : [0.018, 0.02 + n * 0.006, 0.022 + n * 0.012].map((v) => v * h), { blend: 0.035, color: light });
-    if (!long) skin.blob('head', H(0.024 * n ** 0.5, -0.062, -0.196 - n * 0.02), [0.018 * n ** 0.5 * h, 0.016 * h, 0.02 * h], { mirror: true, blend: 0.022, color: light });
+    const j = p.jaw, n = p.nose, long = n > 2; // a troll's hangs down
+    skin.blob('head', H(0, 0.04, 0.014), [0.2 * h, 0.19 * h, 0.2 * h], { top: light })
+      .blob('head', H(0, -0.075, -0.045), [0.146 * h * j, 0.108 * h, 0.144 * h], { top: light })
+      .blob('head', H(0.102 * j, -0.066, -0.108), [0.06 * h, 0.05 * h, 0.05 * h], { mirror: true, blend: 0.05 * h, color: light })
+      .blob('head', H(0, -0.165, -0.125), [0.052 * h * j * j, 0.04 * h, 0.046 * h], { blend: 0.06 * h, color: light })
+      .limb('head', [H(0.084 * j, -0.145, -0.02), H(0.05 * j, -0.162, -0.1)], [0.036 * h * j, 0.034 * h * j], { mirror: true, blend: 0.06 * h });
+    socket(0.96, p.tusks ? 0.58 : 0.74, p.tusks ? 0.3 : -0.06);
+    skin.limb('head', [H(0.032, 0.073, -0.19), H(0.086, 0.094 - (p.tusks ? 0.008 : 0), -0.186), H(0.15, 0.066, -0.142)], [0.013 * h * j, 0.017 * h * j * j, 0.01 * h], { mirror: true, blend: 0.035 * h, color: light });
+    if (long) skin.limb('head', [H(0, 0.03, -0.18), H(0, -0.02, -0.25), H(0, -0.085, -0.305), H(0, -0.135, -0.3)], [0.022, 0.034, 0.046, 0.03].map((v) => v * h), { blend: 0.03 * h, color: light }).blob('head', H(0.03, -0.078, -0.262), [0.024 * h, 0.02 * h, 0.026 * h], { mirror: true, ...fine, color: light });
+    else skin.limb('head', [H(0, 0.03, -0.185), H(0, -0.018, -0.2 - n * 0.014), H(0, -0.05, -0.207 - n * 0.022)], [0.012, 0.0135 + n * 0.004, 0.017 + n * 0.009].map((v) => v * h), { blend: 0.028 * h, color: light })
+      .blob('head', H(0.02 * n ** 0.5, -0.058, -0.198 - n * 0.014), [0.0145 * n ** 0.5 * h, 0.013 * h, 0.018 * h], { mirror: true, blend: 0.014 * h, color: light })
+      .blob('head', H(0.01 * n ** 0.5, -0.073, -0.206 - n * 0.018), [0.006 * n ** 0.5 * h, 0.006 * h, 0.009 * h], { cut: true, mirror: true, blend: 0.006 * h });
+    // Lips, with the line of the mouth between them
+    const m = MOUTH.map(([a, b, c]) => H(a * j, b, c)), to2 = (dy, dz) => m.map(([a, b, c]) => [a, b + dy * h, c + dz * h]);
+    skin.limb('head', to2(0.009, 0.006), [0.005, 0.011, 0.012, 0.011, 0.005].map((v) => v * h), { blend: 0.014 * h, color: lip }).limb('head', to2(-0.0125, 0.007), [0.005, 0.013, 0.015, 0.013, 0.005].map((v) => v * h * mix(1, j, 0.7)), { blend: 0.014 * h, color: lip })
+      .limb('head', to2(0, -0.014), [0.003, 0.0045, 0.005, 0.0045, 0.003].map((v) => v * h), { cut: true, blend: 0.006 * h });
   } else if (p.head === 'muzzle') {
     const [l, w, tall, drop] = p.snout;
-    skin.blob('head', H(0, 0.025, 0.005), [0.195 * h, 0.178 * h, 0.19 * h], { top: light })
-      .blob('head', H(0.1, -0.06, -0.055), [0.09 * h, 0.085 * h, 0.09 * h], { mirror: true })
-      .limb('head', [H(0, -0.03, -0.08), H(0, -0.045 - drop, -0.17 - l * 0.45), H(0, -0.05 - drop * 1.4, -0.185 - l)], [0.125 * h, 0.088 * h * mix(1, w, 0.8), 0.062 * h * w * mix(1, tall, 0.5)], { blend: 0.07 })
-      .limb('head', [H(0, -0.11, -0.06), H(0, -0.115 - drop, -0.15 - l * 0.45), H(0, -0.108 - drop * 1.3, -0.165 - l * 0.9)], [0.09 * h, 0.058 * h * w, 0.036 * h * w], { blend: 0.03, color: p.pale })
-      .limb('head', [H(0.05, 0.075, -0.165), H(0.105, 0.095, -0.13), H(0.15, 0.07, -0.06)], [0.022 * h, 0.03 * h, 0.02 * h], { mirror: true, blend: 0.045, top: light })
-      .blob('head', H(0.095, 0.02, -0.165), 0.046 * h, { cut: true, mirror: true, blend: 0.03 });
-    if (furry && !p.slit) skin.blob('head', H(0.165, -0.075, 0.0), [0.055 * h, 0.075 * h, 0.06 * h], { mirror: true, blend: 0.05 });
+    skin.blob('head', H(0, 0.04, 0.012), [0.196 * h, 0.178 * h, 0.19 * h], { top: light })
+      .blob('head', H(0.102, -0.05, -0.05), [0.088 * h, 0.082 * h, 0.09 * h], { mirror: true })
+      .limb('head', [H(0, -0.012, -0.09), H(0, -0.036 - drop, -0.17 - l * 0.45), H(0, -0.046 - drop * 1.4, -0.185 - l)], [0.105 * h, 0.076 * h * mix(1, w, 0.8), 0.056 * h * w * mix(1, tall, 0.5)], { blend: 0.06 * h })
+      // Two round cheeks under the nose, and the chin
+      .blob('head', H(0.036 * w, -0.062 - drop * 1.3, -0.182 - l), [0.044 * h * w, 0.036 * h, 0.046 * h], { mirror: true, blend: 0.018 * h, color: p.pale })
+      .limb('head', [H(0, -0.1, -0.06), H(0, -0.112 - drop, -0.14 - l * 0.45), H(0, -0.106 - drop * 1.3, -0.166 - l * 0.9)], [0.085 * h, 0.054 * h * w, 0.032 * h * w], { blend: 0.022 * h, color: p.pale });
+    socket(p.slit ? 1.0 : 0.96, p.slit ? 0.72 : 0.78, p.slit ? 0.22 : 0.1);
+    skin.limb('head', [H(0.04, 0.094, -0.168), H(0.098, 0.118, -0.14), H(0.15, 0.09, -0.07)], [0.014 * h, 0.02 * h, 0.012 * h], { mirror: true, blend: 0.035 * h, top: light });
+    if (['bear', 'bull', 'mouse', 'rabbit'].includes(name)) skin.blob('head', H(0.13, -0.065, -0.05), [0.068 * h, 0.068 * h, 0.07 * h], { mirror: true, blend: 0.05 * h });
+    else if (furry) for (const [y, z, r, out, fall] of [[-0.035, -0.02, 0.046, 0.075, 0.03], [-0.085, -0.03, 0.046, 0.075, 0.055], [-0.13, -0.045, 0.04, 0.05, 0.06]]) skin.limb('head', [H(0.13, y, z), H(0.175, y - fall * 0.4, z + 0.012), H(0.165 + out, y - fall, z + 0.045)], [r * h, r * 0.72 * h, 0.006 * h], { mirror: true, blend: 0.022 * h }); // tufts of fur
   } else if (p.head === 'frog') {
-    skin.blob('head', H(0, -0.01, 0.0), [0.255 * h, 0.15 * h, 0.21 * h], { top: light }).blob('head', H(0, -0.085, -0.03), [0.235 * h, 0.095 * h, 0.195 * h], { color: p.pale, blend: 0.04 })
-      .blob('head', H(0.118, 0.115, -0.06), 0.082 * h, { mirror: true, blend: 0.05, top: light }).blob('head', H(0.13, 0.13, -0.135), 0.05 * h, { cut: true, mirror: true, blend: 0.03 });
+    skin.blob('head', H(0, -0.005, 0.0), [0.25 * h, 0.15 * h, 0.21 * h], { top: light }).blob('head', H(0, -0.088, -0.03), [0.232 * h, 0.092 * h, 0.195 * h], { color: p.pale, blend: 0.025 * h }).blob('head', H(eye.x, eye.y, eye.z + 0.035), 0.084 * h, { mirror: true, blend: 0.05 * h, top: light });
+    socket(1, 0.84, 0);
   } else {
-    skin.blob('head', H(0, 0.03, 0.0), [0.185 * h, 0.185 * h, 0.19 * h], { top: light }).blob('head', H(0, -0.07, -0.03), [0.15 * h, 0.12 * h, 0.15 * h]).limb('head', [H(0.04, 0.075, -0.17), H(0.1, 0.095, -0.14), H(0.15, 0.08, -0.07)], [0.018 * h, 0.026 * h, 0.016 * h], { mirror: true, blend: 0.04 }).blob('head', H(0.09, 0.025, -0.17), 0.045 * h, { cut: true, mirror: true, blend: 0.03 });
+    skin.blob('head', H(0, 0.03, 0.0), [0.185 * h, 0.185 * h, 0.19 * h], { top: light }).blob('head', H(0, -0.07, -0.03), [0.15 * h, 0.12 * h, 0.15 * h]);
+    socket(1, 0.76, 0.18); skin.limb('head', [H(0.035, 0.082, -0.175), H(0.1, 0.112, -0.15), H(0.16, 0.1, -0.07)], [0.016 * h, 0.022 * h, 0.01 * h], { mirror: true, blend: 0.03 * h });
+    for (const [y, z] of [[-0.1, 0.02], [-0.14, -0.02]]) skin.limb('head', [H(0.1, y, z), H(0.15, y - 0.04, z + 0.02), H(0.18, y - 0.1, z + 0.05)], [0.045 * h, 0.03 * h, 0.004 * h], { mirror: true, blend: 0.02 * h });
   }
-  fist(clay, skin, 'handR', W, [0.7, -0.71], 0.05 * mix(1, at, 0.75));
+  if (furry) for (const [q, y, r] of [[0.045, sh + 0.015, 0.05], [-0.045, sh + 0.01, 0.05], [0, sh - 0.005, 0.055], [0.03, sh - 0.045, 0.046], [-0.03, sh - 0.05, 0.046]]) skin.limb('chest', [[q * 0.8, y + 0.02, -0.06 * tt], [q * 1.1, y - 0.03, -0.1 * tt - 0.012], [q * 1.5, y - 0.085, -0.108 * tt - 0.024]], [r, r * 0.72, 0.006], { blend: 0.016, color: p.pale });
+  const ruff = skin.shapes.length, hand = 0.056 * mix(1, at, 0.75);
+  fist(clay, skin, 'handR', W, [0.7, -0.71], hand);
+  skin.fine = [{ box: [-0.5, 0.5, f.neck + 0.045, 9, -0.9, 0.9], cell: 0.0112 * h }, ...[1, -1].map((s) => ({ box: [s > 0 ? W[0] - 0.02 : -9, s > 0 ? 9 : 0.02 - W[0], W[1] - 0.24, W[1] + 0.012, -0.24, 0.2], cell: 0.0098 }))];
 
   // Trousers are of leather, so that only the clothes above take the chosen colour.
-  const all = skin.shapes.map((_, i) => i), waist = hips + 0.075, torn = (a, b) => Math.sin(a * 55 + b * 48) * 0.006, short = p.feet !== 'boot';
-  clay.layer({ color: '#54433f', top: '#6b5650', grain: 'leather', blend: 0.05, inside: (q, y, z) => Math.max(y - waist, L * (short ? 0.5 : 0.36) + 0.02 + torn(q, z) - y) })
-    .blob('hips', [0, hips, 0], [0.172 * t, 0.13, 0.158 * t]).limb(['hips', 'legR', 'legR', 'shinR'], [[lx * 0.72, hips, 0], [lx, L * 0.86, 0], [lx + 0.012, L * 0.52 + 0.03, -0.033], [lx + 0.012, L * 0.3, -0.01]], [0.104, 0.112, 0.092, 0.084].map((v) => v * mix(1, lt, 0.9)), { mirror: true });
-  if (p.feet === 'boot') clay.layer({ color: '#4d3222', top: '#7a5236', grain: 'leather', blend: 0.04 }).limb(['shinR', 'shinR', 'footR'], [[x - 0.002, L * 0.42 + 0.02, -0.022], [x - 0.002, L * 0.25 + 0.02, -0.002], [x, 0.09, 0.018]], [0.08 * k, 0.068 * k, 0.062 * k], { mirror: true }).limb('footR', [[x, 0.062, 0.035], [x + 0.004, 0.058, -0.06], [x + 0.01, 0.052, -0.14]], [0.06 * k, 0.062 * k, 0.056 * k], { mirror: true }).limb('shinR', [[x - 0.002, L * 0.43 + 0.03, -0.022], [x - 0.002, L * 0.4 + 0.02, -0.02]], [0.09 * k, 0.088 * k], { mirror: true, color: '#8a6040', blend: 0.012 });
+  const all = skin.shapes.map((_, i) => i), waist = hips + 0.075, short = p.feet !== 'boot', cuffed = L * (short ? 0.5 : 0.34) + 0.02;
+  const trousers = clay.layer({ color: '#5a4740', top: '#6f5950', grain: 'leather', blend: 0.05, inside: (q, y) => Math.max(y - waist, cuffed - y) })
+    .blob('hips', [0, hips, 0], [0.158 * t, 0.12, 0.146 * t]).limb(['hips', 'legR', 'legR', 'shinR'], [[lx * 0.72, hips, 0], [lx, L * 0.86, 0], [lx + 0.012, L * 0.52 + 0.03, -0.033], [lx + 0.012, L * 0.3, -0.01]], [0.096, 0.103, 0.088, 0.085].map((v) => v * l1), { mirror: true });
+  if (short) trousers.limb('shinR', loop((a) => [x - 0.002 + Math.sin(a) * 0.087 * l1, cuffed + 0.012, -0.026 - Math.cos(a) * 0.087 * l1], 14), 0.016, { per: 1, mirror: true, blend: 0.012, color: '#8a6a48' });
+  if (p.feet === 'boot') {
+    const top = L * 0.43 + 0.03;
+    clay.layer({ color: '#56382a', top: '#7a5236', grain: 'leather', blend: 0.035, edge: 0.01, inside: (q, y) => 0.014 - y }).limb(['shinR', 'shinR', 'footR'], [[x - 0.002, top, -0.016], [x - 0.002, L * 0.25 + 0.02, 0.006], [x, 0.09, 0.022]], [0.077 * k, 0.07 * k, 0.058 * k], { mirror: true }).limb('footR', [[x, 0.064, 0.036], [x + 0.004, 0.068, -0.05], [x + 0.01, 0.05, -0.145]], [0.056 * k, 0.062 * k, 0.056 * k], { mirror: true })
+      .limb('shinR', [[x - 0.002, top + 0.008, -0.016], [x - 0.002, top - 0.04, -0.014]], [0.088 * k, 0.092 * k], { mirror: true, color: '#94694a', blend: 0.008 })
+      .limb('shinR', loop((a) => [x + Math.sin(a) * 0.066 * k, 0.118 + Math.cos(a) * 0.012, 0.012 - Math.cos(a) * 0.07 * k], 14), 0.013, { per: 1, mirror: true, blend: 0.006, color: '#3a2519' });
+    clay.layer({ color: '#2e1e17', grain: 'leather', blend: 0.03, edge: 0.008, inside: (q, y) => Math.max(y - 0.026, -y) }).limb('footR', [[x, 0.02, 0.05], [x + 0.004, 0.02, -0.05], [x + 0.01, 0.02, -0.148]], [0.062 * k, 0.058 * k, 0.066 * k], { mirror: true });
+  }
   if (p.feet === 'hoof') clay.layer({ color: '#3a2c28', top: '#5a463c', grain: 'skin', blend: 0.02 }).limb('footR', [[x, 0.1, 0.01], [x, 0.04, -0.045]], [0.05 * k, 0.078 * k], { mirror: true, flat: 1.05 }).blob('footR', [x, 0.03, -0.14], [0.008, 0.07, 0.06], { cut: true, mirror: true, blend: 0.01 });
 
-  const cloth = '#5a78a8', folds = (rows, options) => clay.layer({ color: cloth, grain: 'cloth' }).drape(rows, { thick: 0.0175, z: 0.004, bones: (q, y) => { const v = smooth(hips, L * 0.35, y) * smooth(0.02, 0.14, Math.abs(q)) * 0.55; return [['hips', 1 - v], [q > 0 ? 'legR' : 'legL', v]]; }, ...options });
-  const notHead = all.filter((i) => i >= head || (i >= legs && i < head)), noArms = all.filter((i) => i >= trunk), neckline = sh + 0.052;
+  // ---- Clothes. What is of cloth takes the colour that was chosen; linen, leather and gold keep theirs.
+  const cloth = '#5a78a8', swing = (q, y) => { const v = smooth(hips + 0.03, hips - 0.13, y) * smooth(0.0, 0.1, Math.abs(q)) * 0.86; return [['hips', 1 - v], [q > 0 ? 'legR' : 'legL', v]]; };
+  const trim = (o = {}) => clay.layer({ color: '#d9a94e', top: '#ecc878', grain: 'gold', blend: 0.01, cell: 0.0092, ...o });
+  /** A skirt with folds, and a border sewn along its edge. gap: how wide it is open in front, as an angle that may grow downwards. */
+  const skirt = (rows, { folds, deep, hem = () => 0, gap = null, border = 0.0205, edge = {} }) => {
+    clay.layer({ color: cloth, grain: 'cloth', edge: 0.008 }).drape(rows, { thick: 0.0175, z: 0.004, bones: swing, folds, deep, hem, open: gap && ((a, y) => (gap(y) - Math.abs(a)) * 0.2) });
+    const top = rows[0][0], bottom = rows.at(-1)[0];
+    const point = (a, y) => { let i = 0; while (i < rows.length - 2 && y < rows[i + 1][0]) i++; const [ya, xa, za] = rows[i], [yb, xb, zb] = rows[i + 1], q = Math.min(1, Math.max(0, (ya - y) / (ya - yb))), down = Math.min(1, Math.max(0, (top - y) / (top - bottom))), fold = 1 + (Math.cos(a * folds) * 0.7 + Math.cos(a * folds * 0.5 + 1.3) * 0.5) * (deep / 0.3) * down, r = 1 / Math.hypot(Math.sin(a) / (mix(xa, xb, q) * fold), Math.cos(a) / (mix(za, zb, q) * fold)); return [Math.sin(a) * r, y, 0.004 - Math.cos(a) * r]; };
+    if (!border) return point;
+    const path = [], low = bottom + 0.012, g0 = gap ? gap(low) : 0;
+    if (gap) for (let i = 0; i < 9; i++) { const y = mix(top - 0.02, low + hem(g0), i / 9); path.push(point(gap(y), y)); }
+    for (let i = 0; i <= 56; i++) { const a = mix(g0, Math.PI * 2 - g0, i / 56); path.push(point(a > Math.PI ? a - Math.PI * 2 : a, low + hem(a > Math.PI ? a - Math.PI * 2 : a))); }
+    if (gap) for (let i = 8; i >= 0; i--) { const y = mix(top - 0.02, low + hem(-g0), i / 9); path.push(point(-gap(y), y)); }
+    trim(edge).limb(swing, path, path.map(() => border), { per: 1 });
+    return point;
+  };
+  const notHead = all.filter((i) => i >= head && i < ruff || i >= ruff || (i >= legs && i < head)), noArms = all.filter((i) => i >= trunk), throat = 0.094 * tt + 0.004, /** Above 0 where a garment is open for the neck. dip: how far down in front. */ bare = (q, y, z, dip = 0) => Math.min(y - sh - 0.005 + dip * smooth(0, -0.06, z) * smooth(throat, 0, Math.abs(q)), throat - Math.hypot(q, (z - 0.012) / (z < 0 ? 1 + dip * 4 : 1)));
+  const cuffAt = (layer, a, b, q, r, size, o = {}) => { const c = along(a, b, q, mix(a[2], b[2], q)), d = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(...d), u = [-d[1] / n, d[0] / n]; layer.limb(o.bone ?? 'foreR', loop((v) => [c[0] + u[0] * Math.sin(v) * r, c[1] + u[1] * Math.sin(v) * r, c[2] - Math.cos(v) * r], 16), size, { per: 1, mirror: true, blend: 0.008 }); };
+  /** A rolled collar round the neck. dip: how far it comes down in front. */
+  const collar = (o, r, dip, gap = 0, lift = 0, wide = 0.01) => { const l = clay.layer({ grain: 'cloth', color: cloth, blend: 0.02, cell: 0.0125, ...o }), pts = []; for (let i = 0; i <= 18; i++) { const a = mix(gap, Math.PI * 2 - gap, i / 18), front = (Math.cos(a) + 1) / 2; pts.push([Math.sin(a) * (throat + wide), sh + 0.07 + lift - front * dip - front ** 6 * dip * 0.6 + (1 - front) * 0.012, 0.012 - Math.cos(a) * (throat + wide + front ** 3 * dip * 0.5)]); } l.limb('chest', pts, pts.map(() => r), { per: 1 }); return l; };
+  const bracer = (color = '#6b4329') => { const l = clay.layer({ color, top: mixed(color, '#c89a68', 0.3), grain: 'leather', blend: 0.01, edge: 0.008 }).limb('foreR', [along(E, W, 0.34, 0.032), along(E, W, 0.9, 0.008)], [0.06 * a1 + 0.004, 0.046 * a1 + 0.003], { mirror: true, flat: 1 }); cuffAt(trim(), E, W, 0.36, 0.061 * a1 + 0.002, 0.0095); cuffAt(trim(), E, W, 0.9, 0.046 * a1 + 0.002, 0.009); return l; };
+  const belted = (y, r, color = '#4a2d1d') => clay.layer({ color, top: mixed(color, '#b88858', 0.28), grain: 'leather', blend: 0.01, edge: 0.008, cell: 0.0125 }).drape([[y + 0.034, r, r * 0.93], [y - 0.034, r + 0.004, r * 0.93 + 0.004]], { bones: () => [['hips', 1]], thick: 0.016 });
   if (p.wear === 'tunic' || p.wear === 'plate') {
-    const sleeve = mix(E[1], S[1], 0.12);
-    clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(y - neckline - (z < 0 ? -0.03 * smooth(0.09, 0, Math.abs(q)) : 0.01), waist - 0.03 - y, Math.abs(q) > S[0] + 0.04 ? sleeve + (Math.abs(q) - S[0]) * 0.55 - 0.08 - y : -1) }).over(skin, 0.021, notHead);
-    folds([[waist, 0.176 * t + 0.008, 0.162 * t + 0.008], [hips - 0.04, 0.2 * t + 0.012, 0.19 * t + 0.012], [L * 0.62, 0.235 * t + 0.015, 0.225 * t + 0.02]], { folds: 8, deep: 0.026, hem: (a) => 0.018 * Math.abs(Math.sin(a * 4)), open: p.wear === 'plate' ? null : (a) => (0.1 - Math.abs(Math.abs(a) - 1.5)) * 0.2 });
+    const sleeve = along(S, E, 0.74, 0), u = [E[0] - S[0], E[1] - S[1]], n = Math.hypot(...u), past = (q, y) => ((Math.abs(q) - sleeve[0]) * u[0] + (y - sleeve[1]) * u[1]) / n;
+    clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(bare(q, y, z, 0.07), waist - 0.04 - y, Math.abs(q) > S[0] ? past(q, y) : -1) }).over(skin, 0.02, notHead).limb('armR', [along(S, E, 0.3, 0.012), along(S, E, 0.8, 0.028)], [0.066 * a1 + 0.012, 0.074 * a1 + 0.016], { mirror: true });
+    cuffAt(trim(), S, [E[0], E[1], 0.04], 0.72, 0.073 * a1 + 0.016, 0.011, { bone: 'armR' });
+    collar({ grain: 'linen', color: '#e6dac0' }, 0.022, 0.034, 0.26, 0.012, 0.014);
+    skirt([[waist, 0.158 * t + 0.01, 0.147 * t + 0.01], [hips - 0.04, 0.2 * t + 0.012, 0.19 * t + 0.012], [L * 0.62, 0.238 * t + 0.015, 0.228 * t + 0.02]], { folds: 8, deep: 0.03, hem: (a) => 0.008 * Math.cos(a * 2) });
+    bracer(p.wear === 'plate' ? '#4a3a34' : undefined); belted(hips + 0.05, 0.166 * t + 0.02);
   } else if (p.wear === 'vest') {
-    clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(y - neckline, waist - 0.05 - y, z < 0 ? 0.045 + (sh - y) * 0.12 - Math.abs(q) : -1) }).over(skin, 0.024, noArms);
-    folds([[waist - 0.02, 0.178 * t + 0.008, 0.162 * t + 0.008], [hips - 0.03, 0.2 * t + 0.01, 0.19 * t + 0.01], [L * 0.7, 0.222 * t + 0.012, 0.215 * t + 0.015]], { folds: 7, deep: 0.02, open: (a) => (0.55 - Math.abs(a)) * 0.2, hem: (a) => 0.03 * Math.abs(Math.sin(a * 5)) });
+    const open = (y) => 0.05 + (sh - y) * 0.1, over = 0.024;
+    clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(bare(q, y, z), waist - 0.05 - y, y - sh - (Math.hypot(q, z) > throat + 0.022 ? 0.045 + 0.07 * tt : 0.066), z < 0 ? open(y) - Math.abs(q) : -1) }).over(skin, over, noArms);
+    const on = (s) => Array.from({ length: 9 }, (_, i) => { const y = mix(sh + 0.03, waist - 0.02, i / 8); return Clay.onto(skin, [s * (open(y) + 0.006), y, -0.6], [0, 0, 1], over + 0.002); });
+    for (const s of [1, -1]) { const q = on(s); trim().limb((_, y) => (y > hips + deep * 0.4 ? [['chest', 1]] : [['hips', 1]]), q, q.map(() => 0.0115), { per: 2 }); for (const i of [2, 4, 6]) trim({ blend: 0.004 }).blob('chest', [q[i][0] + s * 0.03, q[i][1], q[i][2] - 0.002], [0.013, 0.013, 0.011]); }
+    collar({}, 0.024, 0.02, 0.62, 0.002);
+    skirt([[waist - 0.02, 0.16 * t + 0.01, 0.149 * t + 0.01], [hips - 0.03, 0.2 * t + 0.01, 0.19 * t + 0.01], [L * 0.7, 0.226 * t + 0.012, 0.218 * t + 0.015]], { folds: 7, deep: 0.022, gap: (y) => 0.5 + (hips - y) * 0.6, hem: (a) => 0.02 * smooth(1.4, 0.5, Math.abs(a)) });
+    bracer(); belted(hips + 0.05, 0.166 * t + 0.02);
   } else if (p.wear === 'robe') {
-    const cuff = mix(W[1], E[1], 0.3);
-    const robe = clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(y - neckline - 0.012, waist - 0.03 - y, Math.abs(q) > E[0] ? cuff - y - (Math.abs(q) - W[0]) * 0.4 : -1) });
-    robe.over(skin, 0.02, notHead).limb('foreR', [[mix(E[0], W[0], 0.25), mix(E[1], W[1], 0.25), 0.03], [mix(E[0], W[0], 0.8), mix(E[1], W[1], 0.8), 0.01]], [0.07 * at + 0.004, 0.09 * at], { mirror: true });
-    folds([[waist, 0.172 * t + 0.008, 0.158 * t + 0.008], [hips - 0.05, 0.198 * t + 0.01, 0.19 * t + 0.01], [L * 0.22 + 0.02, 0.265 * t + 0.02, 0.265 * t + 0.03]], { folds: 9, deep: 0.036, hem: (a) => 0.012 * Math.abs(Math.sin(a * 6)), open: (a, y) => (0.05 + (hips - y) * 0.75 - Math.abs(a)) * 0.2 });
-    // A sash and a hood that hangs down the back
-    const hood = clay.layer({ color: '#d8c8a4', grain: 'cloth', blend: 0.045 });
-    for (let i = 0; i < 9; i++) { const at2 = (v) => [Math.sin(v) * 0.13 * mix(1, t, 0.5), sh + 0.052 - Math.cos(v) * 0.032, -Math.cos(v) * 0.115 + 0.015], a = 0.35 + (i / 9) * 5.58, b = 0.35 + ((i + 1) / 9) * 5.58; hood.limb('chest', [at2(a), at2((a + b) / 2), at2(b)], [0.032, 0.038, 0.032], { blend: 0.02 }); }
+    const cuff = along(E, W, 0.76, 0), u = [W[0] - E[0], W[1] - E[1]], n = Math.hypot(...u), past = (q, y) => ((Math.abs(q) - cuff[0]) * u[0] + (y - cuff[1]) * u[1]) / n;
+    clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(bare(q, y, z), waist - 0.04 - y, Math.abs(q) > E[0] ? past(q, y) : -1) }).over(skin, 0.02, notHead)
+      .limb('foreR', [along(E, W, 0.05, 0.034), along(E, W, 0.5, 0.024), along(E, W, 0.86, 0.012)], [0.062 * a1, 0.074 * a1 + 0.004, 0.092 * a1 + 0.006], { mirror: true });
+    cuffAt(trim(), [E[0], E[1], 0.036], [W[0], W[1], 0.006], 0.75, 0.087 * a1 + 0.006, 0.0125);
+    skirt([[waist, 0.157 * t + 0.01, 0.146 * t + 0.01], [hips - 0.05, 0.196 * t + 0.01, 0.188 * t + 0.01], [L * 0.24 + 0.02, 0.262 * t + 0.02, 0.262 * t + 0.03]], { folds: 9, deep: 0.036, gap: (y) => 0.1 + (hips + 0.06 - y) * 0.7, border: 0.021 });
+    skirt([[waist, 0.15 * t + 0.006, 0.139 * t + 0.006], [hips - 0.05, 0.184 * t + 0.004, 0.176 * t + 0.004], [L * 0.34 + 0.02, 0.235 * t + 0.01, 0.235 * t + 0.012]], { folds: 11, deep: 0.026, border: 0 }); clay.layers.at(-1).grain = 'linen'; clay.layers.at(-1).shapes.forEach((s) => s.low.set('#dccfb2'));
+    // A cowl round the neck, and the hood that hangs down the back
+    collar({ blend: 0.03 }, 0.034, 0.032).limb('chest', [[0, sh + 0.075, 0.09 * tt], [0, sh + 0.02, 0.135 * tt], [0, sh - 0.08, 0.14 * tt]], [0.05, 0.062, 0.022], { blend: 0.05 });
+    const front = [0, 0.33, 0.66, 1].map((i) => Clay.onto(skin, [0, mix(sh + 0.01, hips + 0.08, i), -0.6], [0, 0, 1], 0.022)); trim().limb((_, y) => (y > hips + deep * 0.4 ? [['chest', 1]] : [['hips', 1]]), front, front.map(() => 0.012), { per: 3 });
+    belted(hips + 0.05, 0.166 * t + 0.02, '#6a4a2c');
   } else {
-    // A kilt, and a strap across the chest (see the kits)
-    folds([[waist + 0.01, 0.18 * t + 0.008, 0.165 * t + 0.008], [hips - 0.04, 0.205 * t + 0.012, 0.195 * t + 0.012], [L * 0.52, 0.24 * t + 0.018, 0.235 * t + 0.02]], { folds: 10, deep: 0.03, hem: (a) => 0.045 * Math.abs(Math.sin(a * 7.5)) + 0.02 * Math.abs(Math.sin(a * 17)) });
-    clay.layer({ color: cloth, grain: 'cloth', blend: 0.012 }).limb('foreR', [[mix(E[0], W[0], 0.3), mix(E[1], W[1], 0.3), 0.034], [mix(E[0], W[0], 0.75), mix(E[1], W[1], 0.75), 0.012]], [0.062 * at + 0.004, 0.052 * at + 0.004], { mirror: true });
+    // A kilt under a broad belt, fur over the shoulders, and a strap across the chest (see the kits)
+    skirt([[waist - 0.01, 0.16 * t + 0.01, 0.149 * t + 0.01], [hips - 0.04, 0.205 * t + 0.012, 0.195 * t + 0.012], [L * 0.54, 0.244 * t + 0.018, 0.238 * t + 0.02]], { folds: 10, deep: 0.032, hem: (a) => 0.03 * Math.abs(Math.sin(a * 2.5)), edge: { grain: 'leather', color: '#8a6238', top: '#a87c4c' } });
+    belted(hips + 0.05, 0.167 * t + 0.02, '#4a2d1d'); bracer('#5a3a26');
+    if (furry) { const l = collar({ blend: 0.02 }, 0.036, 0.075, 0, -0.012, 0.03); for (const [q, d] of [[0.03, 0.2], [0.075, 0.15]]) l.limb('chest', [[q * 0.6, sh - 0.035, -0.15 * tt - 0.012], [q, sh - 0.1, -0.165 * tt - 0.01], [q * 1.3, sh - d, -0.16 * tt - 0.014]], [0.026, 0.03, 0.02], { flat: 0.55, blend: 0.01 }); } else {
+    const mantle = clay.layer({ color: '#8f7558', top: '#c4ab86', grain: 'hair', blend: 0.014 }), rand = (i) => noise(i * 3.7 + 9, 4.4, 7.1);
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 17; i++) { const a = ((i + ring * 0.5) / 17) * Math.PI * 2 + 0.2, side = Math.abs(Math.sin(a)), r0 = [mix(0.085 * tt, sw * 0.86, side * 0.55 + ring * 0.2), 0.085 * tt + ring * 0.016], r1 = [mix(0.12 * tt, sw * 1.1, side * 0.75 + ring * 0.16), 0.125 * tt + 0.02 + ring * 0.012], fall = 0.07 + rand(i + ring * 31) * 0.035, y = sh + 0.064 - ring * 0.022;
+      mantle.limb('chest', [[Math.sin(a) * r0[0], y, 0.012 - Math.cos(a) * r0[1]], [Math.sin(a) * mix(r0[0], r1[0], 0.6), y - fall * 0.3, 0.012 - Math.cos(a) * mix(r0[1], r1[1], 0.7)], [Math.sin(a) * r1[0], y - fall, 0.012 - Math.cos(a) * r1[1]]], [0.03, 0.03, 0.005], { per: 2 }); }
+    }
   }
-  return { ...f, clay, skin, H };
+  return { ...f, clay, skin, H, eye };
 }
+/** Points of a closed line: where(angle). */
+const loop = (where, n) => Array.from({ length: n + 1 }, (_, i) => where((i / n) * Math.PI * 2));
+/** The corners and middle of a mouth that smiles a little, from left to right. */
+const MOUTH = [[-0.07, -0.108, -0.176], [-0.036, -0.121, -0.198], [0, -0.124, -0.205], [0.036, -0.121, -0.198], [0.07, -0.108, -0.176]];
+/** Where the eyes are, in sizes of the head: a little larger than life. */
+const eyeOf = (p) => ({ round: { x: 0.083, y: 0.006, z: -0.146, size: 0.06, turn: 0.24 }, muzzle: { x: 0.088, y: 0.042, z: -0.14, size: 0.058, turn: 0.38 }, frog: { x: 0.122, y: 0.125, z: -0.1, size: 0.068, turn: 0.3 }, beak: { x: 0.09, y: 0.035, z: -0.132, size: 0.06, turn: 0.45 } })[p.head];
 
 // ---------------------------------------------------------------- Parts for everyone
 
@@ -214,12 +294,12 @@ const PIECES = {
     feathers: { grain: 'hair', shape: (l) => { for (const [x, d] of [[0, 0.03], [0.07, 0.015], [-0.07, 0.015], [0.13, -0.01], [-0.13, -0.01]]) l.limb(['tail1', 'tail1', 'tail2'], [[x * 0.3, 0.0 + d, 0.12], [x * 0.8, -0.09 + d, 0.27], [x * 1.25, -0.2 + d, 0.44]], [0.036, 0.052, 0.02], { flat: 0.4, blend: 0.012 }); } },
   },
   hair: {
-    short: (l) => cap(l).limb('head', [[-0.12, 0.15, -0.14], [0, 0.185, -0.165], [0.13, 0.14, -0.14]], [0.04, 0.05, 0.03]).limb('head', [[0.19, 0.06, -0.06], [0.2, -0.03, -0.03]], [0.035, 0.018], { mirror: true }),
-    long: (l) => cap(l).limb('head', [[0.02, 0.2, -0.13], [0.11, 0.15, -0.155], [0.18, 0.04, -0.12]], [0.035, 0.04, 0.02], { mirror: true }).limb('head', [[0.17, 0.08, 0.0], [0.205, -0.08, 0.02], [0.17, -0.24, 0.05], [0.13, -0.38, 0.09]], [0.06, 0.062, 0.055, 0.012], { mirror: true }).limb('head', [[0, 0.08, 0.14], [0, -0.1, 0.18], [0, -0.28, 0.17], [0, -0.44, 0.16]], [0.12, 0.13, 0.1, 0.02], { flat: 0.6 }),
-    swept: (l) => cap(l).limb('head', [[0.0, 0.17, -0.15], [0.0, 0.25, -0.06], [0.0, 0.24, 0.12], [0, 0.16, 0.26]], [0.05, 0.07, 0.07, 0.01]).limb('head', [[0.09, 0.17, -0.12], [0.12, 0.22, 0.02], [0.13, 0.15, 0.2]], [0.045, 0.055, 0.008], { mirror: true }),
+    short: (l) => { cap(l, 0.96); lock(l, [-0.1, 0.19, -0.09], [-0.02, 0.2, -0.19], [0.075, 0.135, -0.205], 0.05); lock(l, [-0.03, 0.215, -0.08], [0.07, 0.205, -0.17], [0.155, 0.11, -0.155], 0.052); lock(l, [-0.1, 0.18, -0.08], [-0.15, 0.16, -0.14], [-0.155, 0.09, -0.14], 0.044); sides(l, 0.06, -0.02, 0.016); nape(l, -0.1, 6); crown(l, 7, 0.04); },
+    long: (l) => { cap(l); for (const s of [1, -1]) { lock(l, [s * 0.01, 0.22, -0.09], [s * 0.1, 0.18, -0.175], [s * 0.185, 0.02, -0.135], 0.05); lock(l, [s * 0.16, 0.12, -0.05], [s * 0.215, -0.06, -0.05], [s * 0.15, -0.3, -0.06], 0.058, 0.9); lock(l, [s * 0.18, 0.08, 0.04], [s * 0.225, -0.12, 0.04], [s * 0.185, -0.38, 0.05], 0.062, 1); lock(l, [s * 0.13, 0.06, 0.13], [s * 0.15, -0.16, 0.15], [s * 0.13, -0.42, 0.13], 0.07, 1); lock(l, [s * 0.05, 0.06, 0.18], [s * 0.055, -0.18, 0.2], [s * 0.03, -0.46, 0.17], 0.07, 1); } crown(l, 7, 0.036); },
+    swept: (l) => { cap(l); for (const [x, up, far] of [[0, 0.285, 0.33], [0.06, 0.27, 0.3], [-0.06, 0.27, 0.3], [0.115, 0.235, 0.26], [-0.115, 0.235, 0.26]]) lock(l, [x * 0.9, 0.16, -0.155], [x * 1.1, up, -0.03], [x * 1.3, 0.17 - Math.abs(x) * 0.3, far], 0.052, 0.8); sides(l, 0.08, -0.03, 0.05); nape(l, -0.14, 6); },
     mohawk: (l) => { for (let i = 0; i < 6; i++) { const a = -0.75 + i * 0.42; l.limb('head', [[0, 0.03 + Math.cos(a) * 0.17, Math.sin(a) * 0.17], [0, 0.03 + Math.cos(a) * 0.29, Math.sin(a) * 0.27 + 0.03], [0, 0.03 + Math.cos(a) * 0.37, Math.sin(a) * 0.35 + 0.08]], [0.05, 0.045, 0.006], { flat: 1, blend: 0.03 }); } },
-    topknot: (l) => cap(l, 0.7).limb('head', [[0, 0.19, 0.06], [0, 0.27, 0.08], [0, 0.32, 0.13]], [0.05, 0.036, 0.05]).limb('head', [[0, 0.32, 0.13], [0, 0.29, 0.24], [0, 0.14, 0.29], [0, 0.0, 0.27]], [0.05, 0.055, 0.045, 0.006]),
-    bun: (l) => cap(l).blob('head', [0, 0.23, 0.12], [0.09, 0.08, 0.085], { blend: 0.02 }).limb('head', [[-0.13, 0.13, -0.14], [0, 0.17, -0.175], [0.13, 0.13, -0.14]], [0.026, 0.036, 0.026]),
+    topknot: (l) => cap(l, 0.84).limb('head', [[0, 0.19, 0.06], [0, 0.27, 0.08], [0, 0.32, 0.13]], [0.07, 0.04, 0.05]).blob('head', [0, 0.215, 0.05], [0.1, 0.05, 0.1]).limb('head', [[0, 0.32, 0.13], [0, 0.29, 0.24], [0, 0.14, 0.29], [0, 0.0, 0.27]], [0.05, 0.055, 0.045, 0.006]),
+    bun: (l) => { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; lock(l, [Math.cos(a) * 0.02, 0.31, 0.12 + Math.sin(a) * 0.02], [Math.cos(a) * 0.085, 0.26, 0.12 + Math.sin(a) * 0.08], [Math.cos(a + 0.9) * 0.03, 0.175, 0.11 + Math.sin(a + 0.9) * 0.03], 0.034, 0.9); } sides(l, 0.05, -0.04, 0.02); crown(l, 7, 0.032); return cap(l).limb('head', [[-0.13, 0.13, -0.14], [0, 0.17, -0.175], [0.13, 0.13, -0.14]], [0.026, 0.036, 0.026]); },
     curls: (l) => { cap(l); for (let i = 0; i < 22; i++) { const a = i * 2.4, y = 0.22 - i * 0.0125, r = Math.sqrt(Math.max(0, 0.05 - (y - 0.03) ** 2)) + 0.015; if (Math.sin(a) * 1 < -0.55 && y < 0.14) continue; l.blob('head', [Math.cos(a) * r, y + 0.03, Math.sin(a) * r + 0.02], 0.058, { blend: 0.018 }); } },
     crest: (l) => { for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.045; l.limb('head', [[x, 0.17, -0.05], [x * 1.4, 0.25 - Math.abs(x) * 0.4, 0.09], [x * 1.9, 0.27 - Math.abs(x), 0.25 - Math.abs(x) * 0.6]], [0.035, 0.036, 0.004], { blend: 0.014 }); } },
   },
@@ -233,6 +313,14 @@ const PIECES = {
 const T6 = ['hips', 'tail1', 'tail2', 'tail3', 'tail4', 'tail4'];
 const cap = (l, k = 1) => l.blob('head', [0, 0.055, 0.025], [0.215, 0.195 * k + 0.012, 0.212]).blob('head', [0, -0.05, -0.17], [0.19, 0.17, 0.13], { cut: true, blend: 0.05 }).blob('head', [0, -0.2, 0], [0.25, 0.13, 0.25], { cut: true, blend: 0.04 });
 
+/** One lock of hair: from its root over a bend to a point. */
+const lock = (l, a, b, c, r, full = 0.72) => l.limb('head', [a, b, c], [r * 0.8, r * full, 0.006], { blend: 0.012, flat: 1 });
+const sides = (l, y, low, z) => { for (const s of [1, -1]) { lock(l, [s * 0.185, y + 0.05, -0.05], [s * 0.212, y - 0.02, -0.07], [s * 0.196, low - 0.05, -0.075], 0.032); lock(l, [s * 0.19, y + 0.04, 0.05], [s * 0.222, y - 0.06, z + 0.05], [s * 0.19, low - 0.11, z + 0.06], 0.042); } };
+/** Ends of hair in the neck. */
+const nape = (l, y, n) => { for (let i = 0; i < n; i++) { const a = mix(-1.15, 1.15, i / (n - 1)); lock(l, [Math.sin(a) * 0.185, 0.02, 0.03 + Math.cos(a) * 0.17], [Math.sin(a) * 0.205, y * 0.5, 0.03 + Math.cos(a) * 0.19], [Math.sin(a) * 0.15, y - 0.06 - (i % 2) * 0.02, 0.03 + Math.cos(a) * 0.17], 0.05); } };
+/** Strands that run from the crown down the sides, so that it is no helmet. */
+const crown = (l, n, r) => { for (let i = 0; i < n; i++) { const a = mix(-2.2, 2.2, i / (n - 1)); lock(l, [Math.sin(a) * 0.03, 0.252, 0.06 + Math.cos(a) * 0.03], [Math.sin(a) * 0.15, 0.195, 0.03 + Math.cos(a) * 0.15], [Math.sin(a) * 0.222, 0.05, 0.02 + Math.cos(a) * 0.2], r, 0.9); } };
+
 const pieces = new Map();
 /** One sculpted part: { clay, geometry }, with the hips or the middle of the head at the origin. */
 function pieceOf(group, name) {
@@ -242,7 +330,7 @@ function pieceOf(group, name) {
   if (!spec) { pieces.set(key, null); return null; }
   const bones = { hips: { at: [0, 0, 0] }, head: { at: [0, 0, 0] } };
   TAIL.forEach((at, i) => { bones[`tail${i + 1}`] = { at, parent: i ? `tail${i}` : 'hips' }; });
-  const clay = new Clay(bones, 0.0155), white = to('#fbf3e6');
+  const clay = new Clay(bones, group === 'tails' ? 0.0155 : 0.0125), white = to('#fbf3e6');
   const layer = clay.layer({ color: spec.color ?? '#8a7a6a', grain: spec.grain ?? 'hair', blend: 0.03, paint: spec.tip ? (p, n, c) => white(c, smooth(spec.tip, spec.tip + 0.08, p.z) * 0.9) : null });
   (spec.shape ?? spec)(layer);
   const piece = { names: clay.names, geometry: bodyOf(key, clay), dyed: !spec.color };
@@ -279,59 +367,65 @@ export function addHead(kit, group, name, { at, h, color }) {
   return kit;
 }
 
+/** Big, clear eyes: a dark rim round the iris, which is lighter below, two glints and a line of lashes. */
+function gaze(kit, { x, y, z, size, turn }, { iris, white = '#fbf7ef', glowing = false, slit = false, round = 0.5, lash = '#2a1a16', open = 0.74, tilt = 0 }) {
+  const out = (d, side = 0) => [x + Math.sin(turn) * d + Math.cos(turn) * side, z - Math.cos(turn) * d + Math.sin(turn) * side], put = (g, color, d, scale, finish, dy = 0, side = 0, top) => { const [px, pz] = out(d, side); kit.add(g, color, { at: [px, y + dy, pz], rot: [0, -turn, 0], scale, finish, mirror: true, top }); };
+  const c = new THREE.Color(iris), rim = `#${c.clone().multiplyScalar(0.28).getHexString()}`, shade = `#${c.clone().multiplyScalar(0.62).getHexString()}`, bright = `#${c.clone().lerp(new THREE.Color('#fff'), 0.3).getHexString()}`;
+  const look = -size * 0.07; // both look at the same place
+  put(ball(24, 16), slit ? iris : white, 0, size, 'gloss');
+  if (!slit) { put(ball(22, 14), rim, size * 0.39, [size * 0.84, size * 0.87, size * 0.635], 'gloss', 0, look); put(ball(22, 14), bright, size * 0.42, [size * 0.74, size * 0.77, size * 0.617], glowing ? 'glow' : 'gloss', 0, look, shade); }
+  put(ball(16, 12), '#120e14', size * (slit ? 0.66 : 0.72), slit ? [size * 0.18, size * 0.74, size * 0.37] : [size * round, size * round * 1.04, size * 0.35], 'gloss', 0, slit ? 0 : look);
+  const [hx, hz] = out(size * 1.0); for (const s of [-1, 1]) { kit.add(ball(10, 8), '#ffffff', { at: [s * hx + size * 0.2, y + size * 0.27, hz], scale: [size * 0.13, size * 0.15, size * 0.07], finish: 'gloss' }); kit.add(ball(8, 6), '#cfdcea', { at: [s * hx - size * 0.2, y - size * 0.24, hz + size * 0.02], scale: [size * 0.07, size * 0.07, size * 0.05], finish: 'gloss' }); }
+  if (lash) kit.add(limb([-1, -0.5, 0, 0.5, 1].map((q) => { const [px, pz] = out(size * (1.2 - Math.abs(q) ** 2.4 * 0.3), q * size * 0.9); return [px, y + size * (open * (1 - q * q) * 0.98 + q * tilt + 0.02), pz]; }), [0.02, 0.085, 0.1, 0.09, 0.02].map((v) => v * size), 7), lash, { mirror: true });
+}
+
 const bodies = new Map();
 const bodyFor = (name) => { if (!bodies.has(name)) { const p = { ...DEFAULTS, ...SPECIES[name] }; bodies.set(name, { p, ...sculptBody(name, p) }); } return bodies.get(name); };
 
 /** What one of the SPECIES is made of, the same form as a hero has in heroes.js. look: { skin, eye } colours and the names of parts. */
 export function critter(name, look = {}) {
-  const { p, clay, skin, H, S, E, W, lx, hips, middle, neck } = bodyFor(name), { h, sh, t } = p, color = look.skin ?? p.tones[0], tint = new THREE.Color(color), deep = `#${tint.clone().multiplyScalar(0.5).getHexString()}`, eye = look.eye ?? p.eye, up = (v) => middle + v * h;
+  const { p, clay, skin, H, S, E, W, lx, hips, middle, neck, eye: e0 } = bodyFor(name), { h, sh, t } = p, color = look.skin ?? p.tones[0], tint = new THREE.Color(color), deep = `#${tint.clone().multiplyScalar(0.5).getHexString()}`, eye = look.eye ?? p.eye, up = (v) => middle + v * h;
   const head = new Kit(), on = (x, y, lift = 0) => Clay.onto(skin, [x * h, up(y), -0.9], [0, 0, 1], lift);
   const lidColor = `#${tint.clone().lerp(new THREE.Color('#fff'), 0.08).getHexString()}`;
-  let sight, hat = { y: middle + 0.12 * h - neck, z: 0.02, size: 0.2 * h };
+  const sight = { x: e0.x * h, y: up(e0.y), z: e0.z * h, size: e0.size * h, turn: e0.turn }, furry = p.grain === 'hair';
+  let hat = { y: middle + 0.12 * h - neck, z: 0.02, size: 0.2 * h };
   if (p.head === 'round') {
-    const e = { x: 0.086 * h, y: up(0.0), z: -0.158 * h, size: 0.052 * h, turn: 0.28 };
-    sight = e;
-    eyes(head, { ...e, white: p.glow ? '#2a1a20' : '#f6f0e6', iris: eye, glowing: p.glow, pupil: p.cap ? [0.6, 0.7] : [0.42, 0.5], lid: lidColor, lidOpen: p.tusks ? 0.55 : 0.3, lidTilt: p.tusks ? 0.3 : 0.1 });
-    head.add(limb([on(-0.07, -0.118, 0.001), on(-0.035, -0.129, 0.001), on(0, -0.131, 0.001), on(0.035, -0.129, 0.001), on(0.07, -0.118, 0.001)], [0.002, 0.005, 0.006, 0.005, 0.002].map((v) => v * h * p.jaw), 7), '#5a2420');
+    gaze(head, sight, { iris: eye, glowing: p.glow, white: p.glow ? '#2a1a20' : undefined, round: p.cap ? 0.72 : 0.52, open: p.tusks ? 0.58 : 0.74, tilt: p.tusks ? -0.16 : 0.04 });
+    const j = p.jaw, m = MOUTH.map(([x, y]) => on(x * 0.98 * j, y, -0.0015)); head.add(limb(m, [0.0015, 0.0035, 0.004, 0.0035, 0.0015].map((v) => v * h * j), 7), '#4a1c18');
     const brow = look.hairColor && p.hair !== 'none' ? look.hairColor : deep;
-    head.add(limb([[0.04 * h, up(0.075), -0.198 * h], [0.09 * h, up(0.094), -0.193 * h], [0.148 * h, up(0.07), -0.15 * h]], [0.005 * h, 0.011 * h * p.jaw, 0.004 * h], 8), brow, { mirror: true, finish: 'hair' });
-    if (p.tusks) head.add(limb([on(0.07, -0.125, -0.012), [0.085 * h, up(-0.085), on(0.07, -0.12)[2] - 0.022], [0.088 * h, up(-0.03 - (1 - p.tusks) * 0.1), on(0.07, -0.12)[2] - 0.018]], [0.016 * h, 0.014 * h, 0.002], 9), BONE, { mirror: true, finish: 'gloss' });
+    const low = p.tusks ? 0.022 : 0; head.add(limb([on(0.034, 0.088 - low, 0.003), on(0.065, 0.107 - low * 0.6, 0.004), on(0.1, 0.112, 0.003), on(0.145, 0.088, 0.002)], [0.007 * h, 0.0125 * h * p.jaw, 0.011 * h, 0.002 * h], 8), brow, { mirror: true, finish: 'hair', scale: 1 });
+    if (p.tusks) head.add(limb([on(0.066, -0.128, -0.016), [0.078 * h, up(-0.1), on(0.07, -0.12)[2] - 0.02], [0.082 * h, up(-0.055 - (1 - p.tusks) * 0.1), on(0.07, -0.12)[2] - 0.016]], [0.015 * h, 0.013 * h, 0.002], 9), BONE, { mirror: true, finish: 'gloss' });
     if (p.cap) {
       const c = look.hairColor ?? '#c8402c', top = `#${new THREE.Color(c).lerp(new THREE.Color('#ffd0a0'), 0.25).getHexString()}`;
-      head.add(lathe([[0, 0.3], [0.13, 0.285], [0.25, 0.22], [0.33, 0.11], [0.345, 0.045], [0.32, 0.015], [0.2, 0.03], [0.1, 0.05]], 36), c, { at: [0, up(0.03), 0.015], scale: h, top, finish: 'gloss' });
+      head.add(lathe([[0.1, 0.05], [0.2, 0.03], [0.32, 0.015], [0.345, 0.045], [0.34, 0.085], [0.318, 0.14], [0.27, 0.205], [0.2, 0.255], [0.12, 0.288], [0, 0.302]], 36), c, { at: [0, up(0.03), 0.015], scale: h, top, finish: 'gloss' });
       for (let i = 0; i < 11; i++) { const a = i * 2.4, q = 0.12 + (i / 11) * 0.95, r = Math.sin(q) * 0.335, y = Math.cos(q) * 0.27 + 0.028; head.add(ball(12, 8), '#fdf4e4', { at: [Math.cos(a) * r * h, up(0.03 + y), (Math.sin(a) * r + 0.015) * h], rot: [Math.sin(a) * q, 0, -Math.cos(a) * q], scale: [0.04 * h * (0.7 + (i % 3) * 0.25), 0.012 * h, 0.04 * h * (0.7 + (i % 3) * 0.25)] }); }
       hat = { y: up(0.3) - neck, z: 0.015, size: 0.17 * h };
     }
   } else if (p.head === 'muzzle') {
-    const [l, w, tall, drop] = p.snout, e = { x: 0.094 * h, y: up(0.025), z: -0.128 * h, size: 0.055 * h, turn: 0.5 };
-    sight = e;
-    eyes(head, { ...e, ...(p.glow || p.slit ? { iris: eye } : { white: '#f4ece0', iris: eye }), pupil: p.slit ? [0.2, 0.78] : [0.55, 0.62], lid: lidColor, lidOpen: 0.35, lidTilt: p.slit ? 0.18 : 0.06 });
-    const tip = -(0.185 + l) * h - 0.062 * h * w * mix(1, tall, 0.5), ny = up(-0.03 - drop * 1.3);
+    const [l, w, tall, drop] = p.snout;
+    gaze(head, sight, { iris: eye, slit: !!(p.slit || (p.glow && !furry)), round: 0.66, open: 0.78, tilt: p.slit ? 0.14 : 0.06 });
+    const tip = -(0.185 + l) * h - 0.056 * h * w * mix(1, tall, 0.5), ny = up(-0.022 - drop * 1.3);
     if (p.grain === 'hair') {
       const n = p.ring ? 1.9 : 1;
-      head.add(ball(16, 12), name === 'rabbit' || name === 'mouse' ? '#d88a84' : '#2c2024', { at: [0, ny + 0.012 * h, tip + 0.012 * h], scale: [0.034 * h * w * n, 0.024 * h * n * 0.8, 0.02 * h], finish: 'gloss' });
+      head.add(ball(16, 12), name === 'rabbit' || name === 'mouse' ? '#d88a84' : '#2c2024', { at: [0, ny + 0.012 * h, tip + 0.012 * h], scale: [0.034 * h * w * n, 0.025 * h * n * 0.8, 0.021 * h], finish: 'gloss' }).add(limb([[0, ny - 0.005 * h, tip + 0.001 * h], Clay.onto(skin, [0, up(-0.065 - drop * 1.3), -0.9], [0, 0, 1], 0.001), Clay.onto(skin, [0, up(-0.088 - drop * 1.3), -0.9], [0, 0, 1], 0.001)], [0.003 * h, 0.003 * h, 0.002 * h], 6), '#3a1c1a');
       if (p.ring) head.add(ring(0.04 * h, 0.008 * h), BRASS, { at: [0, ny - 0.045 * h, tip - 0.002], finish: 'metal' });
     } else head.add(ball(10, 8), '#2a1a18', { at: [0.026 * h * w, ny + 0.02 * h, tip + 0.02 * h], scale: [0.009 * h, 0.007 * h, 0.009 * h], mirror: true });
     // The line of the mouth along the side of the muzzle
     const side = (y, z) => Clay.onto(skin, [0.5, up(y), z * h], [-1, 0, 0], 0.0008);
-    const m0 = -0.083 - drop * 1.2;
-    head.add(limb([[0, up(m0 + 0.006), tip + 0.02 * h], side(m0, -0.165 - l), side(m0 - 0.004, -0.14 - l * 0.6), side(m0 - 0.002, -0.13 - l * 0.2), side(m0 + 0.016, -0.09)], [0.004, 0.0045, 0.005, 0.005, 0.002].map((v) => v * h), 6), '#3a1816', { mirror: true });
+    const m0 = -0.091 - drop * 1.25;
+    head.add(limb([Clay.onto(skin, [0, up(m0 + 0.004), -0.9], [0, 0, 1], 0.001), side(m0 - 0.006, -0.19 - l), side(m0 - 0.006, -0.15 - l * 0.6), side(m0, -0.13 - l * 0.2), side(m0 + 0.022, -0.1)], [0.003, 0.0036, 0.004, 0.004, 0.001].map((v) => v * h), 6), '#3a1816', { mirror: true });
     if (p.teeth) head.add(box(), '#fffaf0', { at: [0.0105 * h, up(m0 - 0.022), tip + 0.022 * h], scale: [0.019 * h, 0.034 * h, 0.008 * h], mirror: true });
     else if (!p.ring && name !== 'goat') for (const [z, s] of [[-0.15 - l * 0.85, 0.038], [-0.14 - l * 0.35, 0.026]]) { const [x, y] = side(m0, z); head.add(cone(0.0095 * h, s * h, 7), BONE, { at: [x - 0.003, y - s * h * 0.35, z * h], rot: [Math.PI, 0, 0], mirror: true }); }
     if (p.whiskers) for (const [y, a] of [[0.012, 0.2], [0, 0], [-0.012, -0.22]]) { const [x, , z] = side(-0.06 - drop + y, -0.15 - l * 0.6); head.add(limb([[x - 0.004, up(-0.06 - drop + y), z], [x + 0.08 * h, up(-0.06 - drop + y * 1.5 + a * 0.12), z - 0.005], [x + 0.17 * h, up(-0.075 - drop + y * 2 + a * 0.22), z + 0.03]], [0.0022, 0.0018, 0.0008], 5), '#fff6ea', { mirror: true }); }
     if (p.grain === 'scales') for (let i = 0; i < 5; i++) { const a = i * 0.36; head.add(cone(0.022 * h, (0.1 - i * 0.01) * h, 6), deep, { at: [0, up(0.025 + Math.cos(a) * 0.185), Math.sin(a) * 0.2 * h], rot: [a + 0.35, 0, 0], top: color }); }
   } else if (p.head === 'frog') {
-    const e = { x: 0.128 * h, y: up(0.128), z: -0.095 * h, size: 0.066 * h, turn: 0.35 };
-    sight = e;
-    eyes(head, { ...e, iris: eye, pupil: [0.72, 0.3], lid: lidColor, lidOpen: 0.25, lidTilt: 0.05 });
+    gaze(head, sight, { iris: eye, slit: false, white: eye, round: 0.8, open: 0.84 });
     const lip = (a, y) => Clay.onto(skin, [Math.sin(a) * 0.6, up(y), -Math.cos(a) * 0.6], [-Math.sin(a), 0, Math.cos(a)], 0.001);
     head.add(limb([lip(-1.25, -0.028), lip(-0.8, -0.055), lip(-0.35, -0.062), lip(0, -0.06), lip(0.35, -0.062), lip(0.8, -0.055), lip(1.25, -0.028)], [0.003, 0.006, 0.007, 0.007, 0.007, 0.006, 0.003].map((v) => v * h), 7), '#3a2a18');
     head.add(ball(8, 6), '#2a2a18', { at: on(0.03, 0.02, -0.002), scale: [0.008 * h, 0.006 * h, 0.006 * h], mirror: true });
     hat = { y: up(0.13) - neck, z: 0.04, size: 0.17 * h };
   } else {
-    const e = { x: 0.092 * h, y: up(0.03), z: -0.125 * h, size: 0.056 * h, turn: 0.55 };
-    sight = e;
-    eyes(head, { ...e, white: '#1c1a22', iris: eye, glowing: true, pupil: [0.4, 0.45], lid: lidColor, lidOpen: 0.38, lidTilt: 0.16 });
+    gaze(head, sight, { iris: eye, white: '#1c1a22', glowing: true, round: 0.5, open: 0.76, tilt: -0.1 });
     head.add(limb([[0, up(-0.0), -0.13 * h], [0, up(-0.005), -0.24 * h], [0, up(-0.045), -0.36 * h], [0, up(-0.1), -0.43 * h]], [0.07 * h, 0.056 * h, 0.034 * h, 0.004], 14), '#3c3a42', { top: '#6a6670', finish: 'gloss' });
     head.add(limb([[0, up(-0.055), -0.12 * h], [0, up(-0.07), -0.22 * h], [0, up(-0.095), -0.33 * h]], [0.052 * h, 0.036 * h, 0.005], 12), '#2c2a32', { finish: 'gloss' });
   }
@@ -339,17 +433,18 @@ export function critter(name, look = {}) {
   addHead(head, 'horns', look.horns ?? p.horns, { at: [0, middle, 0], h, color: look.hornColor ?? '#5a4a42' });
 
   // What is buckled and hung over the clothes
-  const chest = new Kit(), hipKit = new Kit(), foot = new Kit(), arm = new Kit(), waist = hips + 0.05, wide = 0.178 * t + 0.012;
-  belt(hipKit, waist, wide + 0.006, 0.93);
-  hipKit.add(new THREE.TorusGeometry(0.038, 0.01, 6, 4), BRASS, { at: [0, waist, -wide * 0.94 - 0.012], rot: [0, 0, Math.PI / 4], finish: 'metal' });
-  pouch(hipKit, [wide + 0.012, waist - 0.05, -0.07], 0.046, -1.1);
-  if (p.wear === 'robe') hipKit.add(limb([[-0.03, waist, -wide - 0.012], [-0.05, waist - 0.12, -wide - 0.045], [-0.045, waist - 0.24, -wide - 0.07]], [0.02, 0.024, 0.018], 8), '#d8c8a4', { finish: 'cloth' });
+  const chest = new Kit(), hipKit = new Kit(), foot = new Kit(), arm = new Kit(), waist = hips + 0.05, wide = 0.167 * t + 0.012;
+  const front = -(0.166 * t + 0.02) * 0.93 - 0.018;
+  for (const [w, q] of [[0.036, 0.0085], [0.017, 0.004]]) hipKit.add(new THREE.TorusGeometry(w * 1.2, q, 8, 4), q > 0.005 ? BRASS : '#f0d48a', { at: [0, waist, front - 0.004], rot: [0, 0, Math.PI / 4], scale: [1.1, 1.1, 1], finish: 'metal' });
+  hipKit.add(rod(0.005, 0.005, 0.05, 8), BRASS, { at: [0.012, waist, front - 0.01], rot: [0, 0, Math.PI / 2], finish: 'metal' });
+  pouch(hipKit, [wide + 0.02, waist - 0.058, -0.075], 0.042, -1.1); pouch(hipKit, [-wide * 0.86, waist - 0.05, -wide * 0.62], 0.032, 0.95);
   if (p.wear === 'straps' || p.wear === 'vest') {
     const across = (s) => { const q = (x, y, z) => Clay.onto(skin, [x, y, z], [0, 0, z < 0 ? 1 : -1], 0.018); return limb([[-s * p.sw * 0.82, sh + 0.055, -0.02], q(-s * p.sw * 0.45, sh - 0.03, -0.7), q(0, mix(waist, sh, 0.5), -0.7), q(s * wide * 0.55, waist + 0.06, -0.7), [s * (wide - 0.01), waist + 0.01, -0.03]], [0.02, 0.022, 0.022, 0.022, 0.02], 8); };
     chest.add(across(1), DARK, { finish: 'leather' });
     const [bx, by, bz] = Clay.onto(skin, [0, mix(waist, sh, 0.5), -0.7], [0, 0, 1], 0.036);
     chest.add(ring(0.03, 0.009), BRASS, { at: [bx, by, bz], rot: [0, 0, 0.6], scale: [1.2, 0.95, 1], finish: 'metal' });
   }
+  if (p.wear === 'tunic') for (let i = 0; i < 3; i++) for (const m of [1, -1]) { const q = (x, y) => Clay.onto(skin, [x, y, -0.7], [0, 0, 1], 0.027); chest.add(limb([q(-0.024 * m, sh - 0.022 - i * 0.03), q(0, sh - 0.036 - i * 0.03), q(0.024 * m, sh - 0.05 - i * 0.03)], [0.0045, 0.005, 0.0045], 6), '#efe2c4', { finish: 'leather' }); }
   if (p.wear === 'plate') {
     for (let i = 0; i < 3; i++) arm.add(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), i % 2 ? '#8792a3' : IRON, { at: [S[0] + 0.02 + i * 0.032, sh + 0.012 - i * 0.034, 0], rot: [0, 0, -0.6 - i * 0.1], scale: [(0.112 - i * 0.006) * mix(1, p.at, 0.6), 0.076, (0.12 - i * 0.005) * mix(1, p.at, 0.6)], finish: 'metal' });
     arm.add(ball(12, 8), BRASS, { at: [S[0] + 0.055, sh + 0.085, 0], scale: 0.018, finish: 'metal' });

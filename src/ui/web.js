@@ -115,6 +115,7 @@ export function createWeb({ input, onPick, onUse }) {
   const up = (e) => { if (!fingers.delete(e.pointerId) || fingers.size || moved > 5 || e.type === 'pointercancel') return; const n = nearest(...world(e), e.pointerType === 'mouse' ? 8 : 22); if (!n) return; const again = n === pick; web.look(n.id, !again || n.kind !== 'ability'); if (again) onUse(n, 'click'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (over) { over = null; dirty = true; } });
   el.addEventListener('focus', () => { dirty = true; });
+  el.addEventListener('contextrestored', () => { dirty = true; }); // the graphics card took the picture away and gave it back
   el.addEventListener('keydown', (e) => { const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (way) { e.preventDefault(); web.hop(...way); } else if (e.code === 'Enter') { e.preventDefault(); if (pick) onUse(pick, 'key'); } else if (e.key === '+' || e.key === '=') web.zoom(1.3); else if (e.key === '-') web.zoom(1 / 1.3); });
   document.fonts?.ready.then(() => { dirty = true; });
   return web;
