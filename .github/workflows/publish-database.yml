@@ -1,0 +1,73 @@
+# Publishes the database of the shared worlds (server/) whenever something it is built from changes on main.
+# It never deletes saved data: a change that would need that fails here, and the live database stays as it was.
+name: Publish the database
+
+on:
+  push:
+    branches: [main]
+    # Everything server/src/index.ts is bundled from. If src/net/logic.js imports something from elsewhere, add it.
+    paths:
+      - server/src/**
+      - server/package.json
+      - server/package-lock.json
+      - server/tsconfig.json
+      - src/net/logic.js
+      - src/net/sha256.js
+      - src/rules/**
+      - .github/workflows/publish-database.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: publish-database
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The newest main, so running an old run again cannot bring old rules back.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Check the rules
+        run: |
+          node --test test/logic.test.js
+          cd server
+          npm ci
+          npm run check
+      # Keep the version the same as spacetimedb in server/package.json. The sum is that of the file on the release page.
+      - name: Get the SpacetimeDB command line
+        env:
+          VERSION: 2.19.0
+          SUM: 11d3974a5c95ba54788fb905a82df3d3a210a55c9e5c7f6c6444c757007fcb77
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o spacetime.tar.gz "https://github.com/clockworklabs/SpacetimeDB/releases/download/v$VERSION/spacetime-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SUM  spacetime.tar.gz" | sha256sum --check
+          tar xzf spacetime.tar.gz spacetimedb-cli
+      - name: Publish
+        env:
+          SPACETIME_TOKEN: ${{ secrets.SPACETIME_TOKEN }}
+        run: |
+          if [ -z "$SPACETIME_TOKEN" ]; then
+            echo "::error::There is no repository secret named SPACETIME_TOKEN. See the README, The shared worlds."
+            exit 1
+          fi
+          cli="$RUNNER_TEMP/spacetimedb-cli"
+          "$cli" login --token "$SPACETIME_TOKEN" > /dev/null
+          unset SPACETIME_TOKEN
+          # never: stop when saved data would have to go. Do not change it, and do not add delete-data or all to --yes.
+          if ! "$cli" publish orion-worlds --server maincloud --module-path server --no-config --delete-data=never --yes=remote,break-clients,skip-login < /dev/null; then
+            echo "::error::The database was not published. The live one and everything saved in it are unchanged. The lines above say why: a change that needs saved data cleared, or a login that was refused."
+            exit 1
+          fi
