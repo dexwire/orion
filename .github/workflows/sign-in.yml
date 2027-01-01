@@ -1,0 +1,57 @@
+# Sets up signing in by email for the shared worlds: SpacetimeAuth, which belongs to the database and sends the letters with the link.
+# It changes only how people sign in, never what is saved. Runs when this file changes on main, and by hand.
+name: Set up signing in
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/sign-in.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign-in
+  cancel-in-progress: false
+
+jobs:
+  set-up:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The same version and sum as in publish-database.yml.
+      - name: Get the SpacetimeDB command line
+        env:
+          VERSION: 2.19.0
+          SUM: 11d3974a5c95ba54788fb905a82df3d3a210a55c9e5c7f6c6444c757007fcb77
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o spacetime.tar.gz "https://github.com/clockworklabs/SpacetimeDB/releases/download/v$VERSION/spacetime-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SUM  spacetime.tar.gz" | sha256sum --check
+          tar xzf spacetime.tar.gz
+      - name: Set it up
+        env:
+          SPACETIME_TOKEN: ${{ secrets.SPACETIME_TOKEN }}
+          DB: orion-worlds
+          PAGES: https://dexwire.github.io/orion/,http://127.0.0.1:8080/
+        run: |
+          cli="$RUNNER_TEMP/spacetimedb-cli"
+          token=$(printf %s "$SPACETIME_TOKEN" | tr -d '[:space:]' | grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -n 1 || true)
+          if [ -z "$token" ]; then echo "::error::The repository secret SPACETIME_TOKEN does not hold a whole SpacetimeDB token. See the README, The shared worlds."; exit 1; fi
+          echo "::add-mask::$token"
+          "$cli" login --token "$token" > /dev/null
+          unset SPACETIME_TOKEN token
+          # A page in a browser cannot keep a secret, so the client is a public one and proves itself with PKCE.
+          "$cli" auth client get "$DB" --name Orion < /dev/null > /dev/null 2>&1 || "$cli" auth client create "$DB" --name Orion < /dev/null > /dev/null
+          client() { "$cli" auth client set --name Orion "$DB" "$1" "$2" < /dev/null; }
+          client redirect_uris "$PAGES"
+          client post_logout_redirect_uris "$PAGES"
+          config() { "$cli" auth config set "$DB" "$1" "$2" < /dev/null; }
+          config display_name Orion
+          config login.email true
+          config login.anonymous false
+          # The page needs the client's id, which is no secret. Anything that is called a secret stays out of the log.
+          "$cli" auth client get "$DB" --name Orion < /dev/null | grep -vi secret | tee client.txt
+          echo "::notice title=Client::$(tr '\n' ' ' < client.txt)"
