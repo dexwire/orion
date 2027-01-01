@@ -51,7 +51,7 @@ export class Me {
   // ---------------------------------------------------------------- Being hit
   /** from: where it came from. kind: 'near', 'shot' or 'ground'. Returns whether it hurt. */
   hurt(amount, from, { kind = 'near', el, foe, shove = 5, at, fx } = {}) {
-    if (this.hp <= 0 || this.dash > 0 || this.safe > 0 || this.diving || this.hurtT < TUNE.mercy || this.world.paused?.()) return false;
+    if (this.hp <= 0 || this.dash > 0 || this.safe > 0 || this.diving || this.hurtT < TUNE.mercy) return false;
     if (kind === 'shot' && this.buffs.some((b) => b.noshots)) { this.world.effects.dome(this, 1.6); return false; }
     this.foeT = 0;
     if (this.has('ward') && this.ward <= 0) { this.ward = this.base.ward; this.world.effects.dome(this, 1.5); this.world.sound('dome', this); this.hurtT = 0; return false; }

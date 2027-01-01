@@ -43,7 +43,9 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 | Talk, open, enter | Y | F |
 | Learn, bag, map, menu | Up, right, left, Start | Tab, I, M, Esc |
 
-In menus, the stick or the pad moves, A picks, B goes back and LB and RB change the page. Text fields open a keyboard on the screen. Touch screens get their own buttons.
+Nothing stops while a menu is open, also for someone alone: foes keep coming, a line along the top shows your health, and a warning appears when you are hurt. With the map open you can walk on. W A S D and Space work as always, dragging the map looks round and the wheel comes closer. On a controller the left stick walks, the right one looks, Y jumps, LT and RT come closer or go farther, and the pad picks a place. Touch screens get a pad and a jump button on the map.
+
+In other menus, the stick or the pad moves, A picks, B goes back and LB and RB change the page. Text fields open a keyboard on the screen. Touch screens get their own buttons.
 
 ## Running it
 
