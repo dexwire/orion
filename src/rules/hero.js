@@ -10,7 +10,7 @@ export const START_XP = 3, SLOTS = 5, BAG = 30, NEW_PATH = 10;
 const MOVED = { dash: ['dex.mobility.quick-feet', 'dex.mobility.dash'], charge: ['dex.power-moves.wind-up', 'dex.power-moves.gather-power'], glide: ['dex.wings.fledgling', 'dex.wings.glide'], fly: ['dex.wings.fledgling', 'dex.wings.glide', 'dex.wings.flight'], dive: ['dex.wings.fledgling', 'dex.wings.wing-beat', 'dex.wings.storm-dive'] };
 export const WINGED = 'dex.wings.fledgling';
 /** How many jobs one can have at once, and those a hero has. There was only one before. */
-export const JOBS = 3;
+export const JOBS = 5;
 export const jobsOf = (hero) => hero.jobs ?? (hero.bounty ? [{ id: 'j0', ...hero.bounty }] : []);
 /** Brings a hero from an older version up to date. Nobody loses anything they had. */
 export function modern(hero) {

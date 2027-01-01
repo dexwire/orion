@@ -36,7 +36,7 @@ test('no two worlds are alike, but for the town', () => {
 
 const quiet = new Proxy(() => quiet, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : quiet) });
 test('walking into every dungeon, down to the lair and out again, without a break', () => {
-  const zone = createLand('979300048'), world = { zone, effects: quiet, sound() {}, aim: () => null, aura: () => 0, petsNear: () => false, deny() {}, rumble() {}, shake() {}, say() {}, text() {}, powers: quiet, foes: quiet, fell() {}, target: () => null, camYaw: () => 0 };
+  const zone = createLand('979300048'), world = { zone, effects: quiet, sound() {}, deed() {}, aim: () => null, aura: () => 0, petsNear: () => false, deny() {}, rumble() {}, shake() {}, say() {}, text() {}, powers: quiet, foes: quiet, fell() {}, target: () => null, camYaw: () => 0 };
   for (const { id, cave } of zone.dungeons) {
     if (cave.gate) { assert.ok(!cave.gate.wall.off); } const from = new Map([[cave.lair, null]]), line = [cave.lair]; for (const r of line) for (const t of cave.tunnels) { const o = t.a === r ? t.b : t.b === r ? t.a : null; if (o && !from.has(o)) { from.set(o, [t, r]); line.push(o); } }
     const way = [{ ...cave.spawn }], mouth = cave.tunnels.find((t) => t.mouth); way.push(...mouth.points.slice(1)); for (let r = mouth.b; from.get(r); r = from.get(r)[1]) { const [t] = from.get(r); way.push(...(t.a === r ? t.points : t.points.toReversed())); } way.push(cave.lair);

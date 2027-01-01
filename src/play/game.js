@@ -9,12 +9,13 @@ import { createLandView } from '../view/land.js';
 import { ELEMENTS, formLook } from '../rules/moves.js';
 import { createCamera } from './camera.js';
 import { createEffects } from './effects.js';
+import { createFinds } from './finds.js';
 import { createFoes } from './foes.js';
 import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
 import { Reticle } from './reticle.js';
 import { Me, TUNE } from './hero.js';
-import { growthOf, levelOf } from '../rules/hero.js';
+import { growthOf, jobsOf, levelOf } from '../rules/hero.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), TELL = 0.1;
 const pause = () => new Promise((r) => setTimeout(r, 30));
@@ -58,13 +59,26 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
 
       shake: (v) => { if (settings.shake) cam.shake = Math.min(1.2, Math.max(cam.shake, v)); }, rumble: (...a) => { if (settings.rumble) input.rumble(...a); }, camYaw: () => cam.yaw, paused: () => ui.busy() && net.alone,
       cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500)); },
-      others: () => others.list(), spend: (id) => net.act('useItem', { id }), friend: (id) => others.get(id), aim: () => game.locked, target, fell, fallen: (f) => { gates(); if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
+      others: () => others.list(), spend: (id) => net.act('useItem', { id }), friend: (id) => others.get(id), aim: () => game.locked, target, fell, deed, riding: () => !!mount, fallen: (f) => { gates(); beaten(f); if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
       aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null,
     };
     w.id = () => net.account; const me = game.me && !game.me.dead ? game.me : new Me(w); me.world = w; me.reset(); w.me = game.me = me; me.blessing = 0; me.become(net.hero); me.place(spot.x, spot.y, spot.z, spot.yaw ?? 0); if (me.hp <= 0) me.hp = me.stat('hp') * 0.6;
-    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); game.locked = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
+    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); w.finds = createFinds(w, { hero: () => net.hero, world: () => game.world.id, now: net.now, act: net.act, toast: (t) => ui.toast(t), progress: (k) => ui.help(k) }); game.locked = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
     blessing();
   }
+  // ---------------------------------------------------------------- What trials and jobs count
+  const deeds = new Map(); let told = 0;
+  /** Something that a job may ask for. n: how often, or how much. of: who or where, if that counts only once each. */
+  function deed(what, n = 1, of = '') {
+    if (!place || !net.hero || !jobsOf(net.hero).some((j) => j.deed === what && j.have < j.need && j.world === game.world.id && !(of && j.seen?.includes(of)))) return;
+    const key = `${what}|${of}`; deeds.set(key, of ? 1 : (deeds.get(key) ?? 0) + n);
+  }
+  function tellDeeds(dt) { if ((told += dt) < 1 || !deeds.size) return; told = 0; for (const [key, n] of deeds) { const [what, of] = key.split('|'); net.send('deed', { what, n: Math.round(n * 10) / 10, of }); } deeds.clear(); }
+  /** A foe is down, and the hero here had a hand in it. */
+  function beaten(f) {
+    if (!f.by) return; const { me } = place, { path, sort } = f.by; deed('kill'); if (path) deed(`by.${path}`); if (f.kindOf.boss || f.kindOf.big) deed('bigfoe'); if (me.hp < me.most / 2) deed('lowkill'); if (f.fx.burn > 0 && f.burnEl === 'poison') deed('poisonkill'); if (f.held()) deed('heldkill'); if (sort === 'spell') deed('spellkill'); if (sort === 'pet') deed('petkill'); if (me.buffs.some((b) => b.form)) deed('formkill'); deed('kinds', 1, f.type);
+  }
+  game.deed = deed;
   function blessing() { if (place) { place.me.blessing = 0.08 * (net.row('marks', `${game.world.id}/town:shrine`)?.value ?? 0); } }
   function leavePlace() { stop?.(); stop = null; if (!place) return; place.foes.clear(); place.people.clear(); place.folk.clear(); if (figure) { place.scene.remove(figure.root); figure.dispose(); figure = null; } if (mount) { place.scene.remove(mount.root); mount.dispose(); mount = null; } const { scene } = place, own = [...ready.values()].find((r) => r.view === place.view)?.own; for (const o of [...scene.children]) if (own && !own.has(o)) { scene.remove(o); o.traverse((q) => { if (q.userData.own) { q.geometry?.dispose(); q.material?.dispose?.(); } }); } place = game.place = null; near = null; ui.clear(); }
   let figure = null, worn = '', form = null, dressing = 0;
@@ -102,7 +116,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (d.k === 'gain') { if (d.to === net.account) gain(d); return; } if (d.k === 'fx') return place.foes.shake(d.list, row.from); if (d.k === 'built') return ui.big(`${d.by} had something built in town`);
     if (row.from === net.account) return; if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });
-  net.on('heroes', (row) => { if (row && row.id === net.heroId && game.me && place) { game.me.become(net.hero); wear(); ui.hero(); } });
+  net.on('heroes', (row) => { if (row && row.id === net.heroId && game.me && place) { game.me.become(net.hero); place.finds?.refresh(); wear(); ui.hero(); } });
   function gain(d) { const me = game.me; if (d.at) place.effects.gold({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, Math.min(12, 2 + Math.round(d.gold / 6))); if (me.stat('killheal') && d.at) me.heal(me.stat('killheal'), true); if (me.has('killspeed') && d.at) me.fast = me.base.killspeed;
     if (d.at && me.base.killcool) for (const id in me.cool) me.cool[id] = Math.max(0, me.cool[id] - me.base.killcool); if (d.at && me.base.killburst && place) place.powers.burst({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, 3.4, me.base.killburst * me.base.scale, 'shadow'); ui.gain(d); audio.sound('pickup', null, { gain: 0.5 }); if (d.finds) audio.ui('pay'); }
 
@@ -127,14 +141,14 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function look() {
     const { me, zone, folk, people } = place, was = near; near = null; if (me.hp <= 0) { near = null; return was && ui.near(null); }
     const friend = people.list().find((o) => o.hp <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 2.4), chest = zone.chests.find((c) => !place.opened.has(c.id) && Math.hypot(c.x - me.x, c.z - me.z) < 2.3 && Math.abs((c.y ?? me.y) - me.y) < 2.5), glass = zone.town?.glass && Math.hypot(zone.town.glass.x - me.x, zone.town.glass.z - me.z) < 3 ? zone.town.glass : null, who = folk.near(me.x, me.z, 2.8);
-    if (friend) near = { kind: 'help', friend, text: `Hold to help ${friend.name} up` }; else if (chest) near = { kind: 'chest', chest, text: 'Open the chest' }; else if (glass) near = { kind: 'glass', text: 'Look into the Worldglass', more: 'Travel between worlds' }; else if (who) near = { kind: 'folk', who, text: `Talk to ${who.name}`, more: ui.role(who.role) };
-    if (near?.text !== was?.text) ui.near(near);
+    if (friend) near = { kind: 'help', friend, text: `Hold to help ${friend.name} up` }; else if (chest) near = { kind: 'chest', chest, text: 'Open the chest' }; else if (glass) near = { kind: 'glass', text: 'Look into the Worldglass', more: 'Travel between worlds' }; else if (who) near = { kind: 'folk', who, text: `Talk to ${who.name}`, more: ui.role(who) }; else near = place.finds.near() ?? place.finds.listening;
+    if (near?.text !== was?.text || near?.more !== was?.more) ui.near(near);
   }
   let helping = 0;
   function use() {
     if (!near || ui.busy()) return; const n = near;
     if (n.kind === 'chest') { const c = n.chest; if (place.foes.near(c.x, c.z, 9).some((f) => f.target)) return ui.toast('Not while something is after you.'); place.opened.add(c.id); net.act('chest', { id: c.id, level: c.level, boss: !!c.boss }).then(() => { audio.sound('open', c); }).catch((e) => ui.toast(e.message)); place.effects.gold({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 16); place.effects.lift({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 'gold'); }
-    if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'folk') { place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
+    if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'find' || n.kind === 'loot' || n.kind === 'pocket') place.finds.use(n); if (n.kind === 'folk') { deed('talk', 1, n.who.id); place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
   }
   function travel(world, zone, at) { net.moving = true; return game.enter(world, zone, at).catch((e) => { console.error(e); ui.loading(null); ui.toast(e.message || 'That did not work.'); game.onKicked?.(); }).finally(() => { net.moving = false; }); }
   game.travel = travel;
@@ -154,7 +168,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       time += dt; if (input.pressed('use')) use(); if (input.pressed('tree')) ui.open('tree'); if (input.pressed('bag')) ui.open('bag'); if (input.pressed('map')) ui.open('map'); if (input.pressed('codex')) ui.open('codex'); if (input.pressed('pause')) ui.open('pause'); if (!place) return;
       if (near?.kind === 'help' && input.held('use')) { helping += dt * (me.stat('rescue') || 1); ui.help(helping / TUNE.revive); if (helping > TUNE.revive) { helping = 0; place.cast({ k: 'help', at: [near.friend.x, near.friend.z], r: 2.5, el: 'life', wake: 1 }); effects.lift(near.friend, 'life'); } } else if (helping) { helping = 0; ui.help(0); }
       const swung = me.attackTime; me.update(dt, input, cam.yaw); if (me.attackTime >= 0 && (swung < 0 || me.attackTime < swung)) place.blows = (place.blows + 1) % 100;
-      if (me.hp > 0 && zone.haven(me.x, me.z, me.y + 0.6) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); foes.update(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
+      if (me.hp > 0 && zone.haven(me.x, me.z, me.y + 0.6) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); foes.update(dt); place.finds.update(dt); tellDeeds(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
       const turned = me.hp > 0 ? me.buffs.find((b) => b.form)?.form ?? null : null; if (turned !== form) { form = turned; wear(); }
       if (figure) { const grown = (me.buffs.find((b) => b.grow)?.grow ?? 1) * (form?.size === undefined ? growthOf(me.base.hp) : 1); figure.grown ??= 1; if (!figure.fitted) { figure.fitted = true; figure.root.scale.multiplyScalar(me.big ?? grown); figure.grown = me.big ?? grown; } const g = figure.grown + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true, riding: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);

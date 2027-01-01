@@ -3,10 +3,11 @@ import { createCharacter, loadLook, plainLook } from '../art/character.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { ELEMENTS, PETS, petLook } from '../rules/moves.js';
 import { foeById, foeLevel, hurtsOf, lookOf, membersOf, nameOf } from '../rules/foes.js';
+import { biteOf, hitOf } from '../rules/hits.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), round = (v) => Math.round(v * 100) / 100;
-const SEEN = 62, WAKE = 46, SIGHT = 13, LEASH = 34, STEER = 0.12;
+const SEEN = 62, WAKE = 46, SIGHT = 13, HEARS = [1.2, 6, 7], LEASH = 34, STEER = 0.12;
 const DUST = { snow: 'ice', icecave: 'ice', volcano: 'fire', magma: 'fire', crypt: 'shadow', gloom: 'shadow', crystal: 'shadow', shard: 'shadow', swamp: 'poison', fungal: 'poison', shrooms: 'poison' }; // what is left of a foe, by where it lived
 
 /** What the figure of anyone needs to be posed. */
@@ -62,12 +63,15 @@ export function createFoes(w) {
 
   // ---------------------------------------------------------------- Being hit
   /** The hero here lands a blow. */
-  function strike(f, damage, fx, el, { crit, from = w.me } = {}) {
-    if (f.hp <= 0) return; damage = Math.round(damage * (f.fx.weak > 0 ? 1.3 : 1)); f.hp = Math.max(f.hp > 0 && damage < f.hp ? 1 : 0, f.hp - damage); f.owed = 0.8; f.shown = 5;
+  function strike(f, damage, fx, el, { crit, from = w.me, as = hitOf(el), path, sort } = {}) {
+    if (f.hp <= 0) return; const bite = biteOf(f.type, as), unseen = !f.target && !f.angry, sly = unseen && w.me.sneak && sort !== 'pet' ? 1.5 : 1; damage = Math.round(damage * bite * sly * (f.fx.weak > 0 ? 1.3 : 1));
+    f.by = { path, sort }; if (damage > 0) { if (crit) w.deed('crit'); if (unseen && sort !== 'pet') w.deed('unseen'); if (sly > 1) word(f, 'Sneak attack', '#c8a8ff'); else if (bite !== 1) word(f, bite > 1 ? 'Weak' : 'Resists', bite > 1 ? '#ffb03c' : '#9aa8b8'); } f.hp = Math.max(f.hp > 0 && damage < f.hp ? 1 : 0, f.hp - damage); f.owed = 0.8; f.shown = 5;
     blows.push([f.id, damage, fx, round(from.x), round(from.z)]); struck(f, fx, from, w.id(), damage > 0);
-    const at = { x: f.x, y: f.y + f.tall * 0.6, z: f.z }; effects.hit(at, el, crit ? 1.7 : 1); if (f.kindOf.rock) effects.chip(at); if (damage > 0) w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(damage), crit ? '#ffd23c' : '#ffffff', crit);
+    const at = { x: f.x, y: f.y + f.tall * 0.6, z: f.z }; effects.hit(at, el, crit ? 1.7 : 1); if (f.kindOf.rock) effects.chip(at); if (damage > 0) w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(damage), crit ? '#ffd23c' : bite > 1 ? '#ffb86a' : bite < 1 ? '#a8b4c2' : '#ffffff', crit || sly > 1);
     if (blowT > 0.1 || f.hp <= 0) flush();
   }
+  /** Says now and then, above a foe, how well an attack works on it. */
+  function word(f, text, color) { if (f.said === text && w.time() - f.saidAt < 2.5) return; f.said = text; f.saidAt = w.time(); w.text({ x: f.x, y: f.y + f.tall + 0.35, z: f.z, tall: 0 }, text, color); }
   function flush() { if (blows.length) w.ask('hit', { list: blows.splice(0) }); blowT = 0; }
   function struck(f, fx, from, who, hurt) {
     f.hearts -= 0.5; f.pushX = f.x - from.x; f.pushZ = f.z - from.z; if (hurt) { f.freeze = 0.05; f.angry = who; f.calm = 0; }
@@ -88,8 +92,8 @@ export function createFoes(w) {
     const weak = f.level <= Math.max(1, w.me.hero.best - 3) && !f.kindOf.boss, all = targetsFor(f), from = Math.hypot(f.x - f.home.x, f.z - f.home.z), leash = f.pack?.reach ? f.pack.reach + 5 : LEASH, bold = w.me.hero.bounty ? 1 : 1;
     f.look = (f.look ?? 0) - dt; if (f.taunt && (f.taunt.left -= dt) <= 0) f.taunt = null;
     if (f.look <= 0) {
-      f.look = 0.3 + Math.random() * 0.2; let best = null, near = 1e9; const sight = f.kindOf.boss ? 24 : f.angry ? 30 : SIGHT * bold;
-      for (const t of all) { let d = Math.hypot(t.x - f.x, t.z - f.z); if (Math.abs(t.y - f.y) > 9 || zone.apart(t, f) || Math.hypot(t.x - f.home.x, t.z - f.home.z) > leash + 6) continue; if (t === w.me && w.me.has('timid') && weak && f.angry !== w.id()) continue; if (f.taunt?.who === (t.id ?? w.id())) d = 0; else if (t.bait) d *= 0.3; else if (f.angry && f.angry === (t.id ?? w.id())) d *= 0.6; if (d < near && d < sight && (f.angry || d < 5 || zone.sight({ x: f.x, y: f.y + 1.2, z: f.z }, { x: t.x, y: t.y + 1, z: t.z }, 0.1) > 0.95)) { near = d; best = t; } }
+      f.look = 0.3 + Math.random() * 0.2; let best = null, near = 1e9; const back = (t, d) => d > 0.1 && -(t.x - f.x) * Math.sin(f.yaw) - (t.z - f.z) * Math.cos(f.yaw) < (t.sneak ? 0.4 : 0.1) * d, sight = (t, d) => (f.angry ? 30 : f.kindOf.boss ? (t.sneak ? (back(t, d) ? 3 : 10) : 24) : t.sneak ? (back(t, d) ? HEARS[0] : HEARS[1]) : back(t, d) ? HEARS[2] : SIGHT * bold); // behind their backs they only hear
+      for (const t of all) { let d = Math.hypot(t.x - f.x, t.z - f.z); const sees = sight(t, d); if (Math.abs(t.y - f.y) > 9 || zone.apart(t, f) || Math.hypot(t.x - f.home.x, t.z - f.home.z) > leash + 6) continue; if (t === w.me && w.me.has('timid') && weak && f.angry !== w.id()) continue; if (f.taunt?.who === (t.id ?? w.id())) d = 0; else if (t.bait) d *= 0.3; else if (f.angry && f.angry === (t.id ?? w.id())) d *= 0.6; if (d < near && d < sees && (f.angry || (d < 5 && !t.sneak) || zone.sight({ x: f.x, y: f.y + 1.2, z: f.z }, { x: t.x, y: t.y + 1, z: t.z }, 0.1) > 0.95)) { near = d; best = t; } }
       if (best && !f.target) { w.sound('growl', f, { pitch: 1.1 / (f.kindOf.scale ?? 1) ** 0.5 }); f.shown = 4; for (const o of foes.values()) if (o !== f && o.pack === f.pack && !o.angry) o.angry = f.angry ?? 'pack'; }
       if (from > leash) best = null; f.target = best;
       if (!best) { f.calm = (f.calm ?? 0) + 0.35; if (f.calm > 3) f.angry = null; if (f.calm > 6 && f.hp < f.most && from < 6) { f.full = true; f.hp = f.most; f.calm = 0; } } else f.calm = 0;
@@ -212,7 +216,7 @@ export function createFoes(w) {
       if (f.gone) { f.gone += dt; f.down = Math.max(0.95, f.down - dt * 0.4); if (f.gone > 1.5 && f.model) { f.model.root.position.y -= dt * 1.2; f.model.root.scale.multiplyScalar(1 - dt * 1.3); } else if (f.model) { f.model.pose(f, dt, w.time()); f.model.root.position.set(f.x, f.y, f.z); } if (f.gone > 3) retire(f); continue; }
       f.owed = Math.max(0, (f.owed ?? 0) - dt); f.freeze = Math.max(0, f.freeze - dt); f.shown = Math.max(0, (f.shown ?? 0) - dt);
       for (const k in f.fx) f.fx[k] = Math.max(0, f.fx[k] - dt); f.stun = Math.max(f.fx.stun ?? 0, f.fx.sleep ?? 0);
-      if (f.fx.burn > 0) { f.burnt += dt; if (Math.random() < dt * 8) effects.field(f.x, f.z, f.y + 0.4, f.r, f.burnEl ?? 'fire'); if (f.burnt > 0.5) { f.burnt = 0; if (f.burner === w.id()) { const d = Math.round((3 + me.stat('ember')) * me.base.scale * (1 + me.stat('spell'))); f.hp = Math.max(1, f.hp - d); blows.push([f.id, d, 0, f.x, f.z]); w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(d), ELEMENTS[f.burnEl ?? 'fire'][0]); } } }
+      if (f.fx.burn > 0) { f.burnt += dt; if (Math.random() < dt * 8) effects.field(f.x, f.z, f.y + 0.4, f.r, f.burnEl ?? 'fire'); if (f.burnt > 0.5) { f.burnt = 0; if (f.burner === w.id()) { const d = Math.max(1, Math.round((3 + me.stat('ember')) * me.base.scale * (1 + me.stat('spell')) * biteOf(f.type, hitOf(f.burnEl ?? 'fire', 'spell')))); f.hp = Math.max(1, f.hp - d); blows.push([f.id, d, 0, f.x, f.z]); w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(d), ELEMENTS[f.burnEl ?? 'fire'][0]); } } }
       if (f.fx.slow > 0 && Math.random() < dt * 4) effects.field(f.x, f.z, f.y + 0.3, f.r, 'ice'); if (f.stun > 0 && Math.random() < dt * 6) effects.trail({ x: f.x, y: f.y + f.tall + 0.2, z: f.z }, f.fx.sleep > 0 ? 'moon' : 'gold', 1.4); if (f.fx.charm > 0 && Math.random() < dt * 7) effects.trail({ x: f.x, y: f.y + f.tall + 0.2, z: f.z }, 'mind', 1.8);
       if (f.mine) { if (f.stun > 0) { move(f, dt, null, 0); } else think(f, dt); }
       else if (f.to) { const d = Math.hypot(f.to.x - f.x, f.to.z - f.z); if (d > 6) { f.x = f.to.x; f.z = f.to.z; } f.x = damp(f.x, f.to.x, 9, dt); f.z = damp(f.z, f.to.z, 9, dt); f.yaw = f.attack ? f.yaw : wrap(f.yaw + wrap(f.to.yaw - f.yaw) * (1 - Math.exp(-9 * dt))); f.speed = damp(f.speed, f.to.speed, 8, dt); f.target = f.shown > 0 ? 1 : f.target; }

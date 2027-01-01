@@ -14,7 +14,7 @@ export const TUNE = {
 export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature. Only giants need more room, see wide
 const HURTS = [1, 1.2, 1.9], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-let quick = 'heal'; try { quick = itemById(localStorage.getItem('orion.item'))?.id ?? 'heal'; } catch { /* nothing kept */ }
+let quick = 'heal', w_ = (me) => me.world.foes.near(me.x, me.z, 7); try { quick = itemById(localStorage.getItem('orion.item'))?.id ?? 'heal'; } catch { /* nothing kept */ }
 
 export class Me {
   /** world: what is around: { zone, effects, sound, foes, powers, aim(), say } */
@@ -31,7 +31,7 @@ export class Me {
     this.potions ??= this.base.potions; this.potions = Math.max(this.potions, Math.min(this.potions + Math.max(0, this.base.potions - (this.mostPotions ?? this.base.potions)), this.base.potions)); this.mostPotions = this.base.potions;
   }
   get wide() { return BODY.r * clamp(this.big ?? 1, 1, 1.7); }
-  reset() { Object.assign(this, { stamina: TUNE.stamina, wind: TUNE.wind, quiet: 9, hurtT: 9, knockX: 0, knockZ: 0, pressed: {}, since: 9, held: null, flash: 0, lastAt: 9, ward: 0, ails: {}, shield: 0, lastWait: 0, fallen: null, airTime: 0, diving: null, jumpT: 9, foeT: 9 }); }
+  reset() { Object.assign(this, { stamina: TUNE.stamina, wind: TUNE.wind, quiet: 9, hurtT: 9, knockX: 0, knockZ: 0, pressed: {}, since: 9, held: null, flash: 0, lastAt: 9, ward: 0, ails: {}, shield: 0, lastWait: 0, fallen: null, airTime: 0, diving: null, jumpT: 9, foeT: 9, sneak: false, bent: false }); }
   place(x, y, z, yaw) { Object.assign(this, { ride: null, x, y, z, yaw, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, gliding: false, flying: false, attackTime: -1, act: null, held: null, dash: 0, diving: null }); }
   stat(name) { let v = this.base?.[name] ?? 0; for (const b of this.buffs) { const s = b.stats[name]; if (s) v += s; } return name === 'hp' ? v * (1 + (this.blessing ?? 0)) : v; }
   has(flag) { return !!this.base?.[flag]; }
@@ -66,11 +66,12 @@ export class Me {
     if (!this.has('steady') && !this.guarded()) { const dx = this.x - from.x, dz = this.z - from.z, l = Math.hypot(dx, dz) || 1; this.knockX = (dx / l) * shove; this.knockZ = (dz / l) * shove; }
     if (el === 'fire' || el === 'poison') this.ails[el] = { left: 3, every: 0.5, hurts: Math.max(1, amount * 0.07) }; if (el === 'ice') this.ails.ice = { left: 2 };
     if (kind === 'near' && foe) { const back = this.stat('thorns'); if (back) this.world.foes.strike(foe, back, this.has('chill') ? { slow: this.base.chill } : null, 'steel'); }
-    this.world.sound('hitHero', this); this.world.shake(Math.min(1, d / 22)); this.world.rumble(0.5, 0.6, 140); this.lose(d);
+    this.world.deed('hits'); this.world.sound('hitHero', this); this.world.shake(Math.min(1, d / 22)); this.world.rumble(0.5, 0.6, 140); this.lose(d);
     if (this.hp > 0 && this.has('hurtheal')) this.heal(this.stat('hurtheal'), true);
     return true;
   }
   lose(d) {
+    this.sneak = false; this.world.deed('hurt', Math.round(d));
     this.hp -= d; this.world.text(this, `-${Math.round(d)}`, '#ff8a7a');
     if (this.hp > 0) return;
     if (this.base.last && this.lastWait <= 0) {
@@ -81,7 +82,7 @@ export class Me {
     if (this.count('feather')) { this.spend('feather'); this.rise(0.6); this.world.say('Your phoenix feather burns up, and you stand again.'); this.world.powers.burst(this, 5, 30 * this.base.scale, 'fire', { push: 5 }); return; }
     this.hp = 0; this.fallen = { t: 0, help: 0 }; this.act = this.held = null; this.attackTime = -1; this.gliding = this.flying = false; this.dash = 0; this.diving = null; this.world.sound('heroDown', this); this.world.fell();
   }
-  heal(amount, quiet) { if (this.hp <= 0) return 0; const was = this.hp, most = this.stat('hp'); this.hp = Math.min(most, this.hp + amount); const got = this.hp - was; if (!quiet && got >= 1) this.world.text(this, `+${Math.round(got)}`, '#8af0a0'); return got; }
+  heal(amount, quiet) { if (this.hp <= 0) return 0; const was = this.hp, most = this.stat('hp'); this.hp = Math.min(most, this.hp + amount); const got = this.hp - was; if (got > 0) this.world.deed('heal', got); if (!quiet && got >= 1) this.world.text(this, `+${Math.round(got)}`, '#8af0a0'); return got; }
   cure() { this.ails = {}; }
   rise(share = 0.5) { this.fallen = null; this.hp = Math.max(1, this.stat('hp') * share); this.hurtT = -1.5; this.world.sound('heroBack', this); this.world.effects.lift(this, 'life'); }
   /** How many one has of something that is used up. Potions that an ability puts in the belt count as healing potions. */
@@ -97,7 +98,7 @@ export class Me {
     if (!this.count(id)) { w.deny('potion', `You have no ${i.name.toLowerCase()} left. The trader sells them.`); return false; }
     if (i.drink?.hp && this.hp >= this.stat('hp') - 1) { w.say('You are not hurt.'); return false; }
     if (i.drink?.mp && this.mp >= this.base.mp - 1) { w.say(this.base.mp ? 'You have all your mana.' : 'You do not use mana yet.'); return false; }
-    this.spend(id); this.itemRest = 0.5;
+    this.spend(id); this.itemRest = 0.5; w.deed('potion');
     if (i.drink) { const { hp, mp } = i.drink; if (hp) this.heal(hp[0] * (1 + this.stat('potion')) + this.stat('hp') * hp[1]); if (mp) this.mp = Math.min(this.base.mp, this.mp + mp[0] * (1 + this.stat('potion')) + this.base.mp * mp[1]); w.effects.lift(this, mp ? 'water' : 'life'); w.sound('heroBack', this, { pitch: 1.3 }); } else { this.act ??= i.move.do === 'bolt' ? 'throw' : 'call'; this.actTime = 0; this.actOut = 0; w.powers.cast({ id: `item.${id}`, name: i.name, ...i.move }, 0); }
     return true;
   }
@@ -118,7 +119,7 @@ export class Me {
     const cost = TUNE.dashCost * (1 - this.stat('dashes'));
     if (this.busy() || this.dash > 0 || this.dashRest > 0) return false;
     if (this.stamina < cost) { this.world.deny('dash'); return false; }
-    this.stamina -= cost; this.rested = 0; const l = Math.hypot(dir.x, dir.z), x = l > 0.1 ? dir.x / l : -Math.sin(this.yaw), z = l > 0.1 ? dir.z / l : -Math.cos(this.yaw), ahead = -x * Math.sin(this.yaw) - z * Math.cos(this.yaw);
+    if (w_(this).some((f) => f.attack && !f.attack.done)) this.world.deed('evade'); this.sneak = false; this.stamina -= cost; this.rested = 0; const l = Math.hypot(dir.x, dir.z), x = l > 0.1 ? dir.x / l : -Math.sin(this.yaw), z = l > 0.1 ? dir.z / l : -Math.cos(this.yaw), ahead = -x * Math.sin(this.yaw) - z * Math.cos(this.yaw);
     this.cancel(); this.dash = TUNE.dashTime; this.dashAt = { x, z }; const locked = this.world.aim(); this.dashKind = locked && ahead < 0.5 ? 'hop' : 'dash'; if (this.dashKind === 'dash') this.yaw = Math.atan2(-x, -z); this.dashX = x; this.dashZ = z; this.vy = this.grounded ? (this.dashKind === 'hop' ? 2.2 : 0) : Math.max(this.vy, 1); this.runs = null;
     this.world.effects.dash(this, this.hero.look.cloth); this.world.sound('dash', this); return true;
   }
@@ -161,7 +162,7 @@ export class Me {
     if (this.rested > TUNE.breathWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.breath * (1 + this.stat('breath')) * dt);
     for (const [k, a] of Object.entries(this.ails)) { a.left -= dt * (this.has('free') ? 3 : 1); if (a.hurts && (a.beat = (a.beat ?? a.every) - dt) <= 0) { a.beat = a.every; if (this.hp > 0) this.lose(a.hurts); } if (a.left <= 0) delete this.ails[k]; }
     if (this.hp > 0) {
-      this.hp = Math.min(this.most, this.hp + (this.stat('regen') + (this.quiet > TUNE.regenWait / (this.has('calm') ? 2 : 1) ? TUNE.regen * (this.base.calm ?? 1) : 0)) * dt); this.mp = Math.min(this.base.mp, this.mp + this.stat('mregen') * (this.foeT > 6 ? 3 : 1) * dt);
+      const was = this.hp; this.hp = Math.min(this.most, this.hp + (this.stat('regen') + (this.quiet > TUNE.regenWait / (this.has('calm') ? 2 : 1) ? TUNE.regen * (this.base.calm ?? 1) : 0)) * dt); this.mp = Math.min(this.base.mp, this.mp + this.stat('mregen') * (this.foeT > 6 ? 3 : 1) * dt); if (this.hp > was) w.deed('heal', this.hp - was);
     } else if (this.fallen) this.fallen.t += dt;
 
     if (this.ride) return this.riding(dt);
@@ -170,6 +171,7 @@ export class Me {
     if (input.pressed('jump')) this.jumpT = 0;
     if (!this.busy()) {
       if (this.jumpT < TUNE.early) this.jump();
+      if (input.pressed('sneak')) { this.sneak = !this.sneak && this.grounded && !this.buffs.some((b) => b.mount); w.sound('pickup', this, { pitch: 0.6, gain: 0.25 }); }
       if (input.pressed('dash')) this.startDash(dir);
       if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && ARMS[this.weapon].far) this.attack();
       for (let i = 0; i < 5; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
@@ -203,7 +205,7 @@ export class Me {
       if (this.flying && input.pressed('jump') && this.lastTap < 0.3) this.flying = this.gliding = false; if (input.pressed('jump')) this.lastTap = 0; this.lastTap = (this.lastTap ?? 9) + dt;
     }
     if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); this.airJumps = 0; }
-    const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
+    const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * (this.sneak && this.grounded ? 0.5 + this.stat('speed') * 0.3 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
     const top = this.gliding ? (this.flying ? TUNE.flySpeed * (this.has('swift') ? 1.3 : 1) : TUNE.glideSpeed) : this.grounded ? TUNE.run : TUNE.airSpeed, goal = (this.gliding && !this.flying ? Math.max(0.55, mag) : mag) * top * pace;
     const gx = this.gliding && !this.flying ? -Math.sin(this.yaw) * goal : (mag > 0 ? dir.x / Math.max(mag, 0.001) : 0) * goal, gz = this.gliding && !this.flying ? -Math.cos(this.yaw) * goal : (mag > 0 ? dir.z / Math.max(mag, 0.001) : 0) * goal, grip = this.grounded ? 14 : 5;
     this.vx = damp(this.vx, gx, grip, dt); this.vz = damp(this.vz, gz, grip, dt);
@@ -212,7 +214,7 @@ export class Me {
     if (this.runs) { const r = this.runs; r.left -= dt; px = r.x * r.v; pz = r.z * r.v; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = r; r.step?.(); if (r.left <= 0) { this.runs = null; this.dash = 0; r.end?.(); } }
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
-    const ox = this.x, oz = this.z, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
+    const ox = this.x, oz = this.z, oy = this.y, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
     for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, this.wide, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
     if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
@@ -238,6 +240,8 @@ export class Me {
     if (this.grounded) this.thrown = false;
     if (wet > 0.1) { if (this.speed > 1 && Math.random() < dt * 9) effects.splash({ x: this.x, y: this.y + wet, z: this.z }, 0.15); }
     if (zone.burns(this.x, this.y, this.z) && this.hp > 0 && this.hurtT > 0.5) { this.hurtT = 0.2; this.quiet = 0; this.lose(12); this.vy = 7; this.grounded = false; effects.hit(this, 'fire', 1.4); w.sound('burn', this); }
+    const went = Math.hypot(this.x - ox, this.z - oz), up = this.y - oy, mounted = this.buffs.some((b) => b.mount); if (mounted || this.gliding) this.sneak = false;
+    if (went > 0.005 && went < 2) { if (this.gliding) w.deed('fly', went); else if (mounted) w.deed('ride', went); else if (this.grounded && !this.sneak) w.deed('run', went); } if (up > 0.002 && up < 0.5 && !this.gliding && (this.grounded || this.climbing > 0)) w.deed('climb', up);
     this.speed = Math.hypot(this.vx, this.vz) * (this.grounded ? 1 : 0.6); if (this.dash > 0) this.speed = 7;
     this.down = this.hp > 0 ? Math.max(0, this.down - dt) : 1.6; this.blocking = this.buffs.some((b) => b.stats.guard >= 0.5);
   }

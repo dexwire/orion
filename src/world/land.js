@@ -7,6 +7,8 @@ import { castOf, insideOf } from '../rules/foes.js';
 import { Zone, seedOf, turned } from './zone.js';
 import { BASE, KINDS, climateOf, likeOf } from './biomes.js';
 import { createDungeon } from './dungeon.js';
+import { layFinds } from './finds.js';
+import { MASTERS } from '../rules/quests.js';
 import { dungeonName, freshName, placeName, regionName } from './names.js';
 import * as V from './valley.js';
 
@@ -286,6 +288,7 @@ export function createLand(worldSeed) {
     spawn: { x: 0, z: 10, yaw: 0 },
     haven: (x, z, y) => !(y !== undefined && land.within(x, y, z)) && (Math.hypot(x, z) < 44 || villages.some((v) => Math.hypot(x - v.x, z - v.z) < v.r + 2) || resting(x, z)),
   });
+  layFinds(land, { free, steep: steepness, trodden, rim: RIM });
   return land;
 
   // ---------------------------------------------------------------- Kingshearth, as it always was
@@ -495,6 +498,11 @@ export function createLand(worldSeed) {
     const post = (id, role, spot, yaw, more) => { const q = { x: spot.x + Math.cos(yaw) * 1.5, z: spot.z - Math.sin(yaw) * 1.5 }; put({ kind: 'lantern', ...q }, { r: 0.18 }); person({ id, role, x: spot.x, z: spot.z, stays: true, ...more }, 0); folk.at(-1).yaw = yaw; take(spot.x, spot.z, 2); };
     sites.forEach((s, i) => { if (s.what === 'village' && !s.near) return; const a = s.near && V.GATES[s.gate] * RAD, spot = s.near ? beside({ x: Math.cos(a) * 52, z: Math.sin(a) * 52 }, 16) : beside(away(s, -36), 22); if (spot) post(`s${i}`, 'scout', spot, Math.atan2(spot.x, spot.z), { biome: s.biome, land: s.name, kin: KINDS[s.biome].kin }); });
     for (const d of dungeons) post(`w${d.id}`, 'warden', { x: d.x - d.dx * 6.2 + d.dz * 3.9, z: d.z - d.dz * 6.2 - d.dx * 3.9 }, Math.atan2(d.dx, d.dz), { dungeon: d.id, biome: d.biome, kin: { crypt: 'skeleton', magma: 'dwarf', goldmine: 'dwarf', icecave: 'goat', grotto: 'frog', shrooms: 'mushroom', crystal: 'gnome' }[d.kind] });
+    // The masters, each of another part of the skill tree, in the villages and the other safe places. They have trials.
+    const homes = [...villages, ...places.filter((p) => p.haven)].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)), crowd = (x, z) => folk.some((f) => Math.hypot(f.x - x, f.z - z) < 2.2);
+    Object.entries(MASTERS).sort(() => rand() - 0.5).forEach(([disc, [, kin]], i) => {
+      const home = homes[i % homes.length]; for (let k = 0; k < 200; k++) { const a = rand() * TURN, d = 3.5 + (k / 200) * 7, x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d; if (crowd(x, z) || steepness(x, z) > 0.5 || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.r ?? Math.hypot(c.w, c.d) / 2) + 0.9)) continue; post(`m${disc}`, 'master', { x, z }, Math.atan2(x - home.x, z - home.z), { disc, kin }); return; }
+    });
   }
 
   /** Everything that grows, from some distance on. share: how much of it, compared to the whole land. */

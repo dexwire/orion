@@ -1,6 +1,7 @@
 // What the codex says about every foe.
 import { FOE_IDS, foeById, healthOf, homesOf, hurtsOf, xpOf } from '../rules/foes.js';
 import { KINDS } from '../world/biomes.js';
+import { mettle } from '../rules/hits.js';
 
 /** [icon, a few words about it, how to deal with it] */
 const LORE = {
@@ -88,6 +89,6 @@ export const foeIcon = (id) => LORE[id][0];
 /** Everything the page shows about one foe at a level. */
 export function pageOf(id, level) {
   const f = foeById(id), [, about, tip] = LORE[id], { wild, caves } = homesOf(id);
-  return { f, about, tip, homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level), xp: xpOf(id, level), pace: f.speed < 3 ? 'Slow' : f.speed < 4 ? 'Steady' : f.speed < 5 ? 'Quick' : 'Very quick',
+  return { f, about, tip, ...mettle(id), homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level), xp: xpOf(id, level), pace: f.speed < 3 ? 'Slow' : f.speed < 4 ? 'Steady' : f.speed < 5 ? 'Quick' : 'Very quick',
     attacks: f.moves.map(([move, dmg, wait, , reach, more = {}]) => ({ move, name: ATTACKS[move][0], icon: ATTACKS[move][1], text: ATTACKS[move][2](reach, { el: 'force', ...more }), damage: Math.round(dmg * hurtsOf(level)), wait })) };
 }

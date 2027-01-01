@@ -290,6 +290,11 @@ function treasure() {
   return kit;
 }
 
+/** A tied sack with something in it that belongs to somebody else. */
+const lootsack = () => new Kit()
+  .add(limb([[0, 0, 0], [0.02, 0.2, 0], [0, 0.42, 0.01], [0, 0.55, 0], [0, 0.6, 0]], [0.22, 0.33, 0.22, 0.07, 0.075], 14), '#8a6a42', { top: '#b8935c' }).add(limb([[0, 0.58, 0], [0.01, 0.68, 0.02]], [0.06, 0.14], 10), '#a07c4c')
+  .add(ring(0.075, 0.022), '#c8402c', { at: [0, 0.57, 0], rot: [Math.PI / 2, 0, 0] }).add(limb([[0.24, 0.05, 0.16], [0.32, 0.03, 0.26]], [0.05, 0.03], 8), GOLD, { finish: 'metal' }).add(rod(0.07, 0.07, 0.02, 12), GOLD, { at: [0.3, 0.02, -0.16], finish: 'metal' }).add(rod(0.07, 0.07, 0.02, 12), '#f6d47a', { at: [-0.28, 0.02, 0.2], rot: [0.2, 0, 0.1], finish: 'metal' });
+
 // ---------------------------------------------------------------- Gnomes
 
 const railing = () => {
@@ -450,4 +455,4 @@ function oakfort() {
   return kit;
 }
 
-export const DWELLINGS = { house: hut, totem, drum, cauldron, cavemouth, crystals, stalactite, torch, glowshroom, burrow, forge, treasure, railing, gnomehut, oakfort };
+export const DWELLINGS = { house: hut, totem, drum, cauldron, cavemouth, crystals, stalactite, torch, glowshroom, burrow, forge, lootsack, treasure, railing, gnomehut, oakfort };

@@ -7,7 +7,7 @@ import { newHero } from '../src/rules/hero.js';
 
 const quiet = new Proxy(() => quiet, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : quiet) });
 test('flying, gliding and dashing into hills', () => {
-  const zone = createLand('979300048'), world = { zone, effects: quiet, sound() {}, aim: () => null, aura: () => 0, petsNear: () => false, deny() {}, rumble() {}, shake() {}, say() {}, text() {}, powers: quiet, foes: quiet, fell() {}, target: () => null, camYaw: () => 0 };
+  const zone = createLand('979300048'), world = { zone, effects: quiet, sound() {}, deed() {}, aim: () => null, aura: () => 0, petsNear: () => false, deny() {}, rumble() {}, shake() {}, say() {}, text() {}, powers: quiet, foes: quiet, fell() {}, target: () => null, camYaw: () => 0 };
   let deepest = 0, stuck = 0, runs = 0;
   for (const way of ['fly', 'glide', 'climb', 'dash']) for (let i = 0; i < 40; i++) {
     const me = new Me(world), hero = newHero('Ann', { kind: 'human' }); hero.owned = ['dex.mobility.quick-feet', 'dex.mobility.dash', 'dex.wings.fledgling', 'dex.wings.glide', 'dex.wings.flight']; me.become(hero); me.lose = () => {};
