@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLand } from '../src/world/land.js';
 import { BELOW, BIOMES } from '../src/world/biomes.js';
-import { homeOf } from '../src/world/homes.js';
+import { KIN, homeOf } from '../src/world/homes.js';
 import { Me } from '../src/play/hero.js';
 import { newHero } from '../src/rules/hero.js';
 import { denOf, foeById, kinOf, lookOf, membersOf } from '../src/rules/foes.js';
@@ -27,8 +27,14 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
     const { cave } = d, here = land.folk.filter((f) => cave.people.some((q) => q.x === f.x && q.z === f.z)); assert.ok(here.length >= 6 && here.every((f) => f.kin === d.kin && land.within(f.x, f.y + 0.6, f.z) === cave && land.haven(f.x, f.z, f.y + 0.6)), `${d.name} has people`); for (const r of ['elder', 'trader']) assert.ok(here.some((f) => f.role === r), r);
     assert.ok(cave.props.filter((p) => p.kind === homeOf(d.kin).kind).length >= 4, `${d.name} has homes`); assert.ok(!cave.packs.some((p) => p.boss) && cave.packs.length >= 3 && !cave.gate); assert.ok(cave.packs.every((p) => Math.hypot(p.x - cave.town.x, p.z - cave.town.z) > cave.town.r + 5));
   }
-  // Foes live in the homes of their own people
-  const wild = land.packs.filter((p) => !p.cave), housed = wild.filter((p) => p.homes); assert.ok(housed.length > wild.length * 0.85); for (const p of housed) { const kins = membersOf(p).map((m) => { const kin = kinOf(m.kind, land.clan); if (kin !== 'golem') assert.equal(lookOf(m.kind, m.seed, land.clan).kind, kin); return kin; }); for (const k of p.homes) { assert.ok(kins.includes(k)); assert.ok(land.props.some((q) => q.kind === homeOf(k).kind && Math.hypot(q.x - p.x, q.z - p.z) < 16)); } }
+  // Homes stand in villages only: for every land one of its foes, at most one of friendly folk, and all of them far apart
+  const holds = land.places.filter((p) => p.hold), towns = [...holds, ...land.villages]; assert.ok(holds.length >= land.climate.kinds.length - 1); for (const list of [holds, land.villages]) assert.equal(new Set(list.map((p) => p.biome)).size, list.length);
+  for (const a of towns) for (const b of towns) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 60);
+  const built = new Set(KIN.map((k) => homeOf(k).kind)), isles = [...land.isles, ...land.marks]; for (const q of land.props) if (built.has(q.kind) && Math.hypot(q.x, q.z) > 75) assert.ok(towns.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 16) || isles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 36), `${q.kind} stands in a village`);
+  for (const p of holds) {
+    const here = land.packs.filter((q) => q.hold === p.name); assert.equal(here.length, 3); assert.ok(land.props.filter((q) => p.kins.some((k) => homeOf(k).kind === q.kind) && Math.hypot(q.x - p.x, q.z - p.z) < 15).length === 6, 'six homes around the fire');
+    const kins = here.flatMap((q) => membersOf(q)).map((m) => { const kin = kinOf(m.kind, land.clan); if (kin !== 'golem') assert.equal(lookOf(m.kind, m.seed, land.clan).kind, kin); return kin; }); assert.ok(p.kins.every((k) => kins.includes(k)), 'foes live in the homes of their own people');
+  }
   for (const d of land.caves) {
     const { cave } = d, lords = cave.packs.filter((p) => (d.under ? p.giant : p.boss)); assert.equal(lords.length, 1, 'one lord'); assert.ok(foeById(d.lord)[d.under ? 'big' : 'boss'] && lords[0].lord === d.lord);
     assert.ok(cave.seals.every((id) => cave.packs.some((p) => p.id === id && !p.boss)), 'the guards of the lair exist'); assert.ok(cave.packs.every((p) => membersOf(p).every((m) => denOf(m.id) === d.id && foeById(m.kind))));

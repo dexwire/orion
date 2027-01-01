@@ -17,7 +17,7 @@ export const SIZE = 720, HALF = SIZE / 2;
 export const RADIUS = 330; // how far out heroes can go
 const RIM = 322; // where the cliffs around the land begin
 const RAD = Math.PI / 180, TURN = Math.PI * 2;
-const TOWN_FLAT = V.TOWN_FLAT, VILLAGE_FLAT = 20, INNER = V.GATES.length, OUTER = 10; // wild places: one behind each gate, and a ring of ten further out
+const TOWN_FLAT = V.TOWN_FLAT, VILLAGE_FLAT = 20, HOLD_FLAT = 17, INNER = V.GATES.length, OUTER = 10; // wild places: one behind each gate, and a ring of ten further out
 const HALFWAY = 206; // metres
 
 const segment = (x, z, a, b) => {
@@ -40,6 +40,10 @@ export function createLand(worldSeed) {
   for (let i = 0; i < INNER + OUTER; i++) {
     const near = i < INNER, a = near ? V.GATES[i] * RAD + (rand() - 0.5) * 0.36 : turn + ((i - INNER + (rand() - 0.5) * 0.4) / OUTER) * TURN, out = near ? 122 + rand() * 42 : 268 + rand() * 18, biome = climate.mix[i];
     sites.push({ biome, x: Math.cos(a) * out, z: Math.sin(a) * out, a, near, gate: near ? i : undefined, level: near ? 1 + i % 5 : 7 + Math.floor(rand() * 5), name: regionName(rand, biome), what: what[i] });
+  }
+  // No land has more than one village of friendly folk
+  for (const s of sites) if (s.what === 'village' && sites.some((q) => q !== s && q.what === 'village' && q.biome === s.biome)) {
+    const other = sites.find((q) => q.near === s.near && q.what !== 'village' && !sites.some((o) => o.what === 'village' && o.biome === q.biome)); if (other) [s.what, other.what] = [other.what, s.what]; else s.what = 'dungeon';
   }
   const mouth = (s, x, z, dx, dz) => { const kind = pick(KINDS[s.biome].deep), d = { id: `d${dungeons.length}`, name: dungeonName(rand, kind), kind, look: KINDS[s.biome].mouth, biome: s.biome, level: s.level + 1, x, z, dx, dz, r: 6 }; dungeons.push(d); return d; };
   const goals = sites.map((s) => {
@@ -144,9 +148,18 @@ export function createLand(worldSeed) {
   const spring = warm && mark('spring', 5, (b) => b !== 'snow'), landing = cold && mark('landing', 4, (b) => b === 'snow' || !kinds.includes('snow'));
   // ---- Between the big places lie many small ones, so that nobody walks far without meeting something
   const places = [], nextKind = Object.fromEntries(BIOMES.map((b) => [b, shuffle(KINDS[b].small)])), spin = rand() * TURN, AROUND = 30, WITHIN = 15;
+  // The foes of every land have one village too, near a road and far from any other. Nobody else builds homes in the wild
+  for (const biome of kinds) for (let tries = 0; tries < 1500; tries++) {
+    const a = rand() * TURN, d = Math.sqrt(mix(100 ** 2, (RIM - 26) ** 2, rand())), x = Math.cos(a) * d, z = Math.sin(a) * d, apart = tries < 900 ? 85 : 64;
+    if (trodden(x, z) < 19.5 || (tries < 1000 && ![0, 1, 2, 3, 4, 5, 6, 7].some((i) => trodden(x + Math.cos(i * 0.785) * 32, z + Math.sin(i * 0.785) * 32) < 12)) || (lands(x, z)[biome] ?? 0) < 0.8 || [...villages, ...places].some((q) => Math.hypot(q.x - x, q.z - z) < apart) || dungeons.some((q) => Math.hypot(q.x + q.dx * 8 - x, q.z + q.dz * 8 - z) < 44) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < 30) || marks.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 30) || [...peaks, ...cones].some((q) => Math.hypot(q.x - x, q.z - z) < 50)) continue;
+    // A path of its own leads there
+    let way = null, much = Infinity; for (const list of roads) for (let i = 1; i < list.length; i++) for (const t of [0, 0.25, 0.5, 0.75, 1]) { const q = { x: mix(list[i - 1].x, list[i].x, t), z: mix(list[i - 1].z, list[i].z, t) }, e = Math.hypot(q.x - x, q.z - z); if (e < much) { much = e; way = q; } }
+    if (much > 75) continue; const road = Math.atan2(way.z - z, way.x - x), lane = [way, { x: x + Math.cos(road) * 7, z: z + Math.sin(road) * 7 }]; if (dungeons.some((q) => segment(q.x + q.dx * 8, q.z + q.dz * 8, ...lane) < 22)) continue; roads.push(lane); tread(lane);
+    places.push({ x, z, r: HOLD_FLAT, a, road, yaw: 0, biome, kind: 'hold', hold: true, haven: false, name: placeName(rand) }); break;
+  }
   for (let k = 0; k < AROUND + WITHIN; k++) for (let tries = 0; tries < 24; tries++) {
     const a = spin + ((k + rand()) / (k < AROUND ? AROUND : WITHIN)) * TURN, d = k >= AROUND ? 90 + rand() * 118 : tries % 2 === k % 2 ? 240 + rand() * 24 : 286 + rand() * 18, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (trodden(x, z) < 11 || villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 22) || dungeons.some((q) => Math.hypot(q.x + q.dx * 8 - x, q.z + q.dz * 8 - z) < 31) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < 24) || places.some((q) => Math.hypot(q.x - x, q.z - z) < 31) || marks.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 20) || [...peaks, ...cones].some((q) => Math.hypot(q.x - x, q.z - z) < 30)) continue;
+    if (trodden(x, z) < 11 || villages.some((v) => Math.hypot(v.x - x, v.z - z) < v.r + 22) || dungeons.some((q) => Math.hypot(q.x + q.dx * 8 - x, q.z + q.dz * 8 - z) < 31) || sites.some((s) => Math.hypot(s.x - x, s.z - z) < 24) || places.some((q) => Math.hypot(q.x - x, q.z - z) < (q.hold ? 42 : 31)) || marks.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 20) || [...peaks, ...cones].some((q) => Math.hypot(q.x - x, q.z - z) < 30)) continue;
     const biome = biomeAt(x, z), kind = nextKind[biome].shift(); nextKind[biome].push(kind);
     places.push({ x, z, r: 9, a, yaw: rand() * TURN, biome, kind, haven: ['hamlet', 'farm', 'caravan'].includes(kind), name: placeName(rand) }); break;
   }
@@ -186,7 +199,7 @@ export function createLand(worldSeed) {
   const level = (o) => ({ ...o, y: o.y ?? raw(o.x, o.z) });
   const clear = (x, z, r) => Math.hypot(x, z) > 74 + r && Math.hypot(x, z) < RIM - r - 6 && villages.every((v) => Math.hypot(x - v.x, z - v.z) > v.r + r + 8) && dungeons.every((d) => Math.hypot(x - d.x - d.dx * 8, z - d.z - d.dz * 8) > r + 22) && marks.every((m) => Math.hypot(x - m.x, z - m.z) > m.r + r + 8) && trodden(x, z) > r + 4;
   const pools = cones.map((p) => level({ ...p, r: 8.5 })), ponds = [];
-  const lay = (list, most, suits, size, more) => { let got = 0; for (let i = 0; i < 500 && got < most; i++) { const a = rand() * TURN, d = mix(78, RIM, Math.sqrt(rand())), x = Math.cos(a) * d, z = Math.sin(a) * d, r = size(); if ((lands(x, z)[suits] ?? 0) < 0.75 || !clear(x, z, r) || [...pools, ...ponds].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 6) || places.some((p) => Math.hypot(p.x - x, p.z - z) < 18 + r)) continue; list.push(level({ x, z, r, ...more })); got++; } };
+  const lay = (list, most, suits, size, more) => { let got = 0; for (let i = 0; i < 500 && got < most; i++) { const a = rand() * TURN, d = mix(78, RIM, Math.sqrt(rand())), x = Math.cos(a) * d, z = Math.sin(a) * d, r = size(); if ((lands(x, z)[suits] ?? 0) < 0.75 || !clear(x, z, r) || [...pools, ...ponds].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 6) || places.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 9 + r)) continue; list.push(level({ x, z, r, ...more })); got++; } };
   lay(pools, 9, 'volcano', () => 3.4 + rand() * 1.8);
   for (const [b, most] of [['swamp', 14], ['jungle', 7], ['gloom', 6]]) lay(ponds, most, b, () => 5 + rand() * 4, { bog: true });
   for (const [b, most] of [['meadow', 4], ['blossom', 5], ['autumn', 4], ['forest', 2]]) lay(ponds, most, b, () => 6 + rand() * 5);
@@ -205,7 +218,7 @@ export function createLand(worldSeed) {
   }
   for (let i = dungeons.length - 1; i >= 0; i--) if (!dungeons[i].cave) dungeons.splice(i, 1);
   // Level ground for camps and lawns
-  const flats = [...marks, ...sites.filter((s) => s.what === 'ruins').map((s) => ({ x: s.x, z: s.z, r: 11 })), ...places.map((p) => ({ x: p.x, z: p.z, r: 9 }))].map(level);
+  const flats = [...marks, ...sites.filter((s) => s.what === 'ruins').map((s) => ({ x: s.x, z: s.z, r: 11 })), ...places.map((p) => ({ x: p.x, z: p.z, r: p.r }))].map(level);
   const map = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i - HALF, z = j - HALF;
@@ -255,13 +268,12 @@ export function createLand(worldSeed) {
   };
   /** A home as a people builds it. */
   const home = (kin, at, size, more = {}) => { const h = homeOf(kin), scale = h.scale * size; return put({ kind: h.kind, ...at, scale, look: (at.biome ?? biomeAt(at.x, at.z)) === 'snow' ? 'snow' : undefined, ...more }, { r: h.r * scale, roof: h.roof.map((v) => v * scale) }); };
-  /** The homes of a pack beside its camp, one for every people in it. */
-  const lodge = (p) => {
-    const kins = [...new Set(membersOf(p).map((m) => kinOf(m.kind, cast.clan)))].slice(0, 2), size = p.giant ? 1.55 : 1;
-    for (const kin of kins) { const h = homeOf(kin), r = h.r * h.scale * size; for (let k = 0; k < 40; k++) {
-      const a = rand() * TURN, d = 3 + r + k * 0.16, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = height(x, z); if (Math.hypot(x, z) > RIM - 8 || Math.hypot(x, z) < 50 || !free(x, z, r * 0.9) || trodden(x, z) < r + 1.6 || [0, 1.57, 3.14, 4.71].some((b) => Math.abs(height(x + Math.cos(b) * r, z + Math.sin(b) * r) - y) > 0.75 + k * 0.012)) continue;
-      home(kin, { x, z }, size * (0.9 + rand() * 0.15), { yaw: Math.atan2(x - p.x, z - p.z), seed: Math.floor(rand() * 3) }); take(x, z, r + 0.4); (p.homes ??= []).push(kin); break;
-    } }
+  /** The village of the foes of a land: their homes in a ring, all doors to the fire in the middle, and the way in from the road. */
+  const settle = (p) => {
+    const mine = packs.filter((q) => q.hold === p.name), count = new Map(); for (const q of mine) for (const m of membersOf(q)) { const kin = kinOf(m.kind, cast.clan); count.set(kin, (count.get(kin) ?? 0) + 1); }
+    const kins = [...count].sort((a, b) => b[1] - a[1]).map(([kin]) => kin), homes = 6, second = kins[1] ? 2 : 0; p.kins = kins.slice(0, 2);
+    for (let k = 0; k < homes; k++) { const a = p.road + 0.6 + (k + 0.5) * ((TURN - 1.2) / homes), out = 12 + rand() * 0.8, x = p.x + Math.cos(a) * out, z = p.z + Math.sin(a) * out; home(k < homes - second ? kins[0] : kins[1], { x, z, biome: p.biome }, 0.95 + rand() * 0.15, { yaw: Math.atan2(x - p.x, z - p.z), seed: k % 3 }); }
+    for (const q of mine) q.homes = p.kins;
   };
   /** It throws heroes up, onto the roofs. ride: or all the way to somewhere, in an arc. */
   const drum = (x, z, speed, { y = height(x, z), kind = 'drum', ride } = {}) => { props.push({ kind, x, y, z, yaw: x, scale: 1, seed: drums.length % 3 }); drums.push({ x, y: y + 0.28, z, r: kind === 'drum' ? 0.95 : 1.9, speed, ride }); if (kind === 'drum') colliders.push({ x, z, r: 0.95, top: y + 0.28, bottom: y - 0.4 }); };
@@ -466,7 +478,7 @@ export function createLand(worldSeed) {
     const treasure = (id, x, z, yaw, level) => { chests.push({ id, x, z, yaw, level }); put({ kind: 'treasure', x, z, yaw, scale: 0.8 }, { r: 0.85, tall: 0.6 }); };
     const fire = (x, z) => { put({ kind: 'campfire', x, z }, { r: 0.6, tall: 0.4 }); put({ kind: 'log', x: x + 2.6, z: z - 1.9, yaw: 0.6, scale: 0.55 }, { w: 2.4, d: 0.55, yaw: 0.6, tall: 0.5 }); };
     const pack = (x, z, biome, more) => { const out = Math.hypot(x, z), p = { id: `p${packs.length}`, x, z, biome, size: out < 110 ? 2 : 2 + Math.floor(rand() * (out < HALFWAY ? 2 : 3)), lives: cast.lives[biome], seed: Math.floor(rand() * 1e6), ...more, ...(more?.giant && { lord: cast.giants[biome] }) }; packs.push(p); camps.push(p); take(x, z, more?.giant ? 5 : 4.5); };
-    for (const p of places) if (!p.haven) for (const [dx, dz] of p.packs ?? [[4.5, 3.5]]) { const q = turned(p, p.yaw, dx, dz); pack(q.x, q.z, p.biome); }
+    for (const p of places) if (!p.haven) for (const [dx, dz] of p.packs ?? [[4.5, 3.5]]) { const q = turned(p, p.yaw, dx, dz); pack(q.x, q.z, p.biome, p.hold && { hold: p.name, size: 3, lives: p.lives }); }
     // Around the town and further out, wherever there is room
     const roomy = (x, z) => free(x, z, 5) && steepness(x, z) < 0.42 && !villages.some((v) => Math.hypot(x - v.x, z - v.z) < v.r + 16) && !resting(x, z, 14) && !dungeons.some((d) => Math.hypot(x - d.x + d.dx * 6, z - d.z + d.dz * 6) < 25) && !camps.some((c) => Math.hypot(x - c.x, z - c.z) < (Math.hypot(x, z) > HALFWAY ? 20 : 22));
     const some = (most, from, to, more) => { for (let i = 0, tries = 0; i < most && tries < 5000; tries++) { const a = rand() * TURN, d = Math.sqrt(mix(from * from, to * to, rand())), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!roomy(x, z)) continue; pack(x, z, biomeAt(x, z)); more?.(i, x, z); i++; } };
@@ -483,7 +495,7 @@ export function createLand(worldSeed) {
       if (Math.hypot(x, z) > RIM - 14 || Math.hypot(x, z) < 78 || !roomy(x, z) || !free(x, z, 6) || biomeAt(x, z) !== s.biome) continue;
       pack(x, z, s.biome, { giant: true, size: 1 }); break;
     }
-    for (const p of packs) lodge(p);
+    for (const p of places) if (p.hold) settle(p);
   }
   /** What is left of a building, with walls to jump onto. */
   function stones(x, z) { for (const [px, pz, w, d, tall] of [[-3, -3, 1.2, 1.2, 3.4], [3, -3, 1.2, 1.2, 1.9], [0, -3.2, 4.6, 0.9, 1.1], [-3.2, 0.6, 0.9, 4, 1.7], [3.3, 2.6, 1.2, 1.2, 2.6]]) if (rand() > 0.2) ruin(x + px, z + pz, w, d, tall); }
@@ -492,18 +504,23 @@ export function createLand(worldSeed) {
   function buildPlace(p) {
     const at = (dx, dz) => turned(p, p.yaw, dx, dz), set = (kind, dx, dz, more = {}, shape) => { const q = at(dx, dz), yaw = p.yaw + (more.turn ?? 0); put({ kind, ...q, ...more, yaw }, shape && { ...shape, ...(shape.w && { yaw }) }); return q; };
     const fire = (dx, dz) => { set('campfire', dx, dz, {}, { r: 0.6, tall: 0.4 }); set('log', dx + 2.4, dz - 1.4, { turn: 0.6, scale: 0.55 }, { w: 2.4, d: 0.55, tall: 0.5 }); }, barrel = (dx, dz, s = 0.9) => set('barrel', dx, dz, { scale: s }, { r: 0.45 * s, tall: s }), lamp = (dx, dz) => set(['canyon', 'volcano', 'desert', 'savanna', 'jungle'].includes(p.biome) ? 'torch' : 'lantern', dx, dz, {}, { r: 0.18 }), block = (dx, dz, w, d, tall) => { const q = at(dx, dz), y = height(q.x, q.z) - 0.1; props.push({ kind: 'ruin', ...q, y, yaw: p.yaw, scale: 1, w, d, tall }); colliders.push({ ...q, w, d, yaw: p.yaw, top: y + tall }); };
-    const folks = (n) => { for (let i = 0; i < n; i++) { const a = rand() * TURN, d = 2.5 + rand() * 3; person({ id: `q${places.indexOf(p)}${i}`, ...at(Math.cos(a) * d, Math.sin(a) * d), kin: KINDS[p.biome].kin, roam: 3 }, i); } }, house = (dx, dz, s = 1) => { const q = at(dx, dz); home(KINDS[p.biome].kin, { ...q, biome: p.biome }, 0.92 * s, { yaw: Math.atan2(q.x - p.x, q.z - p.z), seed: Math.floor(rand() * 3) }); };
+    const folks = (n) => { for (let i = 0; i < n; i++) { const a = rand() * TURN, d = 2.5 + rand() * 3; person({ id: `q${places.indexOf(p)}${i}`, ...at(Math.cos(a) * d, Math.sin(a) * d), kin: KINDS[p.biome].kin, roam: 3 }, i); } };
     const small = (kind, n, from, to, size = 0.6) => { for (let i = 0; i < n; i++) { const a = rand() * TURN, d = mix(from, to, rand()); set(kind, Math.cos(a) * d, Math.sin(a) * d, { scale: size + rand() * 0.5, seed: Math.floor(rand() * 2) }); } };
-    take(p.x, p.z, p.haven ? 10 : 8.5);
+    take(p.x, p.z, p.hold ? HOLD_FLAT : p.haven ? 10 : 8.5);
     ({
-      hamlet() { fire(0, 0); for (const a of [0.3, 2.3, 4.2]) house(Math.cos(a) * 7.4, Math.sin(a) * 7.4); lamp(2, 5); lamp(-4.5, -2); barrel(4, 3.4); barrel(4.8, 3.9, 0.7); folks(3); const q = at(-2, 7.4); drum(q.x, q.z, 15.5); },
-      farm() { house(-5.5, -4); const m = set('windmill', 6, -5, {}, { r: 2.5, tall: 1.95 }); colliders.push({ ...m, r: 1.95, top: height(m.x, m.z) + 8.3, peak: height(m.x, m.z) + 10.4 }); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) set('bush', -4.5 + i * 2, 2.6 + j * 1.7, { scale: 0.42 + rand() * 0.12, seed: i % 3 }); barrel(-1.4, -5.6); barrel(-0.6, -6, 0.7); lamp(1, -1.4); folks(2); },
+      hold() {
+        const on = (turn, out) => [Math.cos(p.road + turn) * out, Math.sin(p.road + turn) * out], own = shuffle(cast.lives[p.biome].filter((k) => kinOf(k, cast.clan) !== 'golem')).slice(0, 2); p.lives = own.length ? own : cast.lives[p.biome];
+        fire(0, 0); for (const t of [0.3, -0.3]) { const [dx, dz] = on(t, 16); set('totem', dx, dz, { turn: Math.PI / 2 - p.road + Math.PI, seed: 1 }, { r: 0.4 }); } for (const t of [0.42, -0.42]) lamp(...on(t, 11)); for (const t of [1.9, -1.9, Math.PI]) lamp(...on(t, 7.6));
+        { const [dx, dz] = on(2.6, 7.4); set('stall', dx, dz, { turn: Math.atan2(dx, dz), seed: 3 }, { w: 3, d: 1.5, tall: 1.05 }); } barrel(...on(-2.5, 8)); barrel(...on(-2.38, 8.6), 0.7); barrel(...on(1.2, 8)); set('bones', ...on(-1.1, 7.6), { scale: 0.7, seed: 0 }); p.packs = [on(0.9, 4.6), on(-1.3, 4.8), on(Math.PI, 4.6)];
+      },
+      hamlet() { fire(0, 0); set('log', -2.4, 1.6, { turn: 2.2, scale: 0.55 }, { w: 2.4, d: 0.55, tall: 0.5 }); set('stall', -4.6, -3, { turn: 0.9, seed: 2 }, { w: 3, d: 1.5, tall: 1.05 }); lamp(2, 5); lamp(-4.5, 2); barrel(4, 3.4); barrel(4.8, 3.9, 0.7); folks(3); },
+      farm() { set('stall', -5.5, -4, { turn: 0.9, seed: 0 }, { w: 3, d: 1.5, tall: 1.05 }); const m = set('windmill', 6, -5, {}, { r: 2.5, tall: 1.95 }); colliders.push({ ...m, r: 1.95, top: height(m.x, m.z) + 8.3, peak: height(m.x, m.z) + 10.4 }); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) set('bush', -4.5 + i * 2, 2.6 + j * 1.7, { scale: 0.42 + rand() * 0.12, seed: i % 3 }); barrel(-1.4, -5.6); barrel(-0.6, -6, 0.7); lamp(1, -1.4); folks(2); },
       caravan() { fire(0, 0); set('stall', -4.6, -2, { turn: 1.1, seed: 1 }, { w: 3, d: 1.5, tall: 1.05 }); set('stall', 4.8, -1.6, { turn: -1.1, seed: 4 }, { w: 3, d: 1.5, tall: 1.05 }); for (const [dx, dz] of [[-6, 4], [6.4, 4.4], [0.6, 7.2], [-1, -7.6]]) set('palm', dx, dz, { scale: 0.9 + rand() * 0.3, seed: 1 }, { r: 0.35 }); barrel(-2.6, -5); barrel(-3.4, -5.4, 0.7); barrel(3, 5); lamp(3, -5); folks(3); },
       circle() { for (let i = 0; i < 9; i++) { const a = (i / 9) * TURN, tall = i % 4 === 3 ? 1.1 : 2.4 + rand() * 1.9; block(Math.cos(a) * 7, Math.sin(a) * 7, 1.25, 1.1, tall); } block(0, 0, 2.6, 2.6, 0.7); set('cauldron', 0, 0, { y: height(p.x, p.z) + 0.58 }); small('bones', 2, 3, 6, 0.5); p.packs = [[3.5, 2.6], [-4, -3]]; },
       tower() { block(0, 0, 5.4, 5.4, 3.2); block(0, 0, 3.6, 3.6, 5.3); block(-0.9, 0.9, 1.5, 1.5, 7.2); block(4.3, 0.6, 2.4, 2.4, 1.1); block(4.1, 3.4, 2.4, 2.8, 2.2); block(-5.6, -3.4, 1.4, 3, 1.5); block(-4.4, 5, 2.6, 1.1, 1); lamp(1.5, 6); lamp(6.5, -2.5); barrel(-3.6, -4.6); p.packs = [[-6, 1.5], [6.5, 5.5]]; },
       camp() { fire(-3, 0); fire(4, 3.4); for (const [dx, dz] of [[-7, 2], [1, -7], [7.4, -1]]) set('totem', dx, dz, { turn: Math.atan2(-dx, -dz), seed: dx > 0 ? 1 : 0 }, { r: 0.4 }); set('stall', -4.5, -5, { turn: 0.7, seed: 3 }, { w: 3, d: 1.5, tall: 1.05 }); barrel(-6.4, -3.2); barrel(-5.9, -2.2, 0.7); barrel(6, 6); lamp(0.6, 6.8); set('bones', 1.6, -3, { scale: 0.7, seed: 0 }); p.packs = [[-3.5, 3.4], [4, -1.5]]; },
       grove() { const big = { snow: 'snowpine', desert: 'palm', jungle: 'palm', swamp: 'mangrove', forest: 'oak', autumn: 'oak' }[p.biome] ?? 'tree', look = ['blossom', 'autumn'].includes(p.biome) ? p.biome : undefined; for (let i = 0; i < 8; i++) { const a = (i / 8) * TURN + rand() * 0.4, d = 4.5 + rand() * 3, dx = Math.cos(a) * d, dz = Math.sin(a) * d, s = 0.75 + rand() * 0.6; set(big, dx, dz, { scale: s, seed: i % 3, look }, { r: (big === 'oak' ? 1.1 : big === 'mangrove' ? 0.75 : 0.35) * s }); } small(p.biome === 'snow' ? 'boulder' : ['desert', 'savanna'].includes(p.biome) ? 'drybush' : 'mushroom', 12, 1.5, 8, 0.5); p.packs = [[0, 0]]; },
-      witch() { house(-4.6, -3.6, 0.9); set('cauldron', 1.6, 0.6, {}, { r: 0.8, tall: 0.9 }); for (const [dx, dz] of [[5.6, -3], [-6, 4]]) set('totem', dx, dz, { turn: Math.atan2(-dx, -dz), seed: 1 }, { r: 0.4 }); lamp(-1, -5.6); lamp(4.6, 3); small('glowshroom', 9, 3, 8); small('bones', 2, 3, 6, 0.5); p.packs = [[1.5, 4]]; },
+      witch() { set('cauldron', 1.6, 0.6, {}, { r: 0.8, tall: 0.9 }); for (const [dx, dz] of [[5.6, -3], [-6, 4]]) set('totem', dx, dz, { turn: Math.atan2(-dx, -dz), seed: 1 }, { r: 0.4 }); lamp(-1, -5.6); lamp(4.6, 3); small('glowshroom', 9, 3, 8); small('bones', 2, 3, 6, 0.5); p.packs = [[1.5, 4]]; },
       sunken() { for (const [dx, dz, w, d, tall] of [[-4, -4, 1.3, 1.3, 3.6], [4, -4, 1.3, 1.3, 1.4], [0, -4.4, 5.6, 1, 1.2], [-4.4, 1, 1, 5.4, 1.9], [4.4, 3.4, 1.3, 1.3, 2.8], [1, 4.8, 3.4, 1, 0.9]]) block(dx, dz, w, d, tall); small('reeds', 14, 2, 8.5); small('glowlily', 5, 2, 7); set('bones', 0, 0, { scale: 0.9, seed: 1 }); p.packs = [[1, 1]]; },
       graves() { for (let i = 0; i < 9; i++) block(-5 + (i % 3) * 4.4 + rand() * 0.6, -4.6 + Math.floor(i / 3) * 4.2, 1, 0.45, 0.9 + rand() * 0.5); block(6.4, -1, 1.2, 1.2, 3.2); block(6.4, 3, 1.2, 1.2, 2.1); small('bones', 5, 2, 8, 0.6); lamp(-7, 0); lamp(7.6, 5.4); p.packs = [[1, 2.2]]; },
     })[p.kind]();

@@ -211,6 +211,7 @@ function dig(worldSeed, { id, kind, biome, level, name, x: mx, y: my, z: mz, dx,
   }
 
   // Who lives here
+  const den = under ? null : rooms.filter((c) => c.role === 'fight').sort((a, b) => b.r - a.r)[0];
   rooms.forEach((c, i) => {
     c.floor = sample(c.x, c.z).floor;
     if (c.role === 'entry' || c.role === 'town') return;
@@ -218,9 +219,10 @@ function dig(worldSeed, { id, kind, biome, level, name, x: mx, y: my, z: mz, dx,
     if (c.role === 'lair') Object.assign(pack, { size: 1, lord, ...(under ? { giant: true } : { boss: true }) });
     if (c.role === 'seal') Object.assign(pack, { seal: true, ...(level > 2 && rand() < 0.5 && { giant: true, lord: 'rockgiant', size: 1 }) });
     packs.push(pack);
-    // Those who live in a cavern have built there as well, by the wall
-    if (c.role === 'fight' || (under && c.role === 'lair')) for (const people of [...new Set(membersOf(pack).map((m) => kinOf(m.kind, clan)))].slice(0, 2)) {
-      const h = homeOf(people), s = c.role === 'lair' ? 1.4 : 0.88, r = h.r * h.scale * s; for (let k = 0; k < 30; k++) { const a = rand() * TURN, out = c.r - r - 0.5 - (k % 3) * 0.4, x = c.x + Math.cos(a) * out, z = c.z + Math.sin(a) * out, q = sample(x, z); if (q.d > -r * 0.7 || q.ceil - q.floor < h.roof[1] * h.scale * s + 0.2 || tunnels.some((t) => toTunnel(t, x, z) < t.r + r + 0.3) || Math.hypot(x - c.x, z - c.z) < r + 2.2 || [...kept, ...lakes, ...waterholes].some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)) continue; homeAt(people, { x, z, yaw: Math.atan2(x - c.x, z - c.z) }, s, Math.floor(rand() * 3)); break; }
+    // Those who live in a dungeon have built all their homes in its widest cavern, in a ring by the wall
+    const peoples = c === den ? [...new Set(membersOf(pack).map((m) => kinOf(m.kind, clan)))].slice(0, 2) : [];
+    if (peoples.length) for (let n = 0; n < 5; n++) { const people = peoples[n < 3 ? 0 : peoples.length - 1];
+      const h = homeOf(people), s = 0.88, r = h.r * h.scale * s; for (let k = 0; k < 30; k++) { const a = rand() * TURN, out = c.r - r - 0.5 - (k % 3) * 0.4, x = c.x + Math.cos(a) * out, z = c.z + Math.sin(a) * out, q = sample(x, z); if (q.d > -r * 0.7 || q.ceil - q.floor < h.roof[1] * h.scale * s + 0.2 || tunnels.some((t) => toTunnel(t, x, z) < t.r + r + 0.3) || Math.hypot(x - c.x, z - c.z) < r + 2.2 || [...kept, ...lakes, ...waterholes].some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r)) continue; homeAt(people, { x, z, yaw: Math.atan2(x - c.x, z - c.z) }, s, Math.floor(rand() * 3)); break; }
     }
     if (c.role === 'fight') return;
     if (c.role === 'treasure' || c.role === 'seal') {
