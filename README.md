@@ -56,7 +56,7 @@ It is plain JavaScript without a build step. `npm start` and open http://127.0.0
 | `src/art`, `src/view` | Models, textures and light, and drawing a place |
 | `src/play` | Moving, fighting, foes, camera, controls and sound |
 | `src/ui` | Everything that is shown over the picture |
-| `src/net` | `logic.js` has the rules of the shared worlds. `local.js` runs them in the page for someone alone, `cloud.js` asks the database for what lasts, `live.js` and `lines.js` join the browsers of those who play together |
+| `src/net` | `logic.js` has the rules of the shared worlds. `local.js` runs them in the page for someone alone, `cloud.js` asks the database for what lasts, `live.js` and `lines.js` join the browsers of those who play together, `pack.js` makes what they say small |
 | `server` | The SpacetimeDB database around `logic.js` |
 
 `src/art/bodies` is made by `npm run bake` from the models in `src/art`.
@@ -68,6 +68,7 @@ The database keeps what lasts: names, friends, heroes, worlds, and who is in whi
 - Whoever has been in a world the longest keeps it: their browser settles blows and foes for everyone there. If they leave, the next one goes on.
 - Foes are worked out by someone close to them. Players who are far apart each have their own, and hardly hear of the others'.
 - There is no relay. Some networks let no direct line through. Then a player is told so, plays in a copy of the world, and the game keeps trying. XP and gear count all the same.
+- What a hero does between two saves is kept in a journal in the browser (`journal.js`). It goes to the database with every purchase and finished quest, on leaving a world, and every two minutes if there is anything new. After a crash the rest is sent the next time. Entries are numbered, so nothing counts twice.
 - Browsers that are joined can see each other's internet address, as with any direct line. The letters that say how to reach a browser can only be read by the one they are for.
 
 They need a [SpacetimeDB](https://spacetimedb.com) database, published once from your own login:

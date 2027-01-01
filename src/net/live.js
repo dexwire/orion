@@ -4,15 +4,16 @@
 // Someone who cannot reach the keeper plays in a copy of their own, and tries again every now and then.
 import { LIVE, act } from './logic.js';
 import { Table } from './local.js';
+import { packer, unpacker } from './pack.js';
 
-const TABLES = ['actors', 'foes', 'casts'], BEAT = 50, SLOW = { actors: 1000, foes: 5000 }, FAR = 80, CHUNK = 250, WAIT = 9000, SILENT = 12000, OLD = 5000, FULL = 400_000;
+const TABLES = ['actors', 'foes', 'casts'], BEAT = 50, SLOW = { actors: 1000, foes: 5000 }, FAR = 80, CHUNK = 250, WAIT = 9000, SILENT = 12000, OLD = 5000, FULL = 400_000, VERSION = 2; // VERSION goes up when browsers with the old one would not understand
 const AGAIN = [3, 8, 20, 45]; // seconds until the next try
 const spotOf = (row) => { try { const s = JSON.parse(row.state); return [s[0], s[2]]; } catch { return [0, 0]; } };
 
 /**
  * db: the tables that the game looks at.   me: () => this player's account.
- * dial(row, got, lost): reaches the browser of a player, and answers with { send(text), close(), busy() } once there is a line.
- * won(share): this player had a hand in beating a foe.   news(what, name): for the player, 'alone' or 'together'.
+ * dial(row, got, lost): reaches the browser of a player, and answers with { send(bytes), close(), busy() } once there is a line.
+ * won(share): this player had a hand in beating a foe.   news(what, name): for the player, 'alone', 'together' or 'old' if the two have different versions of the game.
  */
 export function createLive({ db, me, dial, won, news = () => {}, clock = Date.now }) {
   let world = '', zone = '', all = new Map(), up = null, trying = null, tries = 0, again = null, beat = null, timer = null, last = 0, round = 0, deaf = false, settled = null;
@@ -48,24 +49,24 @@ export function createLive({ db, me, dial, won, news = () => {}, clock = Date.no
         }
         line.told.set(key, last); line.out.delete(key); if (!c.cols) line.told.delete(key); list.push([TABLES.indexOf(c.table), c.id, c.cols]);
       }
-      if (list.length || line.gifts.length) { line.send(JSON.stringify({ t: last, l: list, g: line.gifts.splice(0) })); line.sent = last; }
+      if (list.length || line.gifts.length) { const gifts = line.gifts.splice(0); line.send(line.pack({ t: last, l: list, ...(gifts.length && { g: gifts }) })); line.sent = last; }
     }
     if (more) timer ??= setTimeout(flush, 250);
   }
   /** Someone has reached this browser. Answers with what to do with their messages, or nothing if this is not the keeper. */
   function welcome(id, wire) {
     if (!keeps() || !all.has(id) || id === me()) return null; drop(id);
-    const line = { ...wire, id, out: new Map(), told: new Map(), gifts: [], sent: clock() }; down.set(id, line);
+    const unpack = unpacker(), line = { ...wire, pack: packer(), id, out: new Map(), told: new Map(), gifts: [], sent: clock() }; down.set(id, line);
     const a = all.get(id); db.actors.put({ ...a, at: clock() });
     const rows = TABLES.slice(0, 2).flatMap((t, i) => [...db[t].rows.values()].map((r) => [i, r.id, r])); line.out.clear();
-    for (let i = 0; i === 0 || i < rows.length; i += CHUNK) line.send(JSON.stringify({ t: clock(), l: rows.slice(i, i + CHUNK), first: i === 0, last: i + CHUNK >= rows.length }));
-    return { got(text) { if (down.get(id) !== line) return; try { const list = JSON.parse(text); if (Array.isArray(list)) run(id, String(list[0]), list[1]); } catch (e) { console.warn('Something odd came from another player.', e); } tick(); }, lost() { if (down.get(id) === line) drop(id); } };
+    for (let i = 0; i === 0 || i < rows.length; i += CHUNK) line.send(line.pack({ t: clock(), l: rows.slice(i, i + CHUNK), first: i === 0, last: i + CHUNK >= rows.length, v: VERSION }));
+    return { got(bytes) { if (down.get(id) !== line) return; let list; try { list = unpack(bytes); } catch (e) { console.warn('A player sent something that cannot be read.', e); return drop(id); } try { if (Array.isArray(list)) run(id, String(list[0]), list[1]); } catch (e) { console.warn('Something odd came from another player.', e); } tick(); }, lost() { if (down.get(id) === line) drop(id); } };
   }
   function drop(id) { const line = down.get(id); if (!line) return; down.delete(id); line.close(); if (id !== me()) db.actors.del(id); }
 
   // ---------------------------------------------------------------- Being told
-  function told(line, text) {
-    let m; try { m = JSON.parse(text); } catch { return; } const now = clock(); line.heard = now; line.skew = Math.max(line.skew, m.t - now); // the quickest message says best how their clock differs
+  function told(line, bytes) {
+    let m; try { m = line.unpack(bytes); } catch { m = null; } if (!m || (m.first && m.v !== VERSION)) return m === null || m.first ? line.fail(new Error('That is another version of the game.'), true) : undefined; const now = clock(); line.heard = now; line.skew = Math.max(line.skew, m.t - now); // the quickest message says best how their clock differs
     if (m.first) line.left = new Set(['actors', 'foes'].flatMap((t) => [...db[t].rows.keys()].map((id) => `${t}/${id}`)));
     for (const [n, id, cols] of m.l ?? []) {
       const t = TABLES[n], table = db[t]; line.left?.delete(`${t}/${id}`); if (!table) continue; if (!cols) { if (id !== me()) table.del(id); continue; }
@@ -87,20 +88,20 @@ export function createLive({ db, me, dial, won, news = () => {}, clock = Date.no
     if (k.id === me()) { if (trying || up) cut(); ready(); return; }
     const line = trying ?? up; if (line) { if (line.page === k.page) return; cut(); tries = 0; }
     if (again) { if (again.page === k.page) return; clearTimeout(again.id); again = null; tries = 0; }
-    const mine = ++round, it = { page: k.page, name: k.name, skew: -Infinity, heard: clock(), close() {} }; trying = it;
-    const fail = (why) => {
-      if (mine !== round) return; round++; it.close(); const was = up === it; trying = null; if (was) alone(); ready(); if (!was && tries === 0) news('alone', k.name); if (why) console.warn('No line to the keeper of this world.', why);
+    const mine = ++round, it = { page: k.page, name: k.name, skew: -Infinity, heard: clock(), pack: packer(), unpack: unpacker(), close() {} }; trying = it;
+    const fail = it.fail = (why, old = false) => {
+      if (mine !== round) return; round++; it.close(); const was = up === it; trying = null; if (was) alone(); ready(); if (!was && tries === 0) news(old ? 'old' : 'alone', k.name); if (why) console.warn('No line to the keeper of this world.', why);
       const wait = was ? 0.5 : AGAIN[Math.min(tries++, AGAIN.length - 1)]; again = { page: k.page, id: setTimeout(() => { again = null; look(); }, wait * 1000) };
     };
     const late = setTimeout(() => { if (up !== it) fail(new Error('It took too long.')); }, WAIT);
-    Promise.resolve().then(() => dial(k, (text) => { if (mine === round) { told(it, text); if (up === it) trying = null; } }, () => { clearTimeout(late); fail(); })).then((wire) => { if (mine !== round) return wire.close(); Object.assign(it, { send: wire.send, close: wire.close, busy: wire.busy }); }, (e) => { clearTimeout(late); fail(e); });
+    Promise.resolve().then(() => dial(k, (bytes) => { if (mine === round) { told(it, bytes); if (up === it) trying = null; } }, () => { clearTimeout(late); fail(); })).then((wire) => { if (mine !== round) return wire.close(); Object.assign(it, { send: wire.send, close: wire.close, busy: wire.busy }); }, (e) => { clearTimeout(late); fail(e); });
   }
 
   const live = {
     /** Whether this browser runs the rules for the others. */
     get keeps() { return keeps(); }, get with() { return up ? up.name : null; }, get lines() { return down.size; }, welcome,
     /** Steps into a world. Answers once it is known who keeps it, and what goes on there. */
-    enter(w, z) { live.leave(); world = w; zone = z; counts.put({ id: 'cast', n: clock() }); beat = setInterval(() => { const now = clock(); for (const l of down.values()) if (now - l.sent > 2000) { l.sent = now; l.send(JSON.stringify({ t: now })); } if (up && now - up.heard > SILENT) { const line = up; cut(); tries = 0; console.warn(`${line.name} has gone quiet.`); look(); } }, 1000); return new Promise((done) => { settled = done; }); },
+    enter(w, z) { live.leave(); world = w; zone = z; counts.put({ id: 'cast', n: clock() }); beat = setInterval(() => { const now = clock(); for (const l of down.values()) if (now - l.sent > 2000) { l.sent = now; l.send(l.pack({ t: now })); } if (up && now - up.heard > SILENT) { const line = up; cut(); tries = 0; console.warn(`${line.name} has gone quiet.`); look(); } }, 1000); return new Promise((done) => { settled = done; }); },
     leave() { ready(); clearInterval(beat); clearTimeout(timer); timer = null; clearTimeout(again?.id); again = null; for (const id of [...down.keys()]) drop(id); const line = trying ?? up; trying = up = null; round++; tries = 0; line?.close(); world = zone = ''; all = new Map(); for (const t of TABLES) for (const r of [...db[t].rows.values()]) if (t !== 'casts' || !r.zone.startsWith('@')) db[t].del(r.id); },
     /** Who is in this world, as the database has it. It only hears who comes and goes, and how they look. */
     people(rows) {
@@ -110,7 +111,7 @@ export function createLive({ db, me, dial, won, news = () => {}, clock = Date.no
     },
     act(kind, data) {
       if (!world) return; const line = up; if (!line) return run(me(), kind, data);
-      if ((kind === 'move' || kind === 'steer') && line.busy() > FULL / 4) return; line.send(JSON.stringify([kind, data]));
+      if ((kind === 'move' || kind === 'steer') && line.busy() > FULL / 4) return; line.send(line.pack([kind, data]));
       if (kind === 'move' || kind === 'steer') run(me(), kind, kind === 'steer' ? { list: data.list.map(([id, s]) => [id, s]) } : data); // no need to wait to know where one is
     },
   };

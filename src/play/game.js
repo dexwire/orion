@@ -74,7 +74,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (!place || !net.hero || !jobsOf(net.hero).some((j) => j.deed === what && j.have < j.need && j.world === game.world.id && !(of && j.seen?.includes(of)))) return;
     const key = `${what}|${of}`; deeds.set(key, of ? 1 : (deeds.get(key) ?? 0) + n);
   }
-  function tellDeeds(dt) { if ((told += dt) < (net.alone ? 1 : 4) || !deeds.size) return; told = 0; for (const [key, n] of deeds) { const [what, of] = key.split('|'); net.send('deed', { what, n: Math.round(n * 10) / 10, of }); } deeds.clear(); }
+  function tellDeeds(dt) { if ((told += dt) < 1 || !deeds.size) return; told = 0; for (const [key, n] of deeds) { const [what, of] = key.split('|'); net.send('deed', { what, n: Math.round(n * 10) / 10, of }); } deeds.clear(); }
   /** A foe is down, and the hero here had a hand in it. */
   function beaten(f) {
     if (!f.by) return; const { me } = place, { path, sort } = f.by; deed('kill'); if (path) deed(`by.${path}`); if (f.kindOf.boss || f.kindOf.big) deed('bigfoe'); if (me.hp < me.most / 2) deed('lowkill'); if (f.fx.burn > 0 && f.burnEl === 'poison') deed('poisonkill'); if (f.held()) deed('heldkill'); if (sort === 'spell') deed('spellkill'); if (sort === 'pet') deed('petkill'); if (me.buffs.some((b) => b.form)) deed('formkill'); deed('kinds', 1, f.type);
