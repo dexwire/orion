@@ -34,11 +34,12 @@ export function clothe(clay, skin, f, wear) {
   // Trousers are of leather, so that only the clothes above take the chosen colour.
   const waist = hips + 0.075, short = f.feet !== 'boot', cuffed = L * (short ? 0.5 : 0.34) + 0.02;
   // ---- Clothes. What is of cloth takes the colour that was chosen; linen, leather and gold keep theirs.
-  const cloth = '#5a78a8', swing = (q, y) => { const v = f.legless ? 0 : smooth(hips + 0.03, hips - 0.13, y) * smooth(0.0, 0.1, Math.abs(q)) * 0.86; return [['hips', 1 - v], [q > 0 ? 'legR' : 'legL', v]]; };
+  const cloth = '#5a78a8', /** What hangs moves with the thighs. Below the knees the back of it is pushed up by the calves. */
+    swing = (q, y, z) => { const side = q > 0 ? 'R' : 'L', v = f.legless ? 0 : smooth(hips + 0.03, hips - 0.13, y) * smooth(0.0, 0.1, Math.abs(q)) * 0.86, s = smooth(L * 0.5 + 0.1, L * 0.5 - 0.07, y) * mix(0.12, 0.92, smooth(-0.06, 0.1, z)); return [['hips', 1 - v], [`leg${side}`, v * (1 - s)], [`shin${side}`, v * s]]; };
   const trim = (o = {}) => clay.layer({ color: '#d9a94e', top: '#ecc878', grain: 'gold', blend: 0.01, cell: 0.0092, ...o });
-  /** A skirt with folds, and a border sewn along its edge. gap: how wide it is open in front, as an angle that may grow downwards. */
+  /** A skirt with folds, an even number or they do not meet behind, and a border sewn along its edge. gap: how wide it is open in front, as an angle that may grow downwards. */
   const skirt = (rows, { folds, deep, hem = () => 0, gap = null, border = 0.0205, edge = {}, look = {} }) => {
-    clay.layer({ color: cloth, grain: 'cloth', edge: 0.008, ...look }).drape(rows, { thick: 0.0175, z: 0.004 + dz, bones: swing, folds, deep, hem, open: gap && ((a, y) => (gap(y) - Math.abs(a)) * 0.2) });
+    clay.layer({ color: cloth, grain: 'cloth', edge: 0.008, ...look }).drape(rows, { thick: f.rock ? 0.0215 : 0.0175, z: 0.004 + dz, bones: swing, folds, deep, hem, open: gap && ((a, y) => (gap(y) - Math.abs(a)) * 0.2) });
     const top = rows[0][0], bottom = rows.at(-1)[0];
     const point = (a, y) => { let i = 0; while (i < rows.length - 2 && y < rows[i + 1][0]) i++; const [ya, xa, za] = rows[i], [yb, xb, zb] = rows[i + 1], q = Math.min(1, Math.max(0, (ya - y) / (ya - yb))), down = Math.min(1, Math.max(0, (top - y) / (top - bottom))), fold = 1 + (Math.cos(a * folds) * 0.7 + Math.cos(a * folds * 0.5 + 1.3) * 0.5) * (deep / 0.3) * down, r = 1 / Math.hypot(Math.sin(a) / (mix(xa, xb, q) * fold), Math.cos(a) / (mix(za, zb, q) * fold)); return [Math.sin(a) * r, y, 0.004 + dz - Math.cos(a) * r]; };
     if (!border) return point;
@@ -49,7 +50,7 @@ export function clothe(clay, skin, f, wear) {
     trim(edge).limb(swing, path, path.map(() => border), { per: 1 });
     return point;
   };
-  const throat = f.throat ?? 0.094 * tt + 0.004, /** Above 0 where a garment is open for the neck. dip: how far down in front. */ bare = (q, y, z, dip = 0) => Math.min(y - sh - 0.005 + dip * smooth(0, -0.06, z) * smooth(throat, 0, Math.abs(q)), throat - Math.hypot(q, (z - 0.012) / (z < 0 ? 1 + dip * 4 : 1)));
+  const throat = f.throat ?? 0.094 * tt + 0.004, /** Above 0 where a garment is open for the neck. dip: how far down in front. */ bare = (q, y, z, dip = 0) => Math.min(y - sh - 0.005 - 0.062 * smooth(-0.03, 0.03, z) + dip * smooth(0, -0.06, z) * smooth(throat, 0, Math.abs(q)), throat - Math.hypot(q, (z - 0.012) / (z < 0 ? 1 + dip * 4 : 1)));
   const cuffAt = (layer, a, b, q, r, size, o = {}) => { const c = along(a, b, q, mix(a[2], b[2], q)), d = [b[0] - a[0], b[1] - a[1]], n = Math.hypot(...d), u = [-d[1] / n, d[0] / n]; layer.limb(o.bone ?? 'foreR', loop((v) => [c[0] + u[0] * Math.sin(v) * r, c[1] + u[1] * Math.sin(v) * r, c[2] - Math.cos(v) * r], 16), size, { per: 1, mirror: true, blend: 0.008 }); };
   /** A rolled collar round the neck. dip: how far it comes down in front. */
   const collar = (o, r, dip, gap = 0, lift = 0, wide = 0.01) => { const l = clay.layer({ grain: 'cloth', color: cloth, blend: 0.02, cell: 0.0125, ...o }), pts = []; for (let i = 0; i <= 18; i++) { const a = mix(gap, Math.PI * 2 - gap, i / 18), front = (Math.cos(a) + 1) / 2; pts.push([Math.sin(a) * (throat + wide), sh + 0.07 + lift - front * dip - front ** 6 * dip * 0.6 + (1 - front) * 0.012, 0.012 - Math.cos(a) * (throat + wide + front ** 3 * dip * 0.5)]); } l.limb('chest', pts, pts.map(() => r), { per: 1 }); return l; };
@@ -85,9 +86,9 @@ export function clothe(clay, skin, f, wear) {
   }
 
   /** Fur, or what is left of it, laid over the shoulders. */
-  const mantle = (color, top, spots = 0) => {
+  const mantle = (color, top, spots = 0, over = 0) => {
     const fur = clay.layer({ color, top, grain: 'hair', blend: 0.014, paint: spots ? (q, n, c) => ink(c, smooth(0.7, 0.76, noise(q.x * 26 + 50, q.y * 20, q.z * 26 + 50)) * spots) : null }), rand = (i) => noise(i * 3.7 + 9, 4.4, 7.1);
-    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 17; i++) { const a = ((i + ring * 0.5) / 17) * Math.PI * 2 + 0.2, side = Math.abs(Math.sin(a)), r0 = [mix(0.085 * tt, sw * 0.86, side * 0.55 + ring * 0.2), 0.085 * tt + ring * 0.016], r1 = [mix(0.12 * tt, sw * 1.1, side * 0.75 + ring * 0.16), 0.125 * tt + 0.02 + ring * 0.012], fall = 0.07 + rand(i + ring * 31) * 0.035, y = sh + 0.064 - ring * 0.022;
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 17; i++) { const a = ((i + ring * 0.5) / 17) * Math.PI * 2 + 0.2, side = Math.abs(Math.sin(a)), off = over * smooth(0.5, -0.3, Math.cos(a)), r0 = [mix(0.085 * tt, sw * 0.86, side * 0.55 + ring * 0.2) + off * 0.4, 0.085 * tt + ring * 0.016 + off], r1 = [mix(0.12 * tt, sw * 1.1, side * 0.75 + ring * 0.16) + off * 0.4, 0.125 * tt + 0.02 + ring * 0.012 + off], fall = 0.07 + rand(i + ring * 31) * 0.035, y = sh + 0.064 - ring * 0.022 + off * 0.5;
       fur.limb('chest', [[Math.sin(a) * r0[0], y, 0.012 - Math.cos(a) * r0[1]], [Math.sin(a) * mix(r0[0], r1[0], 0.6), y - fall * 0.3, 0.012 - Math.cos(a) * mix(r0[1], r1[1], 0.7)], [Math.sin(a) * r1[0], y - fall, 0.012 - Math.cos(a) * r1[1]]], [0.03, 0.03, 0.005], { per: 2 }); }
   };
   if (wear === 'tunic' || wear === 'plate') {
@@ -103,19 +104,18 @@ export function clothe(clay, skin, f, wear) {
     const on = (s) => Array.from({ length: 9 }, (_, i) => { const y = mix(sh + 0.03, waist - 0.02, i / 8); return Clay.onto(skin, [s * (open(y) + 0.006), y, -0.6], [0, 0, 1], over + 0.002); });
     for (const s of [1, -1]) { const q = on(s); trim().limb((_, y) => (y > hips + deep * 0.4 ? [['chest', 1]] : [['hips', 1]]), q, q.map(() => 0.0115), { per: 2 }); for (const i of [2, 4, 6]) trim({ blend: 0.004 }).blob('chest', [q[i][0] + s * 0.03, q[i][1], q[i][2] - 0.002], [0.013, 0.013, 0.011]); }
     collar({}, 0.024, 0.02, 0.62, 0.002);
-    skirt([[waist - 0.02, 0.16 * t + 0.01, 0.149 * t + 0.01], [hips - 0.03, 0.2 * t + 0.01, 0.19 * t + 0.01], [L * 0.7, 0.226 * t + 0.012, 0.218 * t + 0.015]], { folds: 7, deep: 0.022, gap: (y) => 0.5 + (hips - y) * 0.6, hem: (a) => 0.02 * smooth(1.4, 0.5, Math.abs(a)) });
+    skirt([[waist - 0.02, 0.16 * t + 0.01, 0.149 * t + 0.01], [hips - 0.03, 0.2 * t + 0.01, 0.19 * t + 0.01], [L * 0.7, 0.226 * t + 0.012, 0.218 * t + 0.015]], { folds: 8, deep: 0.022, gap: (y) => 0.5 + (hips - y) * 0.6, hem: (a) => 0.02 * smooth(1.4, 0.5, Math.abs(a)) });
     bracer(); belted(hips + 0.05, 0.166 * t + 0.02);
   } else if (wear === 'robe' || wear === 'royal') {
     const cuff = along(E, W, 0.76, 0), u = [W[0] - E[0], W[1] - E[1]], n = Math.hypot(...u), past = (q, y) => ((Math.abs(q) - cuff[0]) * u[0] + (y - cuff[1]) * u[1]) / n;
     clay.layer({ color: cloth, grain: 'cloth', blend: 0.05, inside: (q, y, z) => Math.max(bare(q, y, z), waist - 0.04 - y, Math.abs(q) > E[0] ? past(q, y) : -1) }).over(skin, 0.02 + puff, bareOf(skin, true))
       .limb('foreR', [along(E, W, 0.05, 0.034), along(E, W, 0.5, 0.024), along(E, W, 0.86, 0.012)], [0.062 * a1, 0.074 * a1 + 0.004, 0.092 * a1 + 0.006], { mirror: true });
     cuffAt(trim(), [E[0], E[1], 0.036], [W[0], W[1], 0.006], 0.75, 0.087 * a1 + 0.006, 0.0125);
-    skirt([[waist, 0.157 * t + 0.01, 0.146 * t + 0.01], [hips - 0.05, 0.196 * t + 0.01, 0.188 * t + 0.01], [L * 0.24 + 0.02, 0.262 * t + 0.02, 0.262 * t + 0.03]], { folds: 9, deep: 0.036, gap: (y) => 0.1 + (hips + 0.06 - y) * 0.7, border: 0.021 });
-    skirt([[waist, 0.15 * t + 0.006, 0.139 * t + 0.006], [hips - 0.05, 0.184 * t + 0.004, 0.176 * t + 0.004], [L * 0.34 + 0.02, 0.235 * t + 0.01, 0.235 * t + 0.012]], { folds: 11, deep: 0.026, border: 0 }); clay.layers.at(-1).grain = 'linen'; clay.layers.at(-1).shapes.forEach((s) => s.low.set('#dccfb2'));
-    // A cowl round the neck, and the hood that hangs down the back
-    collar({ blend: 0.03 }, 0.034, 0.032).limb('chest', [[0, sh + 0.075, 0.09 * tt], [0, sh + 0.02, 0.135 * tt], [0, sh - 0.08, 0.14 * tt]], [0.05, 0.062, 0.022], { blend: 0.05 });
+    skirt([[waist, 0.157 * t + 0.01, 0.146 * t + 0.01], [hips - 0.05, 0.196 * t + 0.01, 0.188 * t + 0.01], [L * 0.24 + 0.02, 0.262 * t + 0.02, 0.262 * t + 0.03]], { folds: 10, deep: 0.036, gap: (y) => 0.1 + (hips + 0.06 - y) * 0.7, border: 0.021 });
+    skirt([[waist, 0.145 * t + 0.004, 0.134 * t + 0.004], [hips - 0.05, 0.176 * t, 0.168 * t], [L * 0.34 + 0.02, 0.222 * t, 0.222 * t + 0.008]], { folds: 10, deep: 0.03, border: 0 }); clay.layers.at(-1).grain = 'linen'; clay.layers.at(-1).shapes.forEach((s) => s.low.set('#dccfb2'));
+    collar({ blend: 0.03 }, 0.023, 0.02);
     const front = [0, 0.33, 0.66, 1].map((i) => Clay.onto(skin, [0, mix(sh + 0.01, hips + 0.08, i), -0.6], [0, 0, 1], 0.022)); trim().limb((_, y) => (y > hips + deep * 0.4 ? [['chest', 1]] : [['hips', 1]]), front, front.map(() => 0.012), { per: 3 });
-    belted(hips + 0.05, 0.166 * t + 0.02, wear === 'royal' ? '#8a5a1c' : '#6a4a2c'); if (wear === 'royal') mantle('#e2dccf', '#fffaf0', 0.9);
+    belted(hips + 0.05, 0.166 * t + 0.02, wear === 'royal' ? '#8a5a1c' : '#6a4a2c'); if (wear === 'royal') mantle('#e2dccf', '#fffaf0', 0.9, 0.036);
   } else if (wear === 'coat') {
     // A long coat for the road, open in front over a linen shirt
     const open = (y) => 0.036 + (sh - y) * 0.06, cuff = along(E, W, 0.84, 0), u = [W[0] - E[0], W[1] - E[1]], n = Math.hypot(...u), past = (q, y) => ((Math.abs(q) - cuff[0]) * u[0] + (y - cuff[1]) * u[1]) / n;
@@ -124,7 +124,7 @@ export function clothe(clay, skin, f, wear) {
       .limb('foreR', [along(E, W, 0.02, 0.034), along(E, W, 0.5, 0.024), along(E, W, 0.9, 0.01)], [0.06 * a1, 0.06 * a1 + 0.006, 0.062 * a1 + 0.008], { mirror: true });
     for (const q of [0.6, 0.82]) cuffAt(clay.layer({ color: '#6b4329', top: '#94694a', grain: 'leather', blend: 0.01, cell: 0.0125 }), [E[0], E[1], 0.036], [W[0], W[1], 0.006], q, 0.06 * a1 + 0.01, 0.013);
     collar({ blend: 0.03 }, 0.034, 0.012, 0.5, 0.008, 0.02);
-    skirt([[waist, 0.164 * t + 0.014, 0.153 * t + 0.014], [hips - 0.05, 0.2 * t + 0.014, 0.19 * t + 0.014], [L * 0.28 + 0.02, 0.262 * t + 0.02, 0.256 * t + 0.03]], { folds: 7, deep: 0.03, gap: (y) => 0.2 + (hips + 0.06 - y) * 0.55, border: 0.016 });
+    skirt([[waist, 0.164 * t + 0.014, 0.153 * t + 0.014], [hips - 0.05, 0.2 * t + 0.014, 0.19 * t + 0.014], [L * 0.28 + 0.02, 0.262 * t + 0.02, 0.256 * t + 0.03]], { folds: 8, deep: 0.03, gap: (y) => 0.2 + (hips + 0.06 - y) * 0.55, border: 0.016 });
     for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const y = mix(sh - 0.02, hips + 0.13, i / 3); trim({ blend: 0.004 }).blob(y > hips + deep * 0.4 ? 'chest' : 'hips', Clay.onto(skin, [s * (open(y) + 0.026), y, -0.6], [0, 0, 1], 0.029), [0.0125, 0.0125, 0.009]); }
     belted(hips + 0.05, 0.166 * t + 0.026, '#3a2519');
   } else {

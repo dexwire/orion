@@ -52,7 +52,7 @@ export function createOthers(scene, w) {
 export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', guide: 'Guide', master: 'Master', folk: '' };
 /** What somebody does, in words. */
 export const roleOf = (f) => (f.role === 'master' ? `Master of ${MASTERS[f.disc][0]}` : ROLES[f.role] ?? '');
-const OUTFIT = { tailor: { outfit: 'coat', neck: 'scarf', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', neck: 'medal', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', neck: 'bell', cloth: '#3f7fc4' }, elder: { weapon: 3, neck: 'scarf', cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', neck: 'medal', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, neck: 'scarf', cloth: '#4a5f8a', size: 3 } };
+const OUTFIT = { tailor: { outfit: 'coat', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', cloth: '#3f7fc4' }, elder: { weapon: 3, cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, cloth: '#4a5f8a', size: 3 } };
 const ROBES = { str: '#b0342c', dex: '#c8922c', con: '#4a7a4a', int: '#3f6ab0', wis: '#2f8a7a', cha: '#b84a8a', mag: '#6a45b0', wpn: '#5a5f6a', cra: '#8a5a34' };
 const LINES = [
   ['Lovely day for it. Whatever it is.', 'The road past the gate gets rougher the further you go.', 'Nobody is born with a sword. You learn one thing, then the next.'], ['They say the mirror in the castle shows other worlds. Friends step right out of it.', 'If a circle on the ground turns red, do not stand in it. That is all I know about fighting.'],
@@ -61,7 +61,7 @@ const LINES = [
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function folkLook(f) {
   const rand = random(f.seed ?? 1), pick = (l) => l[Math.floor(rand() * l.length)], c = f.kin ? CREATURES.find((k) => k.id === f.kin) : pick(CREATURES.filter((k) => k.id !== 'golem')), look = { kind: c.id, skin: pick(c.tones), cloth: pick(COLORS), hairColor: pick(COLORS.slice(0, 15)), size: 1 + Math.floor(rand() * 3), weapon: 0 };
-  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return plainLook({ ...look, ...(OUTFIT[f.role] ?? {}), ...(f.disc && { weapon: MASTERS[f.disc][2], cloth: ROBES[f.disc] }) });
+  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); return plainLook({ ...look, ...(OUTFIT[f.role] ?? {}), ...(f.disc && { weapon: MASTERS[f.disc][2], cloth: ROBES[f.disc] }) });
 }
 export function createFolk(scene, zone, w) {
   const all = zone.folk.map((f) => Object.assign(still(), { ...f, y: f.y ?? zone.floor(f.x, f.z, zone.height(f.x, f.z) + 0.8), home: { x: f.x, z: f.z, yaw: f.yaw }, wait: 1 + Math.random() * 4, goal: null, quiet: true, line: 0 })); let busy = false;
