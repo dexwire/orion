@@ -18,7 +18,7 @@ async function service() {
 }
 async function trade(fields) {
   const r = await fetch((await service()).token_endpoint, { method: 'POST', body: new URLSearchParams({ client_id: CLIENT, ...fields }) }), got = await r.json().catch(() => ({}));
-  if (!r.ok || !got.id_token) throw Object.assign(new Error(got.error_description || got.error || `${r.status}`), { refused: r.status >= 400 && r.status < 500 }); return got;
+  if (!r.ok || !got.id_token) throw Object.assign(new Error(got.error_description || got.error || `${r.status}`), { refused: r.status < 500 }); return got;
 }
 
 /** Whether somebody signed in here before. */
