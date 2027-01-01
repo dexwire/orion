@@ -61,20 +61,35 @@ export function reachOf(angle, isle = ISLE) {
   return most;
 }
 
-// The three swings of each way of fighting: blade, hammer, sling, wand.
+// The three swings of each way of fighting, by the number of the weapon in rules/arms.js.
 const swipe = { windup: 0.12, active: 0.16, recover: 0.18, reach: 1.7, arc: 0.2, hurts: 1, lunge: 4, push: 1 };
 const heavy = { ...swipe, windup: 0.2, active: 0.18, recover: 0.2, reach: 1.9 };
-const sling = { shot: 'stone', windup: 0.14, active: 0.1, recover: 0.12, hurts: 1, lunge: 0, fan: [0] };
-const cast = { shot: 'magic', windup: 0.14, active: 0.12, recover: 0.16, hurts: 1, lunge: 0, fan: [0.5] };
+const sling = { shot: 'stone', windup: 0.14, active: 0.1, recover: 0.12, hurts: 1, lunge: 0 };
+const cast = { shot: 'magic', windup: 0.14, active: 0.12, recover: 0.16, hurts: 1, lunge: 0 };
+const jab = { ...swipe, windup: 0.08, active: 0.08, recover: 0.1, reach: 1.35, arc: 0.3, lunge: 4.5, push: 0.7 };
+const bash = { ...swipe, windup: 0.13, recover: 0.2, reach: 1.55, lunge: 5, push: 2.6 };
+const knife = { shot: 'blade', windup: 0.09, active: 0.08, recover: 0.09, hurts: 1, lunge: 0 };
+const thrust = { ...swipe, windup: 0.14, active: 0.12, recover: 0.2, reach: 2.75, arc: 0.82, lunge: 3, push: 1.4 };
+const pan = { ...swipe, windup: 0.16, recover: 0.2, reach: 1.75, push: 1.6 };
 export const COMBOS = [
   // Blinx spins and hits everything around him.
   [swipe, { ...swipe, hurts: 2 }, { ...swipe, windup: 0.12, active: 0.3, recover: 0.28, reach: 2.1, arc: -1, hurts: 3, lunge: 6, push: 2 }],
   // Sledge brings the hammer down with a burst of lightning.
   [heavy, { ...heavy, hurts: 2 }, { ...swipe, windup: 0.4, active: 0.14, recover: 0.42, reach: 2.7, arc: -0.2, hurts: 3, lunge: 5, push: 3 }],
-  // Gimpers' slingshot. The third pull is longer and sends three stones.
-  [sling, sling, { ...sling, windup: 0.26, recover: 0.24, fan: [-0.35, 0, 0.35] }],
-  // Muddletop's magic balls. The second time, two of them fly out, and the third time, four.
-  [cast, { ...cast, fan: [-0.5, 0.5] }, { ...cast, windup: 0.28, recover: 0.3, fan: [-1.3, -0.5, 0.5, 1.3] }],
+  // Gimpers' slingshot. The third pull is longer and hits harder. More than one stone takes an ability.
+  [sling, sling, { ...sling, windup: 0.26, recover: 0.24 }],
+  // Muddletop's magic balls. The third one is the big one.
+  [cast, cast, { ...cast, windup: 0.28, recover: 0.3 }],
+  // Fists: left, right, and up under the chin.
+  [jab, jab, { ...jab, windup: 0.16, active: 0.1, recover: 0.22, reach: 1.7, hurts: 3, lunge: 5, push: 3 }],
+  // Shield: a bash, a backhand, and the rim comes down.
+  [bash, { ...bash, arc: 0 }, { ...bash, windup: 0.28, recover: 0.3, reach: 2.2, arc: -0.3, hurts: 3, push: 4.5 }],
+  // Knives: two quick ones, and one with a run-up.
+  [knife, knife, { ...knife, windup: 0.18, recover: 0.2 }],
+  // Spear: two long thrusts, then all the way around.
+  [thrust, { ...thrust, hurts: 2 }, { ...swipe, windup: 0.2, active: 0.28, recover: 0.3, reach: 2.9, arc: -1, hurts: 3, lunge: 2, push: 3 }],
+  // Whatever is at hand, swung like a hammer, only sooner.
+  [pan, { ...pan, hurts: 2 }, { ...pan, windup: 0.32, recover: 0.36, reach: 2.5, arc: -0.2, hurts: 3, lunge: 5, push: 3 }],
 ];
 
 /** Timing of the blow someone is striking. Foes bring their own in stats. */

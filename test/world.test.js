@@ -10,12 +10,13 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   assert.equal(brief(land), brief(again), 'two players see the same world');
   assert.ok(land.dungeons.length >= 4 && land.villages.length >= 1);
   assert.equal(new Set(land.folk.map((f) => f.name)).size, land.folk.length, 'everybody has a name of their own');
-  for (const role of ['smith', 'trader', 'hatter', 'steward', 'crier']) assert.ok(land.folk.some((f) => f.role === role), role);
+  assert.ok(Math.hypot(land.town.glass.x, land.town.glass.z + 25) < 8); assert.equal(land.chests.length, 0); assert.ok(!land.props.some((q) => q.kind === 'treasure' || q.kind === 'stall')); // the mirror hangs in the castle, and chests and shops are out for now
+  for (const role of ['steward', 'crier']) assert.ok(land.folk.some((f) => f.role === role), role);
   assert.ok(land.packs.some((p) => membersOf(p)[0].level === 1), 'something easy to begin with');
   for (const p of land.packs) assert.ok(!land.haven(p.x, p.z), 'no foes in towns');
   for (const d of land.dungeons) {
     const cave = createDungeon(seed, { ...d, out: land.exits.find((e) => e.to === d.id).out });
-    assert.equal(cave.packs.filter((p) => p.boss).length, 1, 'one boss'); assert.ok(cave.chests.some((c) => c.boss)); assert.equal(cave.exits[0].to, 'land');
+    assert.equal(cave.packs.filter((p) => p.boss).length, 1, 'one boss'); assert.equal(cave.exits[0].to, 'land');
     assert.ok(cave.seals.every((id) => cave.packs.some((p) => p.id === id && !p.boss)), 'the guards of the lair exist');
   }
 });

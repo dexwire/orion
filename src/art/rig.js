@@ -28,6 +28,13 @@ function facing(out, dir, bend) {
   return out.setFromRotationMatrix(frame.makeBasis(ax, ay, az));
 }
 
+/** The same for a bone in a plane with this normal. It does not turn over when the bone points past the bend, as a shin does at every step. */
+function inPlane(out, dir, normal) {
+  ax.copy(dir).normalize();
+  ay.crossVectors(normal, ax).normalize();
+  return out.setFromRotationMatrix(frame.makeBasis(ax, ay, az.copy(normal)));
+}
+
 /** Two bones that reach for a point: an arm or a leg. */
 function createReach(bones, names, clay, bendAtRest) {
   const [a, b, c] = names.map((n) => new THREE.Vector3(...clay.bones[n].at));
@@ -35,7 +42,7 @@ function createReach(bones, names, clay, bendAtRest) {
   const l1 = upper.length(), l2 = lower.length();
   const rest1 = facing(new THREE.Quaternion(), upper, bendAtRest).invert(), rest2 = facing(new THREE.Quaternion(), lower, bendAtRest).invert();
   const [first, second, last] = names.map((n) => bones[n]);
-  const d = new THREE.Vector3(), side = new THREE.Vector3(), knee = new THREE.Vector3();
+  const d = new THREE.Vector3(), side = new THREE.Vector3(), knee = new THREE.Vector3(), normal = new THREE.Vector3();
   const q = new THREE.Quaternion(), inverse = new THREE.Quaternion();
   const offset2 = second.position.clone(), offset3 = last.position.clone();
   return {
@@ -51,11 +58,12 @@ function createReach(bones, names, clay, bendAtRest) {
       const along = (s1 * s1 - s2 * s2 + reach * reach) / (2 * reach);
       side.copy(bend).addScaledVector(d, -bend.dot(d)).normalize();
       knee.copy(d).multiplyScalar(along).addScaledVector(side, Math.sqrt(Math.max(0, s1 * s1 - along * along)));
-      facing(q, knee, bend).multiply(rest1);
+      normal.crossVectors(d, side).normalize();
+      inPlane(q, knee, normal).multiply(rest1);
       first.quaternion.copy(inverse.copy(parent).invert()).multiply(q);
       inverse.copy(q).invert();
       d.multiplyScalar(reach).sub(knee);
-      facing(end, d, bend).multiply(rest2);
+      inPlane(end, d, normal).multiply(rest2);
       second.quaternion.copy(inverse).multiply(end);
       second.position.copy(offset2).multiplyScalar(stretch);
       last.position.copy(offset3).multiplyScalar(stretch);
@@ -205,7 +213,7 @@ export function createRig(index, color, model) {
   const shoulders = [local('armR'), local('armL')], hipJoints = [local('legR'), local('legL')];
   const ankles = [clay.bones.footR.at, clay.bones.footL.at];
 
-  let walk = 0, stride = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
+  let walk = 0, gait = 0, stride = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
   let talk = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
@@ -292,10 +300,11 @@ export function createRig(index, color, model) {
         motion.turn = ease(motion.turn, clamp(turned, -5, 5), dt, 12);
         last = { x: f.x, y: f.y, z: f.z, yaw: f.yaw };
       }
-      const pace = clamp(Math.abs(f.speed) / 7, 0, 1);
+      gait = ease(gait, f.speed, dt, 9); // the legs take a moment to follow
+      const pace = clamp(Math.abs(gait) / 7, 0, 1);
       const shuffle = clamp(Math.abs(motion.turn) / 2.8, 0, 1) * (1 - pace) * 0.45; // small steps while turning on the spot
-      walk += (f.speed * (1.62 / (size * legLength + 0.18)) + shuffle * 16) * dt;
-      stride = ease(stride, f.grounded && f.dash === 0 ? Math.max(smooth(pace * 1.6), shuffle) : 0, dt, 14);
+      walk += (gait * (mix(1.5, 1.08, pace) / (size * legLength + 0.18)) + shuffle * 13) * dt; // longer steps, not quicker ones, when running
+      stride = ease(stride, f.grounded && f.dash === 0 ? Math.max(smooth(pace * 1.6), shuffle) : 0, dt, 10);
       guard = ease(guard, f.blocking ? 1 : 0, dt, 20);
       air = ease(air, f.grounded ? 0 : 1, dt, 14);
       const breathe = Math.sin(time * 2.2 + index * 1.7);
@@ -425,7 +434,7 @@ export function createRig(index, color, model) {
 
       // ---- Hips and chest
       const tuck = (flip > 0 && !wings ? 0.24 : 0) + curl * 0.2;
-      const bounceUp = Math.abs(Math.cos(walk)) * 0.055 * stride - 0.02 * stride;
+      const bounceUp = (0.5 + 0.5 * Math.cos(walk * 2)) * mix(0.03, 0.075, pace) * stride - 0.03 * stride;
       const hipsY = clay.bones.hips.at[1] - v('dip') + bounceUp;
       const lean = clamp(motion.turn * pace * 0.05, -0.2, 0.2);
       hipsAt.set(v('sx') + step * 0.015 * stride, hipsY, clay.bones.hips.at[2] + v('sz'));
@@ -450,7 +459,7 @@ export function createRig(index, color, model) {
       const relaxed = attacking || whirling || f.blocking || f.dash > 0 ? 0 : 1;
       const cos = Math.cos(sway * relaxed), sin = Math.sin(sway * relaxed);
       const drop = hipsY - clay.bones.hips.at[1]; // the hands go up and down with the hips
-      hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8 + step * 0.1 * stride * relaxed);
+      hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8 + step * mix(0.08, 0.13, pace) * stride * relaxed);
       if (curl) hand.lerp(grip.set(0.16, centre, -0.2), curl);
       // Neither end of the weapon goes into the ground.
       let pitch = v('pitch') + step * 0.05 * stride * relaxed;
@@ -478,7 +487,7 @@ export function createRig(index, color, model) {
         pouch.lerp(pouchGoal, 1 - Math.exp(-(pulling ? 24 : 70) * dt));
         bands.stretch(weapon, pouch);
       }
-      left.set(v('lx') * cos + v('lz') * sin + v('sx') * 0.7, v('ly') + drop * 0.8 - breathe * 0.006, v('lz') * cos - v('lx') * sin + v('sz') * 0.8 - step * 0.14 * stride * relaxed);
+      left.set(v('lx') * cos + v('lz') * sin + v('sx') * 0.7, v('ly') + drop * 0.8 - breathe * 0.006, v('lz') * cos - v('lx') * sin + v('sz') * 0.8 - step * mix(0.1, 0.19, pace) * stride * relaxed);
       if (curl) left.lerp(grip.set(-0.16, centre, -0.2), curl);
       // The second hand slides onto the grip, behind the first.
       if (v('two') > 0.01) left.lerp(grip.set(0, 0, 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
@@ -491,15 +500,16 @@ export function createRig(index, color, model) {
       }
 
       // ---- Feet: planted while standing, lifted and set down while moving
-      const wide = legLength * (0.72 + pace * 0.42) * (shuffle > 0.1 ? 0.45 : 1);
+      const wide = legLength * (0.7 + pace * 0.56) * (shuffle > 0.1 ? 0.45 : 1);
       legs.forEach((leg, i) => {
         const s = i ? 'f' : 'r';
         const phase = (((walk + (i ? Math.PI : 0)) / (Math.PI * 2)) % 1 + 1) % 1;
-        const ground = 0.42; // share of a step with the foot on the ground
+        const ground = mix(0.5, 0.36, pace); // share of a step with the foot on the ground
         const t = phase < ground ? phase / ground : (phase - ground) / (1 - ground);
         const swinging = phase >= ground;
-        const reach = swinging ? mix(0.5, -0.5, smooth(t)) : mix(-0.5, 0.5, t);
-        const lift = swinging ? Math.sin(Math.PI * t) ** 0.8 * legLength * (0.3 + pace * 0.25) : 0;
+        // It leaves the ground and comes down as fast as the ground goes by, so nothing jerks.
+        const flow = Math.min(1.5, (1 - ground) / ground), back = 1 - t, reach = swinging ? (1 + 2 * t) * back * back * 0.5 - t * t * (3 - 2 * t) * 0.5 + t * back * back * flow - t * t * back * flow : t - 0.5;
+        const lift = swinging ? Math.sin(Math.PI * t ** 0.85) ** 1.5 * legLength * (0.26 + pace * 0.3) : 0;
         const [x, y, z] = ankles[i];
         const run = stride;
         foot.set(
@@ -513,7 +523,7 @@ export function createRig(index, color, model) {
         knees.copy(i ? bend.legL : bend.legR).applyQuaternion(hipsTurn);
         legs[i].solve(from, foot, hipsTurn, knees, end);
         // Toes point down while the foot is in the air behind, and up before it lands.
-        const toes = run * (swinging ? mix(-0.95, 0.35, t) : mix(0.2, -0.55, Math.max(0, t - 0.4))) - Math.min(0.9, (v(`${s}y`) + tuck) * 2.6) - (v(`${s}z`) > 0.1 ? (v(`${s}z`) - 0.1) * 1.8 : 0) - air * 0.35;
+        const toes = run * (swinging ? (t < 0.25 ? mix(-0.5, -0.95, smooth(t * 4)) : mix(-0.95, 0.25, smooth((t - 0.25) / 0.75))) : t < 0.35 ? mix(0.25, 0, smooth(t / 0.35)) : mix(0, -0.5, smooth((t - 0.35) / 0.65))) - Math.min(0.9, (v(`${s}y`) + tuck) * 2.6) - (v(`${s}z`) > 0.1 ? (v(`${s}z`) - 0.1) * 1.8 : 0) - air * 0.35;
         flat.setFromEuler(euler.set(toes, v('hy') * 0.4 * (1 - run) + (i ? 0.12 : -0.12), 0));
         bones[i ? 'footL' : 'footR'].quaternion.copy(end.invert()).multiply(flat);
       });

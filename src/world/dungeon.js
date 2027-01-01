@@ -123,7 +123,7 @@ export function createDungeon(worldSeed, { id, kind, level, name, out }) {
   const put = (prop, shape) => {
     const c = sample(prop.x, prop.z), y = prop.y ?? c.floor + (prop.lift ?? 0);
     props.push({ yaw: rand() * TURN, scale: 1, seed: 0, ...prop, y });
-    if (shape) { const { tall, peak, ...s } = shape; colliders.push({ x: prop.x, z: prop.z, ...s, endless: tall === undefined, top: y + (tall ?? 14), ...(peak && { peak: y + peak }) }); }
+    if (shape) { const { tall, peak, ...s } = shape; colliders.push({ of: prop.kind, x: prop.x, z: prop.z, ...s, endless: tall === undefined, top: y + (tall ?? 14), ...(peak && { peak: y + peak }) }); }
   };
   const onWay = (x, z, wide = 0.7) => tunnels.some((t) => toTunnel(t, x, z) < t.r * wide && rooms.every((c) => Math.hypot(x - c.x, z - c.z) > c.r - 4)) || kept.some((k) => Math.hypot(k.x - x, k.z - z) < k.r);
   /** Things along the walls of a cavern, big ones first, then small ones anywhere. */

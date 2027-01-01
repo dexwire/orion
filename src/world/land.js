@@ -1,5 +1,6 @@
 // Makes the open land of a world. Its heart is the valley of Perimeter (valley.js), the same in every world. Around it lies as much land again, made from the seed: biomes, roads, villages, dungeons and everything that stands around.
 // No drawing here. view/land.js draws it, and the game walks on it.
+import { OPEN } from '../rules/open.js';
 import { ISLE, KEEP, MIRROR, OAK_FORT, PYRAMID, SNOW_ISLE, WALL, WELL } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
 import { Zone, seedOf, turned } from './zone.js';
@@ -211,7 +212,7 @@ export function createLand(worldSeed) {
   const put = (prop, shape) => {
     const y = prop.y ?? height(prop.x, prop.z);
     props.push({ yaw: rand() * TURN, scale: 1, ...prop, y });
-    if (shape) { const { roof, tall, ...c } = shape, endless = tall === undefined && !roof; colliders.push({ x: prop.x, z: prop.z, ...c, endless, top: roof ? y + roof[0] : y + (tall ?? 14), ...(roof && { peak: y + roof[1] }) }); }
+    if (shape) { const { roof, tall, ...c } = shape, endless = tall === undefined && !roof; colliders.push({ of: prop.kind, x: prop.x, z: prop.z, ...c, endless, top: roof ? y + roof[0] : y + (tall ?? 14), ...(roof && { peak: y + roof[1] }) }); }
     return y;
   };
   const home = (kind, at, scale, more = {}) => put({ kind, ...at, scale, ...more }, { r: HOMES[kind].r * scale, roof: HOMES[kind].roof.map((v) => v * scale) });
@@ -307,11 +308,11 @@ export function createLand(worldSeed) {
     for (const [sx, sz, up] of K.dais) wall(0, -K.d / 2 + K.thick + sz / 2, sx, sz, { top: floor + up });
     wall(0, -K.d / 2 + K.thick + 0.5, 1.3, 0.8, { top: floor + 2.4 });
 
-    // The Worldglass on the square: the way to the worlds of friends
-    const glass = { x: 0, z: -10.5 };
-    at('mirror', glass.x, glass.z, {}, { r: MIRROR.r, tall: MIRROR.up });
-    block(glass.x, glass.z + MIRROR.glass, { w: 1.9, d: 0.3, top: floor + 3.2 });
-    town.glass = { ...glass, y: floor + MIRROR.up, yaw: town.yaw };
+    // The Worldglass in the hall of the castle: the way to the worlds of friends
+    const glass = MIRROR;
+    at('mirror', glass.x, glass.z, { yaw: glass.yaw }, { r: glass.r, tall: glass.up });
+    block(glass.x + Math.sin(glass.yaw) * glass.glass, glass.z + Math.cos(glass.yaw) * glass.glass, { w: 1.9, d: 0.3, yaw: glass.yaw, top: floor + 3.2 });
+    town.glass = { x: glass.x, z: glass.z, y: floor + glass.up, yaw: glass.yaw };
     for (const s of [-1, 1]) for (const z of [-12.5, -16.5]) at('banner', s * 4.2, z, { seed: z < -15 ? 1 : 0 }, { r: 0.18 });
 
     const cottages = V.COTTAGES.map((degrees, i) => { const a = degrees * RAD, h = { x: Math.cos(a) * 26.5, z: Math.sin(a) * 26.5, scale: 1 + (i % 3) * 0.08 }; put({ kind: 'cottage', ...h, yaw: Math.atan2(h.x, h.z), seed: i % 4 }, { r: 2.6 * h.scale, roof: [2.6 * h.scale, 5.2 * h.scale] }); return h; });
@@ -321,7 +322,7 @@ export function createLand(worldSeed) {
     for (const [x, z, s] of V.TREES) at('tree', x, z, { scale: s, seed: Math.abs(Math.round(x)) % 4 }, { r: 0.35 * s });
     for (const h of cottages) beside(h, 2.6 * h.scale, town, 15.5);
     drum(12.6, -23.5, 19.5);
-    V.PEOPLE.forEach((p, i) => person({ id: `t${i}`, ...p, y: p.y && floor + p.y }, i));
+    V.PEOPLE.forEach((p, i) => person({ id: `t${i}`, ...(!OPEN.shops && V.KEEPERS.includes(p.role) ? { ...p, role: undefined } : p), y: p.y && floor + p.y }, i));
   }
 
   /** One of the old villages. */
@@ -384,7 +385,7 @@ export function createLand(worldSeed) {
     for (const [dx, dz, r] of lobes) colliders.push({ x: x + dx, z: z + dz, r, top, bottom: top - thick });
     let from = top - thick; for (const [r, deep] of root) { colliders.push({ x, z, r, top: from, bottom: top - deep }); from = top - deep; }
     islets.forEach(([dx, up, dz, r], seed) => { props.push({ kind: 'islet', x: x + dx, y: top + up, z: z + dz, yaw: seed * 1.9, scale: r / 3, seed, look }); colliders.push({ x: x + dx, z: z + dz, r: r * 0.92, top: top + up, bottom: top + up - r * 0.8 }); });
-    const set = (kind, dx, dz, c, more = {}) => { props.push({ kind, x: x + dx, y: top, z: z + dz, yaw: 0, scale: 1, ...more }); colliders.push({ x: x + dx, z: z + dz, bottom: top - 0.5, ...c, top: top + (c.tall ?? 12) }); };
+    const set = (kind, dx, dz, c, more = {}) => { props.push({ kind, x: x + dx, y: top, z: z + dz, yaw: 0, scale: 1, ...more }); colliders.push({ of: kind, x: x + dx, z: z + dz, bottom: top - 0.5, ...c, top: top + (c.tall ?? 12) }); };
     set('skytree', 0, 1, { r: 1.25 }, { look });
     roosts.forEach(([dx, dz, s], seed) => set('roost', dx, dz, { r: 1.75 * s, tall: 3.3 * s, peak: top + 4.55 * s }, { yaw: Math.atan2(dx, dz), scale: s, seed: look === 'snow' ? 3 : seed }));
     if (starglass) set('starglass', ...starglass, { r: 1, tall: 1.6 }, { yaw: 0.9 });

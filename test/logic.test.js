@@ -6,6 +6,8 @@ import { Refusal, act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { sha256 } from '../src/net/sha256.js';
 import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
+import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
+import { OPEN } from '../src/rules/open.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { canLearn, derive, learn, newHero, priceOf, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
@@ -89,7 +91,8 @@ test('XP buys moves and abilities in order, and can be taken back', () => {
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('technique', { id: 'glide' }); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
 
-test('chests, shops, bounties and town projects', () => {
+test('chests, shops, bounties and town projects', (t) => {
+  Object.assign(OPEN, { chests: true, shops: true }); t.after(() => Object.assign(OPEN, { chests: false, shops: false })); // they are out for now, but still work
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'd0', hero: a.hero });
   a.go('chest', { id: 'c1', level: 3 }); assert.throws(() => a.go('chest', { id: 'c1', level: 3 }), /already/);
   let h = heroOf(db, a); assert.equal(h.bag.length, 1); assert.ok(h.gold > 40); const [item] = h.bag, before = h.gold;
@@ -130,4 +133,17 @@ test('better prices, more XP and more finds come with the abilities for them', (
 test('a hero who rides as something else with seven helpers can still be told to others', () => {
   const row = ['elemental', -199.99, 12.34, -199.99, -3.14], me = [-199.99, 12.34, -199.99, -3.14, 12.34, 1023, 99, 2, ['@', ['dragonkin', 4, '#a83a34'], 1.5, '#8a5a34'], ...Array(7).fill(row)];
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a), s = JSON.stringify(me); a.go('enter', { world, zone: 'land', hero: a.hero }); a.go('move', { s, hp: 50, most: 100 }); assert.equal(db.actors.get(a.account).state, s);
+});
+
+test('weapons are learned: bare hands first, then better with every ability of the path', () => {
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
+  let h = heroOf(db, a); assert.equal(h.look.weapon, BARE); assert.equal(h.look.stage, 0); assert.equal(h.gear.weapon, null); const fists = derive(h).damage;
+  assert.throws(() => a.go('arm', { weapon: 0 }), /learned/); assert.throws(() => a.go('chest', { id: 'c1', level: 3 }), Refusal); assert.throws(() => a.go('buy', { shop: 'smith', uid: 'x' }), /closed/);
+  a.go('learn', { id: 'wpn.melee.common-weapons' }); h = heroOf(db, a); assert.equal(h.look.weapon, 0); assert.equal(h.look.stage, 1); assert.ok(derive(h).damage > fists); assert.equal(JSON.parse(db.actors.get(a.account).look).weapon, 0);
+  for (const [n, w] of ARMS.entries()) for (const id of w.from) {
+    const hero = newHero('x', { kind: 'fox' }), path = PATHS.get(id); let stage = 0; hero.xp = 999; assert.equal(givenBy(path.abilities[0].id), n);
+    for (const q of path.abilities) { const was = derive(hero); assert.ok(learn(hero, q), q.id); const s = derive(hero); assert.equal(s.weapon, n); assert.ok(s.damage > (q.step ? was.damage : 0), q.id); assert.ok(hero.look.stage >= stage); stage = hero.look.stage; }
+    assert.equal(stage, 5); assert.equal(w.names.length, 5); for (const q of [...path.abilities].reverse()) assert.ok(unlearn(hero, q)); assert.equal(inHand(hero).weapon, BARE);
+  }
+  const old = newHero('x', { kind: 'fox' }); old.gear.weapon = { uid: 'first', kind: 'weapon', type: 1, tier: 4, rare: 0, name: 'Old hammer', stats: {} }; assert.equal(derive(old).weapon, 1); assert.equal(skillWith(old, 1).rank, 4); // from before weapons were learned
 });

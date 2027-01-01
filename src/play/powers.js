@@ -1,9 +1,10 @@
 // What blows and abilities do, once they are on their way. Everyone near sees them. Only the one who cast them deals the damage, and everyone heals themselves.
 import { ELEMENTS } from '../rules/moves.js';
+import { ARMS } from '../rules/arms.js';
 
 const CLOSE = /^(str\.|dive$|dex\.riding|wpn\.(melee|unarmed|polearms|shields|improvising))/, THROWN = /^wpn\.(ranged|throwing)/;
 
-const SORT = ['melee', 'melee', 'ranged', 'ranged'], TAU = Math.PI * 2;
+const TAU = Math.PI * 2;
 const round = (v) => Math.round(v * 100) / 100;
 
 /** w: the world around, as in game.js: { zone, effects, sound, foes, me, cast(data), pets, friends() } */
@@ -26,20 +27,20 @@ export function createPowers(w) {
   }
   /** A blow of the weapon in hand, on every frame it is out. */
   function blow(me, s, hurts, power) {
-    const sort = SORT[me.weapon], base = me.base.damage * hurts, reach = 1 + me.stat('reach'), el = power >= 1 ? 'shadow' : ['steel', 'storm', 'force', 'ice'][me.weapon];
+    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', magic = me.weapon === 3, knives = me.weapon === 6, base = me.base.damage * hurts, reach = 1 + me.stat('reach'), el = power >= 1 ? 'shadow' : me.base.el ?? arm.el;
     if (s.shot) {
       if (me.shot) return; me.shot = true;
-      const more = me.stat('shots') | 0, fan = s.fan.length > 1 ? s.fan : more ? Array.from({ length: 1 + more }, (_, i) => i - more / 2) : s.fan.map(() => 0), many = fan.length;
-      shoot({ el, look: me.weapon === 2 ? 'stone' : 'orb', n: many, spread: many > 1 ? 0.22 * (many - 1) : 0, dmg: (base * (many > 2 ? 0.5 : many > 1 ? 0.62 : 1)) / me.base.scale, sort, far: 18 * (1 + me.stat('far')), pierce: (me.stat('pierce') | 0) + (power >= 1 ? 3 : 0), size: 1 + power * 1.1, r: power >= 1 ? 2.2 : 0, speed: me.weapon === 2 ? 26 : 21, soft: true });
-      w.sound(me.weapon === 2 ? 'sling' : 'magic', me); return;
+      const many = 1 + (me.stat('shots') | 0);
+      shoot({ el, look: knives ? 'blade' : magic ? 'orb' : 'stone', n: many, spread: many > 1 ? 0.22 * (many - 1) : 0, dmg: (base * (many > 2 ? 0.5 : many > 1 ? 0.62 : 1)) / me.base.scale, sort, far: (knives ? 13 : 18) * (1 + me.stat('far')), pierce: (me.stat('pierce') | 0) + (power >= 1 ? 3 : 0), size: (knives ? 0.8 : 1) * (me.combo === 2 ? 1.3 : 1) + power * 1.1, r: power >= 1 ? 2.2 : 0, speed: knives ? 28 : magic ? 21 : 26, soft: true });
+      w.sound(knives ? 'swingSword' : magic ? 'magic' : 'sling', me); return;
     }
-    if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; w.sound(me.weapon === 1 ? 'swingHammer' : 'swingSword', me, { pitch: 1 - me.combo * 0.08 }); if (power >= 1) { const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, 'shadow'); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow' }); w.shake(0.6); } }
+    const heavy = [1, 5, 8].includes(me.weapon); if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; w.sound(heavy ? 'swingHammer' : 'swingSword', me, { pitch: (me.weapon === 4 ? 1.35 : 1) - me.combo * 0.08 }); if (power >= 1) { const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, 'shadow'); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow' }); w.shake(0.6); } }
     const r = s.reach * reach * (1 + (power >= 1 ? 0.7 : 0)), arc = power >= 1 ? -1 : s.arc;
     for (const f of w.foes.near(me.x, me.z, r + 2.5)) {
       if (me.struck.has(f)) continue;
       const dx = f.x - me.x, dz = f.z - me.z, d = Math.hypot(dx, dz) || 1e-3, off = d - f.r; if (off > r || Math.abs(f.y - me.y) > 2.2 + f.tall * 0.4) continue;
       if (arc > -1 && off > 0.4 && (-dx * Math.sin(me.yaw) - dz * Math.cos(me.yaw)) / d < arc) continue;
-      me.struck.add(f); strike(f, base, sort, { el: power >= 1 ? 'shadow' : ['steel', 'storm'][me.weapon], fx: { push: s.push * (0.8 + power * 2) } }); me.freeze = 0.045 + power * 0.05; w.rumble(0.3 + power * 0.4, 0.4, 70); w.shake(0.16 + power * 0.4); w.sound(me.weapon === 1 ? 'hitHammer' : 'hitSword', f);
+      me.struck.add(f); strike(f, base, sort, { el, fx: { push: s.push * (0.8 + power * 2) } }); me.freeze = 0.045 + power * 0.05; w.rumble(0.3 + power * 0.4, 0.4, 70); w.shake(0.16 + power * 0.4); w.sound(heavy || me.weapon === 4 ? 'hitHammer' : 'hitSword', f);
       const leech = me.stat('leech'); if (leech) me.heal(leech, true); if (me.base.manahit) me.mp = Math.min(me.base.mp, me.mp + me.base.manahit); if (me.has('hitgold') && Math.random() < me.base.hitgold) effects.gold(f, 1);
     }
   }
