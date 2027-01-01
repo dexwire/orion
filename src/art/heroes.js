@@ -1,7 +1,8 @@
 // The four player characters. Each one faces -Z with its feet at y = 0; +X is its right-hand side.
 // A builder sculpts the body in one piece over a set of bones, and adds small rigid things (eyes, buckles, claws,
 // feathers) to single bones. Everything is drawn in the same space, arms held out to the sides. rig.js moves it.
-import { bodyOf } from './bodies.js';
+import { bodyOf, dressedOf } from './bodies.js';
+import { bareFoot, clothe, trappings } from './clothes.js';
 import * as THREE from 'three';
 import { DETAILED } from './look.js';
 import { Kit, ball, box, cone, limb, plume, ring, rod } from './kit.js';
@@ -22,8 +23,8 @@ export const HEROES = [
 export const PLAYER_COLORS = HEROES.map((hero) => hero.color);
 
 const built = [];
-/** What hero number `index` is made of. The parts are shared, so nobody may change them. */
-export const modelOf = (index) => (built[index] ??= HEROES[index].build(HEROES[index]));
+/** What hero number `index` is made of, in their own clothes or in those called `wear`. The parts are shared, so nobody may change them. */
+export const modelOf = (index, wear = null) => (built[wear ? `${index} ${wear}` : index] ??= HEROES[index].build({ ...HEROES[index], wear }));
 
 const LEATHER = '#6b4329', DARK_LEATHER = '#432a1c', STEEL = '#c3cbd6', IRON = '#9aa3b0', BRASS = '#d9a441', BRONZE = '#b8793c', BONE = '#efe3c8';
 
@@ -100,6 +101,8 @@ export function closedLids({ x, y, z, size, turn }, color) {
     .add(limb([-0.8, 0, 0.8].map((s) => { const a = turn + s * 0.8; return [x + Math.sin(a) * size * 1.18, y - size * (0.32 - Math.abs(s) * 0.2), z - Math.cos(a) * size * 1.18]; }), [size * 0.05, size * 0.08, size * 0.05], 6), '#2a1a16', { mirror: true });
 }
 
+const kitsOf = ({ chest, hips, arm }) => ({ chest, hips, ...(arm ? { armR: arm } : {}) });
+
 // ---------------------------------------------------------------- Blinx the kobold
 
 /**
@@ -114,7 +117,7 @@ const relatives = [];
 const rich = (coarse) => DETAILED && coarse === 1;
 const named = (name, coarse) => (coarse > 1 ? `${name} folk` : name);
 
-function blinx({ color, coarse = 1 }) {
+function blinx({ color, coarse = 1, wear = null }) {
   const SCALE = '#c04a2c', LIGHT = '#ee8a52', DARK = '#7d2a20', BELLY = '#f3d49c';
   const S = [0.19, 1.05, 0.0], E = [0.36, 0.88, 0.04], W = [0.52, 0.72, 0.0];
   const clay = new Clay({
@@ -154,12 +157,14 @@ function blinx({ color, coarse = 1 }) {
     .blob('head', [0.1, 1.405, -0.155], 0.05, { cut: true, mirror: true, blend: 0.03 });
   fist(clay, skin, 'handR', W, [0.7, -0.71], 0.05);
 
+  const fit = { S, E, W, lx: 0.12, x: 0.135, hips: 0.62, sh: 1.05, sw: 0.19, t: 1.06, L: 0.6, a1: 1.22, l1: 1.25, tt: 1.15, k: 1, dz: 0.016, feet: 'claw' }, skins = clay.layers.length, other = wear && trappings(wear, skin, fit); let jerkin = skin;
+  if (wear) clothe(clay, skin, fit, wear); else {
   // Clothes: short trousers, an open jerkin with a flared hem, wraps and a scarf
   const chestOnly = skin.shapes.map((_, i) => i).filter((i) => i >= body - 1);
   clay.layer({ color: '#4d4658', grain: 'cloth', blend: 0.06, inside: (x, y, z) => Math.max(y - 0.68, 0.4 + Math.sin(x * 60 + z * 40) * 0.008 - y) })
     .blob('hips', [0, 0.63, 0.02], [0.18, 0.12, 0.165])
     .limb(['hips', 'legR', 'legR'], [[0.08, 0.64, 0.02], [0.125, 0.55, 0.0], [0.138, 0.36, -0.05]], [0.115, 0.138, 0.112], { mirror: true });
-  const jerkin = clay.layer({ color: '#7a4c2e', top: '#8f5d3a', grain: 'leather', blend: 0.05, inside: (x, y, z) => Math.max(y - 1.09, 0.68 - y, z < 0 ? 0.055 + (y - 0.68) * 0.13 - Math.abs(x) : -1) });
+  jerkin = clay.layer({ color: '#7a4c2e', top: '#8f5d3a', grain: 'leather', blend: 0.05, inside: (x, y, z) => Math.max(y - 1.09, 0.68 - y, z < 0 ? 0.055 + (y - 0.68) * 0.13 - Math.abs(x) : -1) });
   jerkin.over(skin, 0.024, chestOnly);
   clay.layer({ color: '#6b4329', grain: 'leather' }).drape([[0.71, 0.195, 0.18], [0.6, 0.262, 0.23], [0.46, 0.315, 0.275]], {
     folds: 9, deep: 0.03, thick: 0.0195, z: 0.01, top: '#8f5d3a', hem: (a) => 0.035 * Math.abs(Math.sin(a * 5.5)), open: (a) => (0.42 - Math.abs(a)) * 0.2,
@@ -176,6 +181,7 @@ function blinx({ color, coarse = 1 }) {
   }
   scarf.limb(['scarf1', 'scarf1', 'scarf2', 'scarf2'], [[0.04, 1.11, 0.14], [0.055, 1.02, 0.2], [0.075, 0.88, 0.26], [0.09, 0.72, 0.33]], [0.03, 0.055, 0.065, 0.05], { flat: 0.32 })
     .limb(['scarf1', 'scarf2', 'scarf2'], [[0.02, 1.11, 0.14], [-0.03, 0.97, 0.22], [-0.05, 0.83, 0.27]], [0.03, 0.05, 0.045], { flat: 0.32 });
+  }
 
   const head = new Kit();
   // Horns with growth rings, a frill behind the jaw, and spines down the neck
@@ -262,8 +268,8 @@ function blinx({ color, coarse = 1 }) {
   if (DETAILED) for (let i = 0; i < 6; i++) weapon.add(new THREE.OctahedronGeometry(1), '#ff9a4a', { at: [0.0095, 0, -0.22 - i * 0.088], scale: [0.0105, 0.009 + (i % 2) * 0.004, 0.026 - (i % 3) * 0.006], finish: 'glow', mirror: true });
   for (let i = 0; i < 6; i++) weapon.add(ring(0.024, 0.0045), '#2e1c12', { at: [0, 0, -0.02 + i * 0.045] });
 
-  return { size: 0.86, clay, geometry: bodyOf(named('Blinx', coarse), clay), weapon, edge: [-0.3, -1.2], ends: [1.2, 0.3],
-    rigid: { head, chest, hips, ...(coarse > 1 ? {} : { armL: guard }), ...(rich(coarse) ? { shinR: plate, foreR: cuff } : {}), footR: foot, tail1: spikes(0.16, 0.36, 3, 1), tail2: spikes(0.37, 0.58, 3, 0.85), tail3: spikes(0.61, 0.8, 3, 0.65).add(ring(0.056, 0.014), BRASS, { at: [0, 0.445, 0.66], rot: [0.12, 0, 0], finish: 'metal' }) },
+  return { size: 0.86, clay, geometry: wear ? dressedOf('Blinx bare', wear, clay, skins) : bodyOf(named('Blinx', coarse), clay), weapon, edge: [-0.3, -1.2], ends: [1.2, 0.3],
+    rigid: { head, ...(wear ? kitsOf(other) : { chest, hips, ...(coarse > 1 ? {} : { armL: guard }), ...(rich(coarse) ? { shinR: plate, foreR: cuff } : {}) }), footR: foot, tail1: spikes(0.16, 0.36, 3, 1), tail2: spikes(0.37, 0.58, 3, 0.85), tail3: spikes(0.61, 0.8, 3, 0.65).add(ring(0.056, 0.014), BRASS, { at: [0, 0.445, 0.66], rot: [0.12, 0, 0], finish: 'metal' }) },
     lids: closedLids({ x: 0.105, y: 1.408, z: -0.13, size: 0.071, turn: 0.6 }, SCALE),
     fit: { eyes: { x: 0.105, y: 0.19, z: -0.115, size: 0.071, turn: 0.6 }, hat: { y: 0.27, z: 0.045, size: 0.172 }, neck: { y: 1.13, r: 0.15, front: -0.16 } } };
 }
@@ -272,7 +278,7 @@ function blinx({ color, coarse = 1 }) {
 
 const OWL_TONES = { BROWN: '#6f4b31', LIGHT: '#b08a60', DARK: '#3f2a20', COPPER: '#ad673c', SLATE: '#56606c', browns: ['#6f4b31', '#7f5839', '#5f412d'], coppers: ['#ad673c', '#96573a', '#c4804e'] };
 
-function sledge({ color, coarse = 1 }) {
+function sledge({ color, coarse = 1, wear = null }) {
   const { BROWN, LIGHT, DARK, COPPER, SLATE } = OWL_TONES, WHITE = '#e4e2da', TALON = '#a9773a';
   const S = [0.3, 1.2, 0.01], E = [0.48, 1.0, 0.05], W = [0.63, 0.8, 0.0];
   const clay = new Clay({
@@ -312,12 +318,13 @@ function sledge({ color, coarse = 1 }) {
   const hands = clay.layer({ color: '#4d3a30', grain: 'scales', blend: 0.03 });
   hands.limb('foreR', [[0.59, 0.855, 0.02], W], [0.05, 0.048], { mirror: true });
   fist(clay, hands, 'handR', W, [0.6, -0.8], 0.062);
+  const fit = { S, E, W, lx: 0.14, x: 0.15, hips: 0.72, sh: 1.2, sw: 0.3, t: 1.44, L: 0.68, a1: 1.95, l1: 1.6, tt: 1.75, k: 1.1, dz: 0.008, throat: 0.205, feet: 'claw', furry: true }, skins = clay.layers.length, other = wear && trappings(wear, skin, fit);
+  if (wear) clothe(clay, skin, fit, wear);
   // Bracers and a loincloth. Peaceful owls go without the bracers.
-  if (coarse === 1) clay.layer({ color: LEATHER, top: '#8a5a38', grain: 'leather', blend: 0.012 })
+  if (coarse === 1 && !wear) clay.layer({ color: LEATHER, top: '#8a5a38', grain: 'leather', blend: 0.012 })
     .limb('foreR', [[0.505, 0.97, 0.045], [0.6, 0.845, 0.018]], [0.094, 0.064], { mirror: true })
     .limb('foreR', [[0.507, 0.967, 0.045], [0.524, 0.944, 0.04]], [0.104, 0.101], { mirror: true, color: BRONZE });
-  const loin = clay.layer({ color: '#7a4a2e', top: '#8f5d3a', grain: 'cloth' });
-  loin.drape([[0.74, 0.215, 0.19], [0.6, 0.23, 0.225], [0.3, 0.25, 0.27]], { folds: 7, deep: 0.02, thick: 0.0195, z: 0.01, hem: (a) => 0.05 * Math.abs(Math.sin(a * 9)),
+  if (!wear) clay.layer({ color: '#7a4a2e', top: '#8f5d3a', grain: 'cloth' }).drape([[0.74, 0.215, 0.19], [0.6, 0.23, 0.225], [0.3, 0.25, 0.27]], { folds: 7, deep: 0.02, thick: 0.0195, z: 0.01, hem: (a) => 0.05 * Math.abs(Math.sin(a * 9)),
     open: (a) => (Math.min(Math.abs(a), Math.PI - Math.abs(a)) - 0.5) * 0.2, bones: () => [['hips', 1]] });
 
   const harness = (chest) => {
@@ -357,14 +364,15 @@ function sledge({ color, coarse = 1 }) {
       { y: 1.39, rx: 0.225, rz: 0.205, count: 21, length: 0.16, width: 0.08, flare: 0.42 },
     ]), [...browns, DARK, BROWN], { top: LIGHT, seed: 9 });
     if (coarse === 1) harness(chest);
-    const hips = new Kit();
+    const hips = new Kit(), tail = new Kit();
     belt(hips, 0.76, 0.205, 0.88);
     hips.add(limb([[0, 0.735, -0.205], [0.06, 0.765, -0.2], [0.13, 0.785, -0.165], [0.185, 0.825, -0.1]], [0.034, 0.027, 0.02, 0.004], 9), BRASS, { finish: 'metal', mirror: true });
     hips.add(ball(12, 8), color, { at: [0, 0.752, -0.232], scale: [0.018, 0.022, 0.012], finish: 'glow' });
     plumage(hips, fewer([{ y: 0.72, rx: 0.205, rz: 0.18, count: 14, length: 0.34, width: 0.1, flare: 0.3 }, { y: 0.74, rx: 0.21, rz: 0.185, count: 14, length: 0.21, width: 0.1, flare: 0.42 }]), [DARK, BROWN, SLATE], { from: 0.75, to: Math.PI * 2 - 0.75, top: BROWN, seed: 3 });
     // Tail
-    for (let i = -2; i <= 2; i++) hips.add(flatPlume, i % 2 ? SLATE : DARK, { at: [i * 0.045, 0.72, 0.19], rot: [-0.75, 0, i * 0.2], scale: [0.11, 0.42 - Math.abs(i) * 0.04, 0.2], finish: 'cloth', skin: 'vane', top: BROWN });
+    for (let i = -2; i <= 2; i++) tail.add(flatPlume, i % 2 ? SLATE : DARK, { at: [i * 0.045, 0.72, 0.19], rot: [-0.75, 0, i * 0.2], scale: [0.11, 0.42 - Math.abs(i) * 0.04, 0.2], finish: 'cloth', skin: 'vane', top: BROWN });
 
+    hips.include(tail);
     const thigh = new Kit();
     plumage(thigh, fewer([{ y: 0.6, rx: 0.145, rz: 0.15, count: 11, length: 0.18, width: 0.09, flare: 0.16 }, { y: 0.5, rx: 0.13, rz: 0.13, count: 11, length: 0.16, width: 0.085, flare: 0.1 }]), [DARK, BROWN, SLATE], { top: BROWN, seed: 8 });
     const legKit = new Kit().include(thigh, { at: [0.147, 0, -0.02] });
@@ -405,7 +413,7 @@ function sledge({ color, coarse = 1 }) {
       }
     }
 
-    return { rigid: { head, chest, hips, legR: legKit, armR: onArm(shoulder, S, 0.73), footR: claws }, wing, wingTip };
+    return { rigid: wear ? { head, ...kitsOf({ ...other, hips: new Kit().include(other.hips).include(tail) }), footR: claws } : { head, chest, hips, legR: legKit, armR: onArm(shoulder, S, 0.73), footR: claws }, wing, wingTip };
   };
 
   // Warhammer: a block of dark steel with bronze bands and glowing runes
@@ -424,7 +432,7 @@ function sledge({ color, coarse = 1 }) {
       .add(rod(0.15, 0.17, 0.025, 8), '#8c97a6', { at: [0, s * 0.252, -0.82], rot: [s < 0 ? Math.PI : 0, 0, 0], finish: 'metal' });
   }
 
-  return { size: 0.94, clay, geometry: bodyOf(named('Sledge', coarse), clay), weapon, edge: [-0.45, -1.04], ends: [1.05, 0.34], ...plumes(OWL_TONES), plumes, wingAt: [0.13, 1.2, 0.19], lightning: [0, 0, -0.82],
+  return { size: 0.94, clay, geometry: wear ? dressedOf('Sledge bare', wear, clay, skins) : bodyOf(named('Sledge', coarse), clay), weapon, edge: [-0.45, -1.04], ends: [1.05, 0.34], ...plumes(OWL_TONES), plumes, wingAt: [0.13, 1.2, 0.19], lightning: [0, 0, -0.82],
     lids: closedLids({ x: 0.103, y: 1.555, z: -0.2, size: 0.064, turn: 0.3 }, DARK),
     fit: { eyes: { x: 0.105, y: 0.135, z: -0.215, size: 0.074, turn: 0.28 }, hat: { y: 0.3, z: 0.02, size: 0.205 }, neck: { y: 1.31, r: 0.225, front: -0.3 } } };
 }
@@ -434,7 +442,7 @@ function sledge({ color, coarse = 1 }) {
 // Where the tips of the slingshot are, from the hand that holds it.
 const FORK = { x: 0.15, z: -0.36 };
 
-function gimpers({ color, coarse = 1 }) {
+function gimpers({ color, coarse = 1, wear = null }) {
   const SKIN_LOW = '#7fae70', SKIN = '#a9cf8c', PINK = '#e59a86', COAT = '#7d5238', COAT_LIGHT = '#a8774e', SHIRT = '#e0cda4', HAIR = '#dcc94c';
   const S = [0.185, 0.86, 0.01], E = [0.335, 0.72, 0.04], W = [0.47, 0.585, 0.0];
   const clay = new Clay({
@@ -481,12 +489,14 @@ function gimpers({ color, coarse = 1 }) {
     .limb('earR', [[0.27, 1.2, -0.02], [0.36, 1.245, -0.012], [0.47, 1.3, 0.025]], [0.03, 0.05, 0.018], { flat: 0.6, cut: true, mirror: true, blend: 0.03 });
   fist(clay, skin, 'handR', W, [0.7, -0.71], 0.052, { color: SKIN });
 
+  const fit = { S, E, W, lx: 0.115, x: 0.128, hips: 0.48, sh: 0.86, sw: 0.185, t: 1.08, L: 0.46, a1: 1.05, l1: 1, tt: 1.05, k: 1, feet: 'paw' }, skins = clay.layers.length, other = wear && trappings(wear, skin, fit); let coat = skin;
+  if (wear) clothe(clay, skin, fit, wear); else {
   // Clothes: rolled trousers, a shirt, and a big ragged coat with a hood
   const pants = clay.layer({ color: '#54383a', top: '#6b4a48', grain: 'cloth', blend: 0.05, inside: (x, y, z) => Math.max(y - 0.57, 0.17 + Math.sin(x * 50 + z * 60) * 0.006 - y) });
   pants.blob('hips', [0, 0.51, 0], [0.178, 0.13, 0.162]).limb(['hips', 'legR', 'legR', 'shinR'], [[0.08, 0.5, 0], [0.118, 0.42, 0], [0.128, 0.28, -0.035], [0.128, 0.14, 0.0]], [0.1, 0.112, 0.092, 0.088], { mirror: true });
   clay.layer({ color: '#432c30', grain: 'cloth', blend: 0.012 }).limb('shinR', [[0.128, 0.2, -0.018], [0.127, 0.165, -0.005]], [0.096, 0.09], { mirror: true });
   clay.layer({ color: SHIRT, grain: 'cloth', blend: 0.05, inside: (x, y) => Math.max(y - 0.88, 0.54 - y) }).over(skin, 0.014, skin.shapes.map((_, i) => i).filter((i) => i >= 2));
-  const coat = clay.layer({ color: COAT, top: COAT_LIGHT, grain: 'cloth', blend: 0.05, inside: (x, y, z) => Math.max(y - 0.945, 0.56 - y, z < 0 ? 0.052 + Math.abs(y - 0.78) * 0.16 - Math.abs(x) : -1) });
+  coat = clay.layer({ color: COAT, top: COAT_LIGHT, grain: 'cloth', blend: 0.05, inside: (x, y, z) => Math.max(y - 0.945, 0.56 - y, z < 0 ? 0.052 + Math.abs(y - 0.78) * 0.16 - Math.abs(x) : -1) });
   coat.blob('chest', [0, 0.72, 0.005], [0.198, 0.21, 0.172]);
   coat.limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[0.11, 0.875, 0.01], S, [0.29, 0.765, 0.04], [0.37, 0.685, 0.035], [0.425, 0.63, 0.015]], [0.09, 0.09, 0.076, 0.086, 0.094], { mirror: true });
   clay.layer({ color: '#6b442e', top: COAT, grain: 'cloth' }).drape([[0.64, 0.19, 0.17], [0.48, 0.225, 0.215], [0.25, 0.275, 0.265]], {
@@ -500,6 +510,7 @@ function gimpers({ color, coarse = 1 }) {
     hood.limb('chest', [at(a), at((a + b) / 2), at(b)], [0.042, 0.05, 0.042], { blend: 0.02 });
   }
   hood.limb('chest', [[0, 0.93, 0.13], [0, 0.85, 0.19], [0, 0.75, 0.205], [0.02, 0.66, 0.2]], [0.1, 0.095, 0.05, 0.01], { color: COAT, top: COAT_LIGHT });
+  }
 
   const makeHead = (dyed = HAIR) => {
     const head = new Kit();
@@ -569,15 +580,15 @@ function gimpers({ color, coarse = 1 }) {
     .add(ring(0.034, 0.013), DARK_LEATHER, { at: [FORK.x, 0, FORK.z + 0.05], scale: [1, 1, 1.8], mirror: true })
     .add(cone(0.02, 0.07, 6), BONE, { at: [0.055, 0, -0.12], rot: [0, 0, -Math.PI / 2], mirror: true });
 
-  return { size: 0.8, clay, geometry: bodyOf(named('Gimpers', coarse), clay), weapon, fork: FORK, tufts: makeHead, ends: [0.36, 0.2], bomb: bombKit(0.13),
-    rigid: { head, chest, hips, earL: new Kit().add(ring(0.03, 0.007), BRASS, { at: [-0.36, 1.175, 0.03], finish: 'metal' }), earR: new Kit(), ...(rich(coarse) ? { foreR: cuff } : {}) },
+  return { size: 0.8, clay, geometry: wear ? dressedOf('Gimpers bare', wear, clay, skins) : bodyOf(named('Gimpers', coarse), clay), weapon, fork: FORK, tufts: makeHead, ends: [0.36, 0.2], bomb: bombKit(0.13),
+    rigid: { head, ...(wear ? kitsOf(other) : { chest, hips }), earL: new Kit().add(ring(0.03, 0.007), BRASS, { at: [-0.36, 1.175, 0.03], finish: 'metal' }), earR: new Kit(), ...(rich(coarse) && !wear ? { foreR: cuff } : {}) },
     lids: closedLids({ x: 0.094, y: 1.222, z: -0.187, size: 0.066, turn: 0.26 }, SKIN),
     fit: { eyes: { x: 0.094, y: 0.242, z: -0.19, size: 0.064, turn: 0.26 }, hat: { y: 0.4, z: 0.03, size: 0.24 }, neck: { y: 0.945, r: 0.155, front: -0.17 } } };
 }
 
 // ---------------------------------------------------------------- Muddletop the gnome
 
-function muddletop({ color, coarse = 1 }) {
+function muddletop({ color, coarse = 1, wear = null }) {
   const SKIN = '#e9ad8a', SKIN_LIGHT = '#f6c7a4', COAT = '#2c5f68', COAT_LIGHT = '#46898c', BEARD = '#8f6d50', BEARD_LIGHT = '#d8bb98', TEAL = '#2f8076', GOLD = '#d0a03c', SILVER = '#d3dae2', CYAN = '#7ff0ff', BOOT = '#54382a';
   const S = [0.185, 0.72, 0.01], E = [0.325, 0.6, 0.04], W = [0.445, 0.48, 0.0];
   const clay = new Clay({
@@ -607,6 +618,11 @@ function muddletop({ color, coarse = 1 }) {
     .limb('foreR', [[0.4, 0.525, 0.015], W], [0.042, 0.04], { mirror: true });
   fist(clay, skin, 'handR', W, [0.71, -0.7], 0.052);
 
+  // What his own coat hides: the rest of him
+  const fit = { S, E, W, lx: 0.108, x: 0.115, hips: 0.4, sh: 0.72, sw: 0.185, t: 1.12, L: 0.38, a1: 1.05, l1: 1, tt: 1.05, k: 1.1, throat: 0.105, feet: 'boot' };
+  if (wear) { skin.blob('hips', [0, 0.42, 0], [0.16, 0.11, 0.146]).limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[0.12, 0.72, 0.01], S, [0.28, 0.637, 0.035], [0.35, 0.565, 0.035], W], [0.06, 0.063, 0.05, 0.048, 0.038], { mirror: true }).limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[0.08, 0.41, 0], [0.108, 0.34, 0], [0.115, 0.25, -0.025], [0.115, 0.18, -0.012], [0.115, 0.08, 0.015]], [0.085, 0.088, 0.064, 0.058, 0.042], { mirror: true }); bareFoot(skin, 0.118, 1.1); }
+  let coat = skin; const other = wear && trappings(wear, skin, fit);
+  const garb = () => {
   // A buttoned coat with wide cuffs and a flared skirt, trousers and big boots
   clay.layer({ color: '#5c4034', top: '#6e4e40', grain: 'cloth', blend: 0.05 }).blob('hips', [0, 0.42, 0], [0.165, 0.11, 0.15]).limb(['hips', 'legR', 'legR', 'shinR'], [[0.08, 0.4, 0], [0.108, 0.34, 0], [0.115, 0.24, -0.02], [0.115, 0.18, -0.01]], [0.09, 0.095, 0.08, 0.07], { mirror: true });
   const boots = clay.layer({ color: BOOT, top: '#7c553a', grain: 'leather', blend: 0.04, inside: (x, y) => Math.max(y - 0.215, 0.004 - y) });
@@ -614,7 +630,7 @@ function muddletop({ color, coarse = 1 }) {
     .limb('footR', [[0.115, 0.07, 0.02], [0.118, 0.065, -0.07], [0.122, 0.062, -0.13]], [0.078, 0.078, 0.082], { mirror: true });
   clay.layer({ color: '#8a5f40', grain: 'leather', blend: 0.012 }).limb('shinR', [[0.115, 0.212, -0.013], [0.115, 0.19, -0.01]], [0.105, 0.103], { mirror: true })
     .limb('footR', [[0.116, 0.012, 0.03], [0.12, 0.012, -0.13]], [0.088, 0.09], { mirror: true, color: '#2e2019' });
-  const coat = clay.layer({ color: COAT, top: COAT_LIGHT, grain: 'cloth', blend: 0.05, inside: (x, y) => Math.max(y - 0.8, 0.44 - y) });
+  coat = clay.layer({ color: COAT, top: COAT_LIGHT, grain: 'cloth', blend: 0.05, inside: (x, y) => Math.max(y - 0.8, 0.44 - y) });
   coat.blob('chest', [0, 0.6, 0], [0.195, 0.19, 0.175]).blob('hips', [0, 0.47, -0.005], [0.2, 0.13, 0.185]);
   coat.limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[0.11, 0.735, 0.01], S, [0.285, 0.635, 0.04], [0.35, 0.575, 0.035], [0.395, 0.53, 0.015]], [0.085, 0.085, 0.075, 0.078, 0.076], { mirror: true });
   clay.layer({ color: LEATHER, top: '#94623e', grain: 'leather', blend: 0.012 }).limb('foreR', [[0.37, 0.555, 0.03], [0.41, 0.515, 0.012]], [0.088, 0.098], { mirror: true });
@@ -627,6 +643,7 @@ function muddletop({ color, coarse = 1 }) {
     const a = (i / 8) * Math.PI * 2, at = (t, r, y) => [Math.sin(t) * r, y - Math.cos(t) * 0.02, -Math.cos(t) * r * 0.92];
     collar.limb('chest', [at(a, 0.12, 0.79), at(a + 0.39, 0.16, 0.755), at(a + 0.79, 0.12, 0.79)], [0.04, 0.045, 0.04], { blend: 0.02 });
   }
+  }; if (!wear) garb();
   // Beard: thick locks that melt together, moustache on top
   const beard = clay.layer({ color: BEARD, top: BEARD_LIGHT, grain: 'hair', blend: 0.022 });
   for (let i = -5; i <= 5; i++) {
@@ -643,6 +660,7 @@ function muddletop({ color, coarse = 1 }) {
   tache.limb('head', [[0.006, 0.965, -0.262], [0.075, 0.95, -0.262], [0.155, 0.915, -0.215], [0.22, 0.945, -0.17]], [0.032, 0.04, 0.03, 0.006], { mirror: true })
     .limb('head', [[0.05, 1.163, -0.212], [0.1, 1.183, -0.207], [0.165, 1.155, -0.16]], [0.008, 0.017, 0.005], { mirror: true });
 
+  const skins = clay.layers.length; if (wear) clothe(clay, skin, fit, wear);
   // The hat has a mesh of its own, as it makes way for one from the shop.
   const hatClay = new Clay({}, 0.019, coarse);
   Object.assign(hatClay, { bones: clay.bones, names: clay.names });
@@ -722,8 +740,8 @@ function muddletop({ color, coarse = 1 }) {
   }
   map.add(ball(8, 6), '#c8432f', { at: [0.09, 0.09, 0], scale: [0.018, 0.018, 0.01] });
 
-  return { size: 0.78, clay, geometry: bodyOf(named('Muddletop', coarse), clay), hatGeometry: bodyOf(named('Muddletop hat', coarse), hatClay), hatRigid: { head: hatKit, hat3: berry }, weapon, map, dome: color, ends: [0.98, 0.56],
-    rigid: { head, chest, hips, beard2: tip },
+  return { size: 0.78, clay, geometry: wear ? dressedOf('Muddletop bare', wear, clay, skins) : bodyOf(named('Muddletop', coarse), clay), hatGeometry: bodyOf(named('Muddletop hat', coarse), hatClay), hatRigid: { head: hatKit, hat3: berry }, weapon, map, dome: color, ends: [0.98, 0.56],
+    rigid: { head, ...(wear ? kitsOf(other) : { chest, hips }), beard2: tip },
     lids: closedLids({ x: 0.088, y: 1.082, z: -0.168, size: 0.062, turn: 0.24 }, SKIN),
     fit: { eyes: { x: 0.088, y: 0.262, z: -0.175, size: 0.06, turn: 0.24 }, hat: { y: 0.385, z: 0.02, size: 0.225 }, neck: { y: 0.8, r: 0.17, front: -0.33 } } };
 }

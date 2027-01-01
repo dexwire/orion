@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { ELEMENTS, MOVES } from '../rules/moves.js';
 import { ARMS } from '../rules/arms.js';
-import { RARE, SLOTS, itemLines } from '../rules/hero.js';
+import { itemById } from '../rules/goods.js';
+import { SLOTS } from '../rules/hero.js';
 import { icon, moveIcon } from './icons.js';
 import { drawMap } from './map.js';
 import { ROLES } from '../play/people.js';
@@ -15,7 +16,7 @@ export function createHud({ input, net, audio }) {
   const DISCS = { s0: [46, 78, 25], s1: [122, 66, 27], s3: [250, 56, 33], s2: [378, 66, 27], attack: [454, 78, 25], s4: [187, 34, 21], dash: [313, 34, 21] };
   const JOIN = 'M150 66C160 60 166 72 175 65S194 60 215 60M285 60L303 57L307 70L322 60L326 72L350 66';
   hud.innerHTML = `<div id="party"></div><div id="corner"><button type="button" class="bare" data-open="map" aria-label="Map"><canvas id="mini" width="260" height="260"></canvas></button><p id="where"></p></div><div id="task"></div>
-    <div id="deck"><div id="buffs"></div><svg viewBox="0 0 500 118" aria-hidden="true"></svg><div id="belt"><button type="button" class="orb potion" data-tap="potion" data-key="potion" aria-label="Drink a potion">${icon('cra.alchemy')}<b></b><kbd></kbd></button>
+    <div id="deck"><div id="buffs"></div><svg viewBox="0 0 500 118" aria-hidden="true"></svg><div id="belt"><button type="button" class="orb potion" data-tap="potion" data-key="potion" aria-label="Use something"><i></i><b></b><kbd></kbd></button>
       <div id="bars"><div class="life hp"><s></s><i></i><b></b></div><div class="life mp" hidden><i></i><b></b></div><div class="life breath" hidden><i></i></div><div class="life wind" hidden><i></i></div></div>
       <button type="button" class="orb xp" data-open="tree" aria-label="Learn">${icon('start')}<b></b><kbd></kbd></button></div></div>
     <div id="near" hidden></div><div id="plates"></div><div id="numbers"></div><div id="boss" hidden><p></p><div class="life"><s></s><i></i></div></div><div id="big"></div><div id="hurt"></div><div id="fallen" hidden></div><div id="touch"></div>`;
@@ -49,12 +50,13 @@ export function createHud({ input, net, audio }) {
       set(`${d.k}w`, Math.ceil(share * 100), (v) => { d.wait.style.strokeDasharray = `${v} 100`; d.touch?.style.setProperty('--wait', `${v}%`); }); set(`${d.k}t`, left <= 0 ? '' : left < 1 ? left.toFixed(1) : `${Math.ceil(left)}`, (v) => { d.secs.textContent = v; });
       set(`${d.k}c`, left > 0, (v, old) => { d.g.classList.toggle('cooling', v); if (old && !v) pulse(d.g, 'ready'); }); set(`${d.k}p`, poor, (v) => d.g.classList.toggle('poor', v)); set(`${d.k}h`, Math.round(held * 100), (v) => { d.g.classList.toggle('live', v >= 0); d.g.classList.toggle('full', v >= 100); d.fill.style.strokeDasharray = `${Math.max(0, v)} 200`; });
     }
-    set('potions', me.potions, (v) => { life('.potion b').textContent = v; life('.potion').classList.toggle('out', !v); }); set('xp', hero.xp, (v, old) => { life('.xp b').textContent = v; life('.xp').classList.toggle('has', v > 0); if (old !== undefined && v > old) pulse(life('.xp'), 'ready'); });
+    set('quick', me.item, (v) => { const i = itemById(v); life('.potion i').innerHTML = icon(i.icon); life('.potion').style.setProperty('--o', i.color); life('.potion').title = i.name; }); set('potions', me.count(me.item), (v) => { life('.potion b').textContent = v; life('.potion').classList.toggle('out', !v); }); set('xp', hero.xp, (v, old) => { life('.xp b').textContent = v; life('.xp').classList.toggle('has', v > 0); if (old !== undefined && v > old) pulse(life('.xp'), 'ready'); });
     $('#hurt').style.opacity = me.hp <= 0 ? 0 : Math.max(me.hurtT < 0.5 && me.hurtT >= 0 ? (0.5 - me.hurtT) * 1.5 : 0, hp < 0.3 ? 0.3 + 0.12 * Math.sin(performance.now() / 260) : 0).toFixed(2);
   }
-  hud.addEventListener('pointerdown', (e) => { const k = e.target.closest('[data-hold]')?.dataset.hold; if (k) { e.preventDefault(); input.trigger(k); e.target.closest('[data-hold]').setPointerCapture(e.pointerId); } });
-  for (const kind of ['pointerup', 'pointercancel']) hud.addEventListener(kind, (e) => { const k = e.target.closest('[data-hold]')?.dataset.hold; if (k) input.release(k); });
-  hud.addEventListener('click', (e) => { const o = e.target.closest('[data-open]'), t = e.target.closest('[data-tap]'); if (o) panels.open(o.dataset.open); if (t) { input.trigger(t.dataset.tap); setTimeout(() => input.release(t.dataset.tap), 90); } if (e.target.closest('#near')) game.use(); if (e.target.closest('[data-wake]')) game.wake(); });
+  const keyOf = (e) => e.target.closest('[data-hold]')?.dataset.hold ?? e.target.closest('[data-tap]')?.dataset.tap;
+  hud.addEventListener('pointerdown', (e) => { const k = keyOf(e); if (k) { e.preventDefault(); input.trigger(k); e.target.closest('[data-hold], [data-tap]').setPointerCapture(e.pointerId); } });
+  for (const kind of ['pointerup', 'pointercancel']) hud.addEventListener(kind, (e) => { const k = keyOf(e); if (k) input.release(k); });
+  hud.addEventListener('click', (e) => { const o = e.target.closest('[data-open]'); if (o) panels.open(o.dataset.open);  if (e.target.closest('#near')) game.use(); if (e.target.closest('[data-wake]')) game.wake(); });
   let seen = null;
   const flat = (x, y, z) => { v.set(x, y, z).project(game.camera); return v.z < 1 ? [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] : null; };
   const plate = new Map();
@@ -75,7 +77,7 @@ export function createHud({ input, net, audio }) {
     number(at, text, color, big) { if (numbers.children.length > 40) return; const p = flat(at.x + (Math.random() - 0.5) * 0.5, at.y + (at.tall ?? 0) + 0.2, at.z); if (!p) return; const el = document.createElement('span'); el.textContent = text; el.style.cssText = `left:${p[0]}px;top:${p[1]}px;color:${color}`; if (big) el.className = 'crit'; numbers.append(el); el.addEventListener('animationend', () => el.remove()); },
     deny(what) { const c = deck.querySelector(`[data-key="${what}"]`) ?? (what === 'mp' ? hud.querySelector('.mp') : null); if (c) pulse(c, 'no'); if (what === 'dash') pulse(hud.querySelector('.breath'), 'no'); },
     near(n) { const el = $('#near'); el.hidden = !n; if (n) el.innerHTML = `<kbd>${input.name('use')}</kbd><span>${esc(n.text)}${n.more ? `<small>${esc(n.more)}</small>` : ''}</span><i></i>`; }, help(share) { const i = $('#near i'); if (i) i.style.transform = `scaleX(${share})`; },
-    gain(d) { const bits = [d.xp && `${d.xp} XP`, d.gold && `${d.gold} gold`].filter(Boolean); if (bits.length) { const el = document.createElement('span'); el.textContent = `+${bits.join(', ')}`; el.className = 'gain'; numbers.append(el); el.addEventListener('animationend', () => el.remove()); } if (d.item) { const el = document.createElement('p'); el.className = 'item'; el.style.setProperty('--rare', RARE[d.item.rare][1]); el.innerHTML = `<b>${esc(d.item.name)}</b>${itemLines(d.item).map(esc).join('<br>')}`; toasts.append(el); setTimeout(() => el.classList.add('out'), 6000); setTimeout(() => el.remove(), 6600); } },
+    gain(d) { const bits = [d.xp && `${d.xp} XP`, d.gold && `${d.gold} gold`].filter(Boolean); if (bits.length) { const el = document.createElement('span'); el.textContent = `+${bits.join(', ')}`; el.className = 'gain'; numbers.append(el); el.addEventListener('animationend', () => el.remove()); } for (const id of d.finds ?? []) { const i = itemById(id), el = document.createElement('p'); el.className = 'item'; el.style.setProperty('--rare', i.color); el.innerHTML = `<b>${i.name}</b>${i.text}`; toasts.append(el); setTimeout(() => el.classList.add('out'), 6000); setTimeout(() => el.remove(), 6600); } },
     hero() { shownDeck = ''; panels.refresh(); }, talk: (who, line) => panels.open('talk', { who, line }), open: (name, more) => panels.open(name, more), input: (dt) => panels.input(dt), device() { shownDeck = ''; document.body.dataset.device = input.device; ui.near(game?.near?.() ?? null); panels?.refresh(); },
     fallen(on) { const f = $('#fallen'); f.hidden = !on; if (on) { f.innerHTML = `<h2>You are down</h2><p>${net.alone || !game.place.people.list().length ? '' : 'A friend can help you up. Or:'}</p><button type="button" class="main" data-wake data-first>Wake up at the ${game.place.zone.kind === 'cave' ? 'entrance' : 'town'}</button><small>You lose a little gold. XP and things stay yours.</small>`; input.free(); } },
     update(dt) {
@@ -88,7 +90,7 @@ export function createHud({ input, net, audio }) {
         drawMap(mini, game.place, { wide: zone.kind === 'cave' ? 70 : 120, opened: game.place.opened, cleared: (id) => net.row('marks', `${game.world.id}/cleared:${id}`), bounty: hero.bounty, goal: game.goal });
         const village = zone.kind === 'land' && zone.haven(me.x, me.z) ? (Math.hypot(me.x, me.z) < 46 ? zone.town : zone.villages.reduce((p, q) => (Math.hypot(q.x - me.x, q.z - me.z) < Math.hypot(p.x - me.x, p.z - me.z) ? q : p))) : null, isle = zone.isles?.find((q) => me.y > q.top - 8 && Math.hypot(me.x - q.x, me.z - q.z) < 32), wild = zone.kind === 'land' && !village ? zone.regionAt(me.x, me.z) : null, name = isle?.name ?? village?.name ?? wild ?? (zone.kind === 'land' ? 'The green fields' : zone.name), level = zone.kind === 'land' ? (village || isle ? '' : `Level ${Math.round(zone.levelAt(me.x, me.z))}`) : `Level ${zone.level}`;
         set('where', `${esc(name)}${level ? `<small>${level}</small>` : ''}`, (v) => { $('#where').innerHTML = v; }); if (name !== seen) { if (seen !== null && zone.kind === 'land' && bigT <= 0 && name !== 'The green fields') ui.big(name, level && `Foes of level ${Math.round(zone.levelAt(me.x, me.z))}`); seen = name; }
-        const t = hero.bounty; set('task', t && t.world === game.world.id ? `<b>${esc(t.name)}</b><span>${t.have >= t.need ? 'Done. Go back for your reward' : `${t.have} of ${t.need}`}</span>` : hero.xp >= 1 && !hero.tech.length && !hero.owned.length ? `<b>You have ${hero.xp} XP to spend</b><span><kbd>${input.name('tree')}</kbd> Learn something</span>` : '', (v) => { $('#task').innerHTML = v; });
+        const t = hero.bounty; set('task', t && t.world === game.world.id ? `<b>${esc(t.name)}</b><span>${t.have >= t.need ? 'Done. Go back for your reward' : `${t.have} of ${t.need}`}</span>` : hero.xp >= 1 && !hero.owned.length ? `<b>You have ${hero.xp} XP to spend</b><span><kbd>${input.name('tree')}</kbd> Learn something</span>` : '', (v) => { $('#task').innerHTML = v; });
       }
       drawPlates(); if (bigT > 0 && (bigT -= dt) <= 0) $('#big').className = '';
     },

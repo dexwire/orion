@@ -1,6 +1,7 @@
 // The sculpted bodies, ready made. Working them out takes several seconds, so `npm run bake` does it once
 // and stores each one in a file of its own in bodies/. If a file cannot be loaded, that body is made on the spot.
 import * as THREE from 'three';
+import { clothOf } from './clothes.js';
 import { clad } from './sculpt.js';
 
 // name, numbers per point, type, scale. Every value is stored as its difference from the one before, which packs well.
@@ -26,9 +27,10 @@ export function pack(geometries) {
       }
       parts.push(to);
     }
-    const index = g.index.array;
+    const index = g.index.array, { veil } = g.userData;
     parts.push(Int32Array.from(index, (v, i) => v - (i ? index[i - 1] : 0)));
-    return { name, points, corners: index.length };
+    if (veil) parts.push(veil);
+    return { name, points, corners: index.length, ...(veil ? { veil: veil.length } : {}) };
   });
   const head = new TextEncoder().encode(JSON.stringify({ list }));
   const bytes = [new Uint8Array(Uint32Array.of(head.length).buffer), head, ...parts.map((p) => new Uint8Array(p.buffer))];
@@ -50,7 +52,7 @@ export function unpack(bytes) {
   };
   const { list } = JSON.parse(new TextDecoder().decode(take(Uint8Array, take(Uint32Array, 1)[0])));
   const geometries = {};
-  for (const { name, points, corners } of list) {
+  for (const { name, points, corners, veil } of list) {
     const g = new THREE.BufferGeometry();
     for (const [field, wide, Type, scale] of FIELDS) {
       const from = take(Type, points * wide);
@@ -74,6 +76,7 @@ export function unpack(bytes) {
     const index = Uint32Array.from(take(Int32Array, corners));
     for (let i = 1; i < corners; i++) index[i] += index[i - 1];
     g.setIndex(new THREE.BufferAttribute(index, 1));
+    if (veil) g.userData.veil = take(Uint8Array, veil);
     geometries[name] = g;
   }
   return { geometries };
@@ -101,4 +104,23 @@ export const made = {};
 export function bodyOf(name, clay) {
   if (!made[name]) { made[name] = clad(ready[name] ?? clay.build(), { hair: /^(Sledge|raven|tails feathers|hair crest)/.test(name) ? 'feather' : 'fur' }); delete ready[name]; }
   return made[name];
+}
+
+/** A skin with clothes over it as one geometry. What the clothes hide is left out, and where they lie close the skin gets less light. */
+function joined(skin, clothes, veil) {
+  const out = new THREE.BufferGeometry(), n = skin.attributes.position.count;
+  for (const [name, a] of Object.entries(skin.attributes)) { const b = clothes.attributes[name], list = new a.array.constructor(a.array.length + b.array.length); list.set(a.array); list.set(b.array, a.array.length); out.setAttribute(name, new THREE.BufferAttribute(list, a.itemSize)); }
+  const c = out.attributes.color.array, from = skin.index.array, index = []; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) c[i * 3 + k] *= (veil[i] || 255) / 255;
+  for (let i = 0; i < from.length; i += 3) if (veil[from[i]] || veil[from[i + 1]] || veil[from[i + 2]]) index.push(from[i], from[i + 1], from[i + 2]);
+  for (const i of clothes.index.array) index.push(n + i); out.setIndex(index); return out;
+}
+/** For the bake: every skin, and every set of clothes with the veil it throws over its skin. */
+export const parts = { thin: null, skins: {}, clothes: {} };
+/** Some body in some clothes. clay: its layers, of which the first `base` are the skin. wear: the name of the clothes, or nothing for no clothes. */
+export function dressedOf(name, wear, clay, base) {
+  const key = `${name} ${clothOf(wear)}`; if (made[key]) return made[key];
+  const thin = parts.thin ?? ((g) => g), skin = ready[name] ?? (parts.skins[name] ??= thin(clay.build(0, base)));
+  let clothes = ready[key]; if (!clothes) { clothes = thin(clay.build(base), 0.32); clothes.userData.veil = clay.veil(skin, base); parts.clothes[key] = clothes; }
+  const g = joined(skin, clothes, clothes.userData.veil); delete ready[key];
+  return (made[key] = clad(g, { hair: /^(Sledge|raven)/.test(name) ? 'feather' : 'fur' }));
 }

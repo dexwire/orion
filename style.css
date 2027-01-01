@@ -128,7 +128,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .panel.game.enter .body { animation: slide-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes rise-in { from { opacity: 0; } }
 @keyframes slide-in { from { opacity: 0; translate: 0 1.2rem; } }
-.panel.game[data-page='talk'] { inset: auto max(0.5rem, calc(50vw - 31rem)) clamp(0.5rem, 4vh, 2.5rem); max-height: 80vh; padding: 1.2rem 1.5rem 1.4rem; border-radius: 1.2rem; box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55); }
+.panel.game[data-page='talk'] { inset: auto max(0.5rem, calc(50vw - 31rem)) clamp(0.5rem, 4vh, 2.5rem); max-height: 88vh; padding: 1.2rem 1.5rem 1.4rem; border-radius: 1.2rem; box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55); }
 .panel header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; }
 .panel header > h2, .panel header > .who { flex: 1 1 auto; }
 .who p { color: var(--gold); font-weight: 700; }
@@ -606,3 +606,22 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 .arms .arm.on small { color: inherit; }
 .arms .locked, .arms .locked:hover { background: none; border: 2px dashed var(--line); color: var(--muted); }
 .arms .arm.locked svg { color: var(--edge); }
+
+/* ---------------------------------------------------------------- Shops */
+.panel.game[data-page='shop'] { background: linear-gradient(rgb(20 29 25 / 0.95), rgb(20 29 25 / 0.6) 5rem, transparent 8rem), linear-gradient(90deg, rgb(20 29 25 / 0.95) 24%, transparent 44%, transparent 62%, rgb(20 29 25 / 0.55)); }
+.panel.game[data-page='shop'] .body { justify-content: space-between; }
+.mob.worn { box-shadow: inset 0 0 0 2px var(--gold); }
+.mob .pic { font-size: 1.9rem; }
+.mob small.dear { color: var(--bad); }
+.mob.on small.dear { color: inherit; }
+.dyes { padding: 0.4rem; }
+.dyes .shut { opacity: 0.6; border-style: dashed; }
+.dyes .worn::after { content: '✓'; font-size: 1.3rem; color: #fff; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.dot-dye { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--c); border: 2px solid rgb(0 0 0 / 0.35); }
+.tile { position: relative; }
+.tile .many { position: absolute; top: 0.4rem; right: 0.4rem; min-width: 1.5rem; padding: 0 0.35rem; border-radius: 1rem; background: var(--rare); color: #10160f; font-style: normal; font-weight: 700; }
+.orb.potion i { display: grid; }
+@media (max-width: 46rem), (orientation: portrait) {
+  .panel.game[data-page='shop'] { background: linear-gradient(0deg, rgb(20 29 25 / 0.97) 55%, transparent 70%), linear-gradient(rgb(20 29 25 / 0.9), transparent 9rem); }
+  .panel.game[data-page='shop'] .body { margin-top: 34vh; }
+}

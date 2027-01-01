@@ -2,21 +2,23 @@
 import { ARMS, dress, givenBy, inHand } from './arms.js';
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
 import { MOVES, statLine, works } from './moves.js';
+import { LOOKS, UNDYED, wornAs } from './goods.js';
 
 export const START_XP = 3, SLOTS = 5, BAG = 30, NEW_PATH = 10;
 
-/** Moves that belong to nobody's path. Anyone can buy them, and nobody starts with them. */
-export const TECHNIQUES = [
-  { id: 'dash', name: 'Dash', cost: 8, text: 'Dart in any direction. Nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
-  { id: 'charge', name: 'Charged attacks', cost: 4, text: 'Hold an attack or an ability to charge it. At full charge it turns purple, reaches further and hits more than twice as hard.' },
-  { id: 'glide', name: 'Wings', cost: 8, text: 'You grow wings, in a shape and colour you choose. Hold jump in the air to glide.' },
-  { id: 'fly', name: 'Flight', cost: 25, needs: 'glide', text: 'Beat your wings. Hold jump in the air to climb, and hover where you like.' },
-  { id: 'dive', name: 'Storm dive', cost: 16, needs: 'glide', text: 'Drop out of the air onto your foes. The higher you were, the harder you land.' },
-];
-export const techniqueById = (id) => TECHNIQUES.find((t) => t.id === id);
+/** Moves that could be bought apart from the tree once, and the abilities that bring them now. */
+const MOVED = { dash: ['dex.mobility.quick-feet', 'dex.mobility.dash'], charge: ['dex.power-moves.wind-up', 'dex.power-moves.gather-power'], glide: ['dex.wings.fledgling', 'dex.wings.glide'], fly: ['dex.wings.fledgling', 'dex.wings.glide', 'dex.wings.flight'], dive: ['dex.wings.fledgling', 'dex.wings.wing-beat', 'dex.wings.storm-dive'] };
+export const WINGED = 'dex.wings.fledgling';
+/** Brings a hero from an older version up to date. Nobody loses anything they had. */
+export function modern(hero) {
+  if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
+  if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
+  return hero;
+}
+export const readHero = (text) => modern(JSON.parse(text));
 
-/** Nobody starts with a weapon. */
-export const newHero = (name, look) => dress({ name, look, xp: START_XP, earned: START_XP, owned: [], tech: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, bounty: null, kills: 0 });
+/** Nobody starts with a weapon, or with anything nicer to wear than an old sack. */
+export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, bounty: null, kills: 0 });
 
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
 const workable = (path) => works(path.abilities[0].id);
@@ -25,7 +27,7 @@ const begun = (hero) => hero.owned.filter((id) => ABILITIES.get(id)?.tier === 1)
 export const costOf = (hero, a) => (a.tier > 1 ? a.cost : entry(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
 /** What everything a hero knows costs. It does not matter in which order it was learned. */
 export function spentOn(hero) {
-  let n = hero.tech.reduce((m, id) => m + techniqueById(id).cost, 0), paths = 0;
+  let n = 0, paths = 0;
   for (const id of hero.owned) { const a = ABILITIES.get(id); if (a) n += a.tier > 1 ? a.cost : entry(++paths); }
   return n;
 }
@@ -42,28 +44,21 @@ export function learn(hero, a) {
   const bare = !inHand(hero).stage;
   hero.xp -= costOf(hero, a); hero.owned.push(a.id); if (bare) hero.arm = givenBy(a.id) ?? hero.arm; dress(hero);
   if (MOVES.get(a.id).do) { const free = hero.slots.indexOf(null); if (free >= 0) hero.slots[free] = a.id; }
+  if (a.id === WINGED) hero.look.wings ??= 'usual';
   return true;
 }
 export function unlearn(hero, a) {
   if (!a || !canUnlearn(hero, a)) return false;
-  hero.xp += backFor(hero, a); hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id)); dress(hero);
+  hero.xp += backFor(hero, a); hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id)); if (a.id === WINGED) hero.look.wings = null; dress(hero);
   return true;
 }
-export function learnTechnique(hero, id) {
-  const t = techniqueById(id);
-  if (!t || hero.tech.includes(id) || hero.xp < t.cost || (t.needs && !hero.tech.includes(t.needs))) return false;
-  hero.xp -= t.cost; hero.tech.push(id);
-  if (id === 'glide' && !hero.look.wings) hero.look.wings = 'feather';
-  return true;
-}
-
 /** Damage of a blow. It grows with what one knows about the weapon, and a little with everything else. */
 const blowOf = (arm, grown) => (11 + (Math.min(12, arm.rank + grown * 0.25) - 1) * 3.2) * ARMS[arm.weapon].hits;
 export const damageWith = (hero, skill, weapon) => Math.round(blowOf({ ...skill, weapon }, levelOf(hero) - 1));
 const COUNTS = { str: { melee: 0.012, push: 0.02 }, dex: { speed: 0.004, crit: 0.004 }, con: { hp: 5 }, int: { cool: 0.006, mp: 1 }, wis: { healing: 0.02, regen: 0.06 }, cha: { petmight: 0.02, gold: 0.02 }, mag: { spell: 0.012, mp: 3, mregen: 0.06 }, wpn: { melee: 0.008, ranged: 0.012 }, cra: { potion: 0.02, hp: 2 } };
 /** Everything that adds up: the stats of a hero, and flags such as lock and dash. */
 export function derive(hero) {
-  const s = { hp: 100, mp: 0, regen: 0, mregen: 0, potions: 2, twin: 0, last: 0 };
+  const s = { hp: 100, mp: 0, regen: 0, mregen: 0, potions: 0, twin: 0, last: 0 };
   const add = (from) => { for (const [k, v] of Object.entries(from)) if (typeof v === 'number' && k !== 'last') s[k] = (s[k] ?? 0) + v; else if (v === true) s[k] = true; else if (k === 'petfx') s.petfx = v; };
   for (const d of DISCIPLINES) {
     const n = hero.owned.filter((id) => id.startsWith(`${d.key}.`)).length;
@@ -82,9 +77,7 @@ export function derive(hero) {
   const arm = inHand(hero), old = hero.gear.weapon, grown = levelOf(hero) - 1, tier = old?.type === arm.weapon ? old.tier : 0;
   for (const item of Object.values(hero.gear)) if (item && (item !== old || tier)) add(item.stats);
   if (arm.stage) add(ARMS[arm.weapon].gives ?? {});
-  if (hero.gear.armor) s.hp += hero.gear.armor.tier * 6;
-  s.dash ||= hero.tech.includes('dash');
-  for (const t of ['charge', 'glide', 'fly', 'dive']) if (hero.tech.includes(t)) s[t] = true;
+  const worn = hero.gear.armor?.tier ?? 0, tough = Math.max(Math.min(11, grown), worn); s.hp += tough * 6; s.armor = (s.armor ?? 0) + (tough - worn) * 0.35; // everyone gets tougher as they learn, as armor did once
   s.damage = blowOf(arm, grown);
   s.weapon = arm.weapon; s.stage = arm.stage; s.el = arm.el;
   s.scale = 1 + Math.max(tier - 1, Math.min(11, grown * 1.1)) * 0.13; // everything one has learned helps every ability
@@ -95,39 +88,28 @@ export function derive(hero) {
 // ---------------------------------------------------------------- Things
 
 export const RARE = [['Plain', '#c8ccd4'], ['Fine', '#5cd07a'], ['Rare', '#5ca8ff'], ['Wondrous', '#c47aff']];
-const ARMOR = ['Leather', 'Studded', 'Ringmail', 'Scale', 'Banded', 'Plate', 'Runeplate', 'Dragonscale', 'Shadowmail', 'Starplate', 'Dawnplate', 'Everplate'];
-const CHARM = ['Ring', 'Amulet', 'Charm', 'Brooch', 'Bracelet', 'Talisman'];
-const CHARMS = { hp: [8, 'Bear'], regen: [0.5, 'Troll'], mp: [6, 'Moon'], mregen: [0.35, 'Tide'], might: [0.05, 'Giant'], melee: [0.08, 'Knight'], ranged: [0.08, 'Hawk'], spell: [0.08, 'Mage'], crit: [0.03, 'Fox'], speed: [0.04, 'Hare'], cool: [0.04, 'Clock'], leech: [0.7, 'Bat'], armor: [0.8, 'Turtle'], gold: [0.12, 'Magpie'], petmight: [0.14, 'Shepherd'], dodge: [0.03, 'Ghost'], area: [0.07, 'Storm'], finish: [0.1, 'Wolf'], jump: [0.08, 'Frog'], healing: [0.1, 'Healer'] };
-/** Something to find or buy. Never a weapon: those are learned. rand gives numbers from 0 to 1. */
-export function makeItem(rand, level, { kind, rare } = {}) {
-  const pick = (list) => list[Math.floor(rand() * list.length) % list.length], tier = Math.max(1, Math.min(12, Math.round(level + (rand() - 0.5) * 1.6)));
-  kind ??= pick(['armor', 'charm', 'charm']);
-  rare ??= [0.55, 0.85, 0.97, 1].findIndex((v) => rand() < v); if (rare < 0) rare = 0;
-  const stats = {}, sorts = Object.keys(CHARMS), names = [], much = 1 + (tier - 1) * 0.16;
-  for (let i = 0, n = rare + (kind === 'charm' ? 1 : 0); i < n; i++) { const k = pick(sorts); if (!stats[k]) names.push(CHARMS[k][1]); stats[k] = Math.round(((stats[k] ?? 0) + CHARMS[k][0] * much * (0.8 + rand() * 0.4)) * 1000) / 1000; }
-  const of = names.length ? ` of the ${names[0]}` : '', item = { uid: Math.floor(rand() * 2 ** 40).toString(36), kind, tier, rare, stats };
-  if (kind === 'armor') { stats.armor = Math.round(((stats.armor ?? 0) + 0.35 * tier) * 100) / 100; item.name = `${ARMOR[tier - 1]} armor${of}`; }
-  if (kind === 'charm') item.name = `${pick(CHARM)}${of}`;
-  return item;
-}
 export const worth = (item) => Math.round((14 + item.tier * 11) * [1, 1.9, 3.6, 6.5][item.rare]);
-const talk = (hero) => (hero ? Math.min(0.5, derive(hero).haggle ?? 0) : 0);
-/** What a shop asks a hero for something, and what it pays for it. */
-export const priceOf = (item, hero) => Math.max(1, Math.round(worth(item) * (1 - talk(hero))));
+const talk = (hero) => Math.min(0.5, derive(hero).haggle ?? 0);
+/** What something costs this hero. market: how far the town has built its market. */
+export const priceOf = (good, hero, market = 0) => (good.price ? Math.max(1, Math.round(good.price * (1 - talk(hero)) * (1 - 0.1 * market))) : 0);
 export const sells = (item, hero) => Math.max(1, Math.round(worth(item) * 0.3 * (1 + talk(hero))));
+/** Whether a look is theirs to wear. */
+export const ownsLook = (hero, id) => !LOOKS.get(id)?.price && LOOKS.has(id) ? true : hero.wear.includes(id);
+/** Keeps of a look only what the hero has. */
+export function fitting(hero, look) {
+  const old = hero.look, out = { ...old, ...look };
+  if (out.outfit ? !LOOKS.has(out.outfit) || !ownsLook(hero, out.outfit) : !hero.wear.includes('usual')) out.outfit = old.outfit ?? (hero.wear.includes('usual') ? null : 'sack');
+  if (!ownsLook(hero, `dye-${String(out.cloth).slice(1)}`)) out.cloth = old.cloth;
+  for (const slot of ['hat', 'face', 'neck']) if (out[slot] && !(LOOKS.get(out[slot])?.slot === slot && hero.wear.includes(out[slot]))) out[slot] = null;
+  out.wings = hero.owned.includes(WINGED) ? out.wings ?? old.wings ?? 'usual' : null;
+  return out;
+}
+/** Puts on something that is theirs, or takes it off. */
+export const putOn = (hero, id) => { const g = LOOKS.get(id), value = wornAs(g), off = ['hat', 'face', 'neck'].includes(g.slot) && hero.look[g.slot] === value; return { ...hero.look, [g.slot]: off ? null : value }; };
 export function itemLines(item) {
   const lines = [];
   if (item.kind === 'weapon') lines.push(`${Math.round(11 + (item.tier - 1) * 3.2)} damage a blow`);
   if (item.kind === 'armor') lines.push(`${item.tier * 6} more health`);
   return [...lines, ...statLine(item.stats)];
-}
-/** What a shop has in it. It changes with the hour and gets better with the town. */
-export function stockOf(seed, shop, hour, level) {
-  let h = 2166136261;
-  for (const c of `${seed}/${shop}/${hour}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  const rand = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
-  for (let i = 0; i < 4; i++) rand();
-  const make = (o) => { const item = makeItem(rand, level, o); item.uid = `${shop}${hour}-${item.uid}`; return item; };
-  return shop === 'smith' ? [0, 0, 1, 1, 2].map((rare) => make({ kind: 'armor', rare })).concat([make({ kind: 'charm', rare: 1 })]) : [0, 1, 2, 3, 4].map((i) => make({ kind: 'charm', rare: i > 3 ? 2 : i > 1 ? 1 : 0 }));
 }
 export const openPaths = (paths) => paths.filter(workable);

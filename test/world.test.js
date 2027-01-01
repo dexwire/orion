@@ -10,7 +10,7 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   assert.equal(brief(land), brief(again), 'two players see the same world');
   assert.ok(land.dungeons.length >= 4 && land.villages.length >= 1);
   assert.equal(new Set(land.folk.map((f) => f.name)).size, land.folk.length, 'everybody has a name of their own');
-  assert.ok(Math.hypot(land.town.glass.x, land.town.glass.z + 25) < 8); assert.equal(land.chests.length, 0); assert.ok(!land.props.some((q) => q.kind === 'treasure' || q.kind === 'stall')); // the mirror hangs in the castle, and chests and shops are out for now
+  assert.ok(Math.hypot(land.town.glass.x, land.town.glass.z + 25) < 8); assert.equal(land.chests.length, 0); assert.ok(!land.props.some((q) => q.kind === 'treasure') && land.props.some((q) => q.kind === 'stall')); // the mirror hangs in the castle, and chests are out for now
   for (const role of ['steward', 'crier']) assert.ok(land.folk.some((f) => f.role === role), role);
   assert.ok(land.packs.some((p) => membersOf(p)[0].level === 1), 'something easy to begin with');
   for (const p of land.packs) assert.ok(!land.haven(p.x, p.z), 'no foes in towns');

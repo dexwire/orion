@@ -1,19 +1,20 @@
 # Orion
 
-A third-person action game in the browser. Every world is made from a seed, with a town, villages and dungeons. You make a hero, beat foes, and spend the XP on a tree of 966 abilities. Friends can walk into each other's worlds.
+A third-person action game in the browser. Every world is made from a seed, with a town, villages and dungeons. You make a hero, beat foes, and spend the XP on a tree of 994 abilities. Friends can walk into each other's worlds.
 
 It puts four older games together: the looks of [Perimeter](https://github.com/dexwire/perimeter), the tree and XP of [Classless](https://github.com/dexwire/classless), the movement, charging and targeting of Dungeon, and the shared worlds of IMC.
 
 ## How it plays
 
 - **Heroes.** 24 creatures, with horns, ears, tails, hair, beards, colours and five sizes to mix. Looks change nothing about strength.
-- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (8 XP), charged attacks (4), wings (8), flight (25) and the storm dive (16) are learned. Target lock comes with some of the abilities.
-- **The tree.** As in Classless: three choices at every step until you reach a path, and abilities in it that cost 1, 4, 10 and 25 XP, more with every step. Each new path you begin costs 1 XP more than the last, up to 10. All 966 work, in 69 paths. 594 go on a button, the rest always work. You can know as many as you like, and the Abilities page is where you choose the five on your buttons. Unlearning gives the XP back.
+- **The start.** Everyone can run, jump and strike, wears an old sack, and has 3 XP. Dash, charged attacks, wings, flight and the storm dive are abilities of the tree, in the paths Mobility, Wings and Power Moves. Target lock comes with some of the abilities.
+- **The tree.** As in Classless: three choices at every step until you reach a path, and abilities in it that cost 1, 4, 10 and 25 XP, more with every step. Each new path you begin costs 1 XP more than the last, up to 10. All 994 work, in 71 paths. 606 go on a button, the rest always work. You can know as many as you like, and the Abilities page is where you choose the five on your buttons. Unlearning gives the XP back.
 - **Dungeons.** Each dungeon has a lair that opens once its guards have fallen, with a boss inside.
 - **Weapons.** Everyone starts with bare hands. The first ability of eight paths, and of every path of magic, gives a weapon: nine kinds in all, each with its own way of fighting. Every other ability of that path makes it hit harder, and it has five looks on the way to the mastery. The bag is where you switch.
-- **The town.** A crier with bounties, and a steward who builds things for everyone in that world. Chests, and the smith, trader and hatter, are out for now: [src/rules/open.js](src/rules/open.js) brings them back.
+- **The town.** A crier with bounties, and a steward who builds things for everyone in that world. Chests are out for now: [src/rules/open.js](src/rules/open.js) brings them back.
+- **Gold.** It buys looks (outfits and dyes from the tailor, hats and more from the hatter) and single-use things from the trader, such as potions and bombs. Foes drop some of those too. Whatever lasts and makes a hero stronger is learned in the tree. Everything that is sold, and its price, is in [src/rules/goods.js](src/rules/goods.js).
 - **The world.** The valley from Perimeter is the heart of every world, just as it was: seven regions, its villages, its caverns and the Sunken Tomb. Round it lies as much land again, made from the seed, with six more dungeons, three villages and ruins. Foes get stronger further away from town.
-- **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 966 abilities on one map and each can be read, learned or not. The codex has a page for each of the 24 foes, which fills in once you have beaten one.
+- **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 994 abilities on one map and each can be read, learned or not. The codex has a page for each of the 24 foes, which fills in once you have beaten one.
 - **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in the castle, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
 - **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
 - **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.
@@ -27,9 +28,10 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 | Attack, hold to charge | RT | Left click |
 | Abilities 1 to 5 | LT, LB, RB, LB+RB, B | Right click, Q, E, R, C |
 | Dash | X | Shift |
+| Use the chosen potion or bomb | D-pad down | H |
+| Choose another one | Hold D-pad down | G |
 | Lock on, change target | R3, flick the right stick | T, X |
 | Talk, open, enter | Y | F |
-| Potion | Down | H |
 | Learn, bag, map, menu | Up, right, left, Start | Tab, I, M, Esc |
 
 In menus, the stick or the pad moves, A picks, B goes back and LB and RB change the page. Text fields open a keyboard on the screen. Touch screens get their own buttons.

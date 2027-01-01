@@ -1,6 +1,8 @@
 // The body of a rock monster for players: the same loose boulders with a glow between them as in rockmonster.js, but on the bones of a hero,
 // so that it can walk, fight and wear hats like one. It has no movement, weapon or special move of its own.
 import * as THREE from 'three';
+import { bodyOf } from './bodies.js';
+import { clothOf, clothe, trappings } from './clothes.js';
 import { HEROES } from './heroes.js';
 import { Kit, ball, boulder, cone, limb } from './kit.js';
 import { random } from './noise.js';
@@ -13,10 +15,19 @@ const GLOW = '#ffb03c', STONE = '#7f6e60', MOSS = new THREE.Color('#6f8f45'), CR
 /** The colour that stands for a creature. */
 export const colorOf = (creature) => HEROES[creature]?.color ?? GLOW;
 
-let made = null;
+const made = {};
 
 /** What it is made of, in the same form as modelOf in heroes.js, but all of it in stones and nothing sculpted. The parts are shared, so nobody may change them. */
-export const rockBody = () => (made ??= build());
+export const rockBody = (wear = null) => (made[wear] ??= wear ? dressed(wear) : build());
+
+/** The same in clothes. They are cut for a smooth body of its size, and go over the stones. */
+function dressed(wear) {
+  const body = rockBody(), { clay } = body, S = clay.bones.armR.at, E = clay.bones.foreR.at, W = clay.bones.handR.at, under = new Clay(clay.bones, 0.02), over = new Clay(clay.bones, 0.02), fit = { S, E, W, lx: 0.18, x: 0.19, hips: 0.54, sh: 1.2, sw: 0.4, t: 1.86, L: 0.5, a1: 2.3, l1: 1.45, tt: 2.1, k: 1.6, dz: 0.03, throat: 0.19, feet: 'paw' };
+  const skin = under.layer({ blend: 0.08 }).blob('chest', [0, 1.06, 0.05], [0.465, 0.315, 0.37]).blob('chest', [0, 0.82, 0.03], [0.37, 0.23, 0.33]).blob('hips', [0, 0.58, 0.02], [0.3, 0.21, 0.26])
+    .limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[0.3, 1.12, 0], [0.42, 1.12, 0], [0.48, 0.97, 0.02], [0.56, 0.77, 0.02], W], [0.22, 0.235, 0.16, 0.165, 0.11], { mirror: true });
+  over.names = under.names = clay.names; over.bones = clay.bones; clothe(over, skin, fit, wear); const { chest, hips, arm } = trappings(wear, skin, fit), { rigid } = body;
+  return { ...body, geometry: bodyOf(`Rock ${clothOf(wear)}`, over), rigid: { ...rigid, chest: new Kit().include(rigid.chest).include(chest), hips: new Kit().include(rigid.hips).include(hips), ...(arm ? { armR: new Kit().include(rigid.armR).include(arm) } : {}) } };
+}
 
 function build() {
   const S = [0.4, 1.1, 0], E = [0.54, 0.86, 0.04], W = [0.6, 0.6, -0.02];

@@ -5,7 +5,8 @@
 //   ctx.db      the tables listed in TABLES. Each has get(id), put(row), del(id) and where(column, value).
 import { ABILITIES } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
-import { BAG, SLOTS, canLearn, derive, learn, learnTechnique, levelOf, makeItem, newHero, priceOf, sells, stockOf, techniqueById, unlearn } from '../rules/hero.js';
+import { BAG, SLOTS, canLearn, derive, fitting, learn, levelOf, newHero, ownsLook, priceOf, putOn, readHero, sells, unlearn } from '../rules/hero.js';
+import { LOOKS, STACK, findOf, give, itemById } from '../rules/goods.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { foeById, healthOf, xpOf } from '../rules/foes.js';
@@ -32,11 +33,10 @@ const HEROES = 6, WORLDS = 4, STALE = 4500, KEEP = 5000, REACH = 75, MINUTE = 60
 const BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINUTE, boss: 25 * MINUTE };
 /** What a town can build, and what it costs each time. */
 export const PROJECTS = {
-  forge: { name: 'A bigger forge', most: 3, cost: [120, 320, 800], text: 'The smith and the trader sell better things.' },
+  forge: { name: 'A bigger market', most: 3, cost: [120, 320, 800], text: 'Everything in the shops costs 10% less.' },
   shrine: { name: 'A healing shrine', most: 3, cost: [100, 280, 700], text: 'Everyone in this world has 8% more health.' },
   watch: { name: 'A watchtower', most: 3, cost: [100, 280, 700], text: 'Bounties here pay 30% more.' },
 };
-export const DAY = 20 * MINUTE; // how often shops get new goods
 
 const next = (ctx, name) => { const row = ctx.db.counts.get(name) ?? { id: name, n: 0 }; row.n++; ctx.db.counts.put({ ...row }); return `${name[0]}${row.n}`; };
 const text = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, most) : '');
@@ -48,7 +48,7 @@ export const friendly = (db, a, b) => a === b || !!db.friends.get(pair(a, b))?.o
 function mine(ctx, id) {
   const account = me(ctx), row = ctx.db.heroes.get(id ?? ctx.db.actors.get(account)?.hero ?? '');
   if (!row || row.account !== account) no('That hero is not yours.');
-  return { row, hero: JSON.parse(row.data) };
+  return { row, hero: readHero(row.data) };
 }
 const save = (ctx, row, hero) => ctx.db.heroes.put({ ...row, name: hero.name, data: JSON.stringify(hero) });
 const tell = (ctx, zone, from, data) => {
@@ -71,23 +71,20 @@ const cleanLook = (look) => {
   for (const [k, v] of Object.entries(look && typeof look === 'object' ? look : {}).slice(0, 24)) if (/^[a-zA-Z]{1,12}$/.test(k)) { if (typeof v === 'string' && v.length < 24 && /^[\w# -]*$/.test(v)) out[k] = v; else if (Number.isInteger(v) && v >= 0 && v < 10) out[k] = v; else if (v === null) out[k] = null; }
   return out;
 };
-function pack(hero, item) { // into the bag, or sold on the spot if it is full
-  if (hero.bag.length < BAG) hero.bag.push(item); else hero.gold += sells(item, hero);
-}
 function reward(ctx, account, zone, gain, from) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
-  const hero = JSON.parse(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
+  const hero = readHero(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
   if (gain.foe && s.study) gain.xp = Math.floor(gain.xp * (1 + s.study) + ctx.random());
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
-  if (gain.item) pack(hero, gain.item);
+  for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {
     hero.kills++; (hero.slain ??= {})[gain.foe] = (hero.slain[gain.foe] ?? 0) + 1; hero.best = Math.max(hero.best, gain.level);
     const b = hero.bounty;
     if (b && b.have < b.need && b.world === actor.world && (b.kind === gain.foe || (b.kind === 'boss' && gain.boss && zone.endsWith(`/${b.zone}`)))) b.have++;
   }
   save(ctx, row, hero);
-  tell(ctx, zone, from ?? account, { k: 'gain', to: account, xp: gain.xp, gold, item: gain.item, at: gain.at });
+  tell(ctx, zone, from ?? account, { k: 'gain', to: account, xp: gain.xp, gold, finds: gain.finds, at: gain.at });
 }
 
 const ACTS = {
@@ -229,8 +226,8 @@ const ACTS = {
       for (const o of here(ctx, a.zone)) {
         const at = spotOf(o);
         if (!hitters.split(',').includes(o.id) && Math.hypot(at.x - spot.x, at.z - spot.z) > REACH) continue;
-        const own = ctx.db.heroes.get(o.hero), luck = own ? derive(JSON.parse(own.data)).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.7 : 0.07) * (1 + luck);
-        reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), item: lucky ? makeItem(ctx.random, f.level + (kind.boss ? 1 : 0), { rare: kind.boss ? (ctx.random() < 0.3 ? 3 : 2) : undefined }) : undefined, foe: f.kind, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
+        const own = ctx.db.heroes.get(o.hero), luck = own ? derive(readHero(own.data)).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.8 : 0.1) * (1 + luck);
+        reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), finds: lucky ? [...(kind.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: f.kind, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
       }
     }
     if (fx.length) { sweep(ctx, a.zone); tell(ctx, a.zone, a.id, { k: 'fx', list: fx }); }
@@ -241,7 +238,6 @@ const ACTS = {
   // ---------------------------------------------------------------- Growing
   learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); face(ctx, hero); },
   unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); face(ctx, hero); },
-  technique(ctx, { id }) { const { row, hero } = mine(ctx), t = techniqueById(id); if (!learnTechnique(hero, id)) no(t?.needs && !hero.tech.includes(t.needs) ? `Needs ${techniqueById(t.needs).name}.` : 'You need more XP.'); save(ctx, row, hero); face(ctx, hero); },
   slot(ctx, { n, id }) {
     const { row, hero } = mine(ctx);
     if (!(n >= 0 && n < SLOTS) || (id !== null && (!hero.owned.includes(id) || !MOVES.get(id)?.do))) no('That does not go there.');
@@ -250,10 +246,8 @@ const ACTS = {
     hero.slots[n] = id; save(ctx, row, hero);
   },
   look(ctx, { look }) {
-    const { row, hero } = mine(ctx), clean = cleanLook(look), old = hero.look;
-    hero.look = { ...old, ...clean, wings: hero.tech.includes('glide') ? clean.wings ?? old.wings ?? 'feather' : null };
-    for (const slot of ['hat', 'face', 'neck']) if (hero.look[slot] && !hero.wear.includes(hero.look[slot])) hero.look[slot] = null;
-    dress(hero);
+    const { row, hero } = mine(ctx), clean = cleanLook(look);
+    hero.look = fitting(hero, clean); dress(hero);
     save(ctx, row, hero); face(ctx, hero);
   },
 
@@ -271,20 +265,24 @@ const ACTS = {
     save(ctx, row, hero); face(ctx, hero);
   },
   sell(ctx, { uid }) { const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid); if (!item) no('You do not have that.'); hero.bag = hero.bag.filter((i) => i !== item); hero.gold += sells(item, hero); save(ctx, row, hero); },
-  buy(ctx, { shop, uid }) {
+  /** Something that is used up. */
+  buy(ctx, { id, n }) {
     if (!OPEN.shops) no('The shops are closed.');
-    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), w = ctx.db.worlds.get(actor.world), item = shopOf(ctx.db, w, hero, shop, ctx.now).find((i) => i.uid === uid);
-    if (!item || hero.bag.some((i) => i.uid === uid) || Object.values(hero.gear).some((i) => i?.uid === uid)) no('That is sold out.');
-    if (hero.gold < priceOf(item, hero)) no('You need more gold.');
-    if (hero.bag.length >= BAG) no('Your bag is full. Sell something first.');
-    hero.gold -= priceOf(item, hero); hero.bag.push(item); save(ctx, row, hero);
+    const { row, hero } = mine(ctx), item = itemById(id), price = item && priceOf(item, hero, market(ctx, row)); n = num(Math.round(n ?? 1), 1, STACK);
+    if (!item) no('Nobody sells that.');
+    if ((hero.items[id] ?? 0) + n > STACK) no(`You cannot carry more than ${STACK} of those.`);
+    if (hero.gold < price * n) no('You need more gold.');
+    hero.gold -= price * n; hero.items[id] = (hero.items[id] ?? 0) + n; save(ctx, row, hero);
   },
-  wear(ctx, { id, price }) { // hats and the like. Only for looks, so the page may name the price.
+  useItem(ctx, { id }) { const { row, hero } = mine(ctx); if (!(itemById(id) && hero.items[id] > 0)) no('You have none left.'); hero.items[id]--; save(ctx, row, hero); },
+  /** An outfit, a dye, a hat and the like. They are only for looks, and put on at once. */
+  wear(ctx, { id }) {
     if (!OPEN.shops) no('The shops are closed.');
-    const { row, hero } = mine(ctx); price = num(price, 15, 500); id = text(id, 16);
-    if (hero.wear.includes(id)) no('You have that already.');
+    const { row, hero } = mine(ctx), good = LOOKS.get(id), price = good && priceOf(good, hero, market(ctx, row));
+    if (!good) no('Nobody sells that.');
+    if (ownsLook(hero, id)) no('You have that already.');
     if (hero.gold < price) no('You need more gold.');
-    hero.gold -= price; hero.wear.push(id); save(ctx, row, hero);
+    hero.gold -= price; hero.wear.push(id); hero.look = fitting(hero, putOn(hero, id)); dress(hero); save(ctx, row, hero); face(ctx, hero);
   },
   chest(ctx, { id, level, boss }) {
     if (!OPEN.chests) no('It is empty.');
@@ -293,7 +291,7 @@ const ACTS = {
     if (had.length > 200) no('It is empty.');
     had.push(key); level = num(level, 1, 12); save(ctx, row, hero);
     const s = derive(hero);
-    reward(ctx, row.account, actor.zone, { gold: Math.round((14 + level * 9) * (0.8 + ctx.random() * 0.5) * (boss ? 3 : 1) * (s.chests ? 1.33 : 1)), xp: boss ? 5 : 1, item: makeItem(ctx.random, level + 0.4, { rare: boss ? 2 + (ctx.random() < 0.35) : ctx.random() < 0.4 ? 1 : ctx.random() < 0.2 ? 2 : 0 }) });
+    reward(ctx, row.account, actor.zone, { gold: Math.round((14 + level * 9) * (0.8 + ctx.random() * 0.5) * (boss ? 3 : 1) * (s.chests ? 1.33 : 1)), xp: boss ? 5 : 1, finds: Array.from({ length: boss ? 3 : 1 }, () => findOf(ctx.random())) });
   },
   bounty(ctx, { kind, name, zone, level }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind);
@@ -320,8 +318,7 @@ const ACTS = {
     tell(ctx, actor.zone, row.account, { k: 'built', id, by: hero.name });
   },
 };
-/** What a shop in a world has for a hero now. */
-export const shopOf = (db, world, hero, shop, now) => stockOf(`${world.seed}`, shop === 'smith' ? 'smith' : 'trader', Math.floor(now / DAY), Math.min(12, Math.max(1, hero.best * 0.9 + (db.marks.get(`${world.id}/town:forge`)?.value ?? 0) * 0.8)));
+const market = (ctx, row) => markOf(ctx, ctx.db.actors.get(row.account)?.world, 'town:forge');
 /** Shows others how a hero looks now. */
 function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: JSON.stringify(hero.look) }); }
 function offline(ctx, account) { const p = ctx.db.players.get(account); if (p) ctx.db.players.put({ ...p, online: false, place: '', at: ctx.now }); }

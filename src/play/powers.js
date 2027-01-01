@@ -81,7 +81,7 @@ export function createPowers(w) {
       if (m.pay) { const pay = Math.min(m.pay, me.hp - 1); me.hp -= pay; w.text(me, `-${Math.round(pay)}`, '#ff8a7a'); } if (m.mana) me.mp = Math.min(me.base.mp, me.mp + m.mana); if (m.brew) { const was = me.potions; me.potions = Math.max(was, Math.min(me.base.potions, was + m.brew)); }
       if (m.do !== 'again' && m.do !== 'home') me.before = m; for (let i = 1; i < (m.hits ?? 1); i++) after(i * 0.14, () => cast(m, power, true));
     }
-    const big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power), el = power >= 1 ? 'shadow' : m.el, sort = m.mp ? 'spell' : CLOSE.test(m.id) ? 'melee' : THROWN.test(m.id) ? 'ranged' : 'spell';
+    const big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power) * (power >= 1 ? 1 + me.stat('heavy') : 1), el = power >= 1 ? 'shadow' : m.el, sort = m.mp ? 'spell' : CLOSE.test(m.id) ? 'melee' : THROWN.test(m.id) ? 'ranged' : 'spell';
     const far = (m.far ?? 0) * (1 + me.stat('far')), t = w.target(me, Math.max(far, 6)), aimed = () => { if (t && Math.hypot(t.x - me.x, t.z - me.z) < far + 3) return { x: t.x, y: t.y, z: t.z }; const d = Math.min(far, 7), a = w.camYaw(), at = { x: me.x - Math.sin(a) * d, z: me.z - Math.cos(a) * d }; return { ...at, y: ground(at.x, at.z, me.y) }; };
     const run = { fx: m.fx, el, drain: m.drain, share: m.share };
     w.sound(m.do === 'bolt' ? (m.lob ? 'throw' : 'magic') : VOICE[el] ?? 'magic', me, { gain: 0.9 });

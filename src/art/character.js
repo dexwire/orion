@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { loadBodies } from './bodies.js';
 import { CHOICES, SPECIES, addHead, critter, partsNeeded, pieceFor } from './creatures.js';
+import { OUTFITS, clothOf } from './clothes.js';
 import { armOf } from './arms.js';
 import { modelOf } from './heroes.js';
 import { Kit, limb, plume, ring } from './kit.js';
@@ -27,21 +28,25 @@ export const CREATURES = [...Object.entries(SPECIES).map(([id, s]) => ({ id, nam
 export const creatureById = (id) => CREATURES.find((c) => c.id === id) ?? CREATURES[0];
 export const SIZES = [0.68, 0.84, 1, 1.18, 1.38];
 export const SIZE_NAMES = ['Tiny', 'Small', 'Usual', 'Large', 'Huge'];
-export const WINGS = ['feather', 'bat', 'fairy', 'leaf'];
+/** The first is what suits the creature. */
+export const WINGS = ['usual', 'feather', 'bat', 'fairy', 'leaf'];
 export const PARTS = CHOICES;
 export const COLORS = ['#c8402c', '#e07a2c', '#e8b83c', '#8aa83c', '#3f8a4a', '#2f8a8a', '#3f7fc4', '#4a55b0', '#7a4ab0', '#b84a8a', '#e88aa8', '#6a4630', '#d8c8a4', '#f0ece4', '#8a8f98', '#33313a'];
 export const EYES = ['#5a7a4a', '#4a9ac4', '#6a4a2a', '#ffc23c', '#e0582c', '#b04ad0', '#3fc8a0', '#d8d8e8'];
 
+const usualWings = (kind) => (['dragonkin', 'lizard', 'kobold', 'troll', 'devilkin', 'golem'].includes(kind) ? 'bat' : ['mushroom', 'frog'].includes(kind) ? 'leaf' : 'feather');
+
 /** A look for a creature, with anything missing filled in as is usual for it. */
 export function wholeLook(look = {}) {
-  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
+  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, outfit: OUTFITS[look.outfit] ? look.outfit : null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
   for (const part of Object.keys(PARTS)) out[part] = PARTS[part].includes(look[part]) && !(c.own.includes(part)) ? look[part] : usual[part];
   return out;
 }
 /** The same for townsfolk and foes, who never have a mohawk or a topknot, not even where it is usual for their kind. */
 export const plainLook = (look) => { const out = wholeLook(look); return /mohawk|topknot|spik/.test(out.hair) || (out.hair === 'crest' && creatureById(out.kind).usual.hair !== 'crest') ? { ...out, hair: 'short' } : out; };
 /** Loads what is needed to make a character. */
-export const loadLook = (look) => { const whole = wholeLook(look); return loadBodies([...partsNeeded(whole), ...(FIRST[whole.kind]?.names ?? [])]); };
+export const loadLook = (look) => { const whole = wholeLook(look); const { names, hero } = FIRST[whole.kind] ?? {}, wear = whole.outfit && clothOf(whole.outfit);
+  return loadBodies([...partsNeeded(whole), ...(wear && hero === 4 ? [`Rock ${wear}`] : wear && names ? [...names, `${names[0]} bare`, `${names[0]} bare ${wear}`] : names ?? [])]); };
 
 // ---------------------------------------------------------------- Colour
 
@@ -99,7 +104,7 @@ const HERO_DYES = [
 
 /** One of the first five in the chosen colours. */
 function firstBody(kind, look) {
-  const { hero, tones } = FIRST[kind], body = hero === 4 ? rockBody() : modelOf(hero), { grain, kits, which, keeps } = HERO_DYES[hero], { clay, fit } = body;
+  const { hero, tones } = FIRST[kind], body = hero === 4 ? rockBody(look.outfit) : modelOf(hero, look.outfit), { grain, kits, which, keeps } = HERO_DYES[hero], { clay, fit } = body;
   if (!clay.bones.tail1) [[0, -0.02, 0.13], [0, -0.07, 0.33], [0, -0.1, 0.55], [0, -0.05, 0.77]].forEach(([x, y, z], i) => { const h = clay.bones.hips.at; clay.bones[`tail${i + 1}`] = { at: [x, h[1] + y, z], parent: i ? `tail${i}` : 'hips' }; clay.names.push(`tail${i + 1}`); });
   const own = look.skin !== tones[0], paint = (g) => g && dye(g, { ...(own && grain ? { [grain]: look.skin } : {}), cloth: look.cloth }, keeps && ((name, x, y, z) => name === grain && keeps(x, y, z)));
   return {
@@ -197,7 +202,7 @@ export function createCharacter(some) {
   const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = SIZES[look.size];
   let wings = {};
   if (look.wings) {
-    const [wing, wingTip] = WING[look.wings](look.wingColor ?? undefined), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
+    const [wing, wingTip] = WING[look.wings === 'usual' ? usualWings(look.kind) : look.wings](look.wingColor ?? undefined), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
     wings = { wing, wingTip, wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth], wingScale: w };
   }
   const rig = createRig(CREATURES.findIndex((c) => c.id === look.kind), look.cloth, {
