@@ -1,6 +1,8 @@
 // The worlds that seeds make: the same for everyone, and with everything in them that a game needs.
 import test from 'node:test';
+import { register } from 'node:module';
 import assert from 'node:assert/strict';
+import { guardsOf, spare, toGo } from '../src/rules/doors.js';
 import { createLand } from '../src/world/land.js';
 import { BELOW, BIOMES } from '../src/world/biomes.js';
 import { KIN, homeOf } from '../src/world/homes.js';
@@ -62,4 +64,23 @@ test('walking into every dungeon, down to the lair and out again, without a brea
     if (cave.gate) cave.gate.wall.off = true;
     go(way, 'the lair'); assert.equal(zone.under(me), cave); assert.ok(Math.hypot(me.x - cave.lair.x, me.z - cave.lair.z) < cave.lair.r); go(way.toReversed(), 'the way out'); assert.equal(zone.under(me), null, 'outside again');
   }
+});
+
+// Everything that stands in a world can be drawn. One boulder that did not know its stone once shut more than half of all new worlds
+test('everything in many worlds can be drawn', async () => {
+  register('../tools/three-loader.mjs', import.meta.url); const { PROPS } = await import('../src/art/props.js');
+  const seen = new Set();
+  for (let i = 0; i < 10; i++) {
+    const seed = i ? String(Math.imul(i, 2654435761) >>> 2) : '92893023', land = createLand(seed);
+    for (const p of [...land.props, ...land.caves.flatMap((c) => c.cave.props)]) {
+      const key = [p.kind, p.seed, p.look, p.w, p.d, p.wide, p.kind === 'ruin' ? p.tall : ''].join(); if (seen.has(key)) continue; seen.add(key);
+      assert.ok(PROPS[p.kind], `${seed}: ${key}`); assert.doesNotThrow(() => PROPS[p.kind](p), `${seed}: ${key}`); if (p.kind === 'boulder') assert.ok(p.look, `${seed}: a boulder without a stone`);
+    }
+  }
+});
+
+test('the way to the boss opens with one or two foes left, and counts each of them once', () => {
+  assert.equal(spare(5), 1); assert.equal(spare(20), 2); const all = Array.from({ length: 20 }, (_, i) => `d0r1.${i}`), fell = new Set();
+  assert.equal(toGo(all, fell), 18); for (const id of all.slice(0, 18)) fell.add(id); assert.equal(toGo(all, fell), 0); assert.equal(toGo(all, new Set(all.slice(0, 17))), 1);
+  for (const { cave } of createLand('orion').caves) if (cave.gate) { const guards = guardsOf(cave), boss = cave.packs.find((p) => p.boss); assert.ok(guards.length > 5 && !guards.some((id) => id.startsWith(`${boss.id}.`)) && new Set(guards).size === guards.length); }
 });

@@ -17,6 +17,7 @@ import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
 import { Reticle } from './reticle.js';
 import { Me, TUNE } from './hero.js';
+import { guardsOf, toGo } from '../rules/doors.js';
 import { growthOf, jobsOf, levelOf } from '../rules/hero.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), TELL = 0.1;
@@ -93,17 +94,24 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   }
   /** The levels of everyone in here. The foes go by them. */
   function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
-  /** The seal of a lair is gone once its guards have fallen. */
-  function gates() {
-    const now = Date.now(), { zone, me, foes } = place;
+  const beat = new Map(); // by world: everyone in its dungeons who fell since the page was opened
+  /** The way to the boss opens once most of a dungeon has fallen. Who fell stays counted, also when others take their place. told: ids that a friend has counted. */
+  function gates(told) {
+    const { zone, me } = place, { id } = game.world; if (!beat.has(id)) beat.set(id, new Set()); const fell = beat.get(id); if (Array.isArray(told)) for (const m of told) fell.add(String(m));
     for (const { cave } of zone.caves) {
-      if (!cave.gate || cave.gate.wall.off) continue; const all = foes.packs.filter((p) => cave.seals.includes(p.id)).flatMap((p) => p.members); if (!all.length || !all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) continue;
-      cave.gate.wall.off = true; if (time - place.since > 0.5 && zone.within(me.x, me.y + 0.6, me.z) === cave) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); }
+      if (!cave.gate) continue; cave.guards ??= guardsOf(cave); for (const m of cave.guards) if (place.row(m)?.dead) fell.add(m);
+      const left = (cave.toGo = toGo(cave.guards, fell)); if (left || cave.gate.wall.off) continue;
+      cave.gate.wall.off = true; if (time - place.since > 0.5 && zone.within(me.x, me.y + 0.6, me.z) === cave) { ui.big('The way to the boss is open', 'Whoever is left can stay where they are'); audio.ui('rise'); place.shake(0.8); }
     }
   }
+  /** What a friend who just came has to know: who fell before they were here. */
+  function tellGates() { const all = [...beat.get(game.world.id) ?? []]; for (let i = 0; i < all.length; i += 200) net.send('cast', { d: { k: 'fell', list: all.slice(i, i + 200) } }); }
+  /** The closest one in this dungeon who still counts, for when only a few do. */
+  game.lastOne = (cave) => { if (!cave?.gate || !cave.toGo || cave.toGo > 4) return null; const { me, foes } = place, fell = beat.get(game.world.id); return foes.packs.filter((p) => p.cave && !p.boss).flatMap((p) => p.members).filter((m) => cave.guards.includes(m.id) && !fell.has(m.id)).map((m) => { const f = foes.get(m.id) ?? m; return { x: f.x, z: f.z, foe: true }; }).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] ?? null; };
+
 
   // ---------------------------------------------------------------- From the server
-  function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); const o = place.people.get(r.id); if (place.pings.tell(r.id, r.name, o?.ping) && !fresh) { ui.toast(`${r.name} marked a spot on the map.`); audio.ui('ping'); } if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); } }
+  function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); const o = place.people.get(r.id); if (place.pings.tell(r.id, r.name, o?.ping) && !fresh) { ui.toast(`${r.name} marked a spot on the map.`); audio.ui('ping'); } if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); tellGates(); } }
   function onFoe(r) { if (place && r.zone === `${game.world.id}/${place.id_}`) { place.foes.row(r); if (r.dead) gates(); } }
   const zoneId = () => (place ? `${game.world.id}/${place.id_}` : '');
   net.on('actors', (row, old) => {
@@ -116,7 +124,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   net.on('casts', (row) => {
     if (!row || !place || ![zoneId(), `@${net.account}`].includes(row.zone) || Date.now() - row.at > 6000) return; const d = JSON.parse(row.data);
     if (d.k === 'gain') { if (d.to === net.account) gain(d); return; } if (d.k === 'fx') return place.foes.shake(d.list, row.from); if (d.k === 'built') return ui.big(`${d.by} had something built in town`);
-    if (row.from === net.account) return; if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
+    if (row.from === net.account) return; if (d.k === 'fell') gates(d.list); else if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });
   net.on('heroes', (row) => { if (row && row.id === net.heroId && game.me && place) { game.me.become(net.hero); place.finds?.refresh(); wear(); ui.hero(); } });
   function gain(d) { const me = game.me; if (d.at) place.effects.gold({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, Math.min(12, 2 + Math.round(d.gold / 6))); if (me.stat('killheal') && d.at) me.heal(me.stat('killheal'), true); if (me.has('killspeed') && d.at) me.fast = me.base.killspeed;
@@ -153,7 +161,14 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (n.kind === 'chest') { const c = n.chest; if (place.foes.near(c.x, c.z, 9).some((f) => f.target)) return ui.toast('Not while something is after you.'); place.opened.add(c.id); net.act('chest', { id: c.id, level: c.level, boss: !!c.boss }).then(() => { audio.sound('open', c); }).catch((e) => ui.toast(e.message)); place.effects.gold({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 16); place.effects.lift({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 'gold'); }
     if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'find' || n.kind === 'loot' || n.kind === 'pocket') place.finds.use(n); if (n.kind === 'folk') { deed('talk', 1, n.who.id); place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
   }
-  function travel(world, zone, at) { net.moving = true; return game.enter(world, zone, at).catch((e) => { console.error(e); ui.loading(null); ui.toast(e.message || 'That did not work.'); game.onKicked?.(); }).finally(() => { net.moving = false; }); }
+  /** Goes into a world. If that fails it is tried once more from nothing, and only then told. */
+  async function travel(world, zone, at) {
+    if (net.moving) return; net.moving = true; let wrong = null; // a second click does not cut the first one short
+    try {
+      for (let i = 0; i < 2; i++) { try { await game.enter(world, zone, at); return; } catch (e) { console.error(e); wrong = e; try { leavePlace(); } catch (f) { console.error(f); place = game.place = null; } drop(world.seed); await new Promise((r) => setTimeout(r, 400)); } }
+    } finally { net.moving = false; }
+    ui.loading(null); game.onFailed?.(world, wrong);
+  }
   game.travel = travel;
   function fell() { ui.shut(); ui.fallen(true); }
   /** Which way one looks, for the map. */
