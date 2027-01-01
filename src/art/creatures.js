@@ -85,11 +85,11 @@ const TAIL = [[0, -0.02, 0.13], [0, -0.07, 0.33], [0, -0.1, 0.55], [0, -0.05, 0.
 
 /** The skeleton of a species, and where its head is. */
 function frameOf(p) {
-  const { leg: L, sh, sw, al, h } = p, hips = L + 0.02, S = [sw, sh, 0.01], E = [S[0] + 0.152 * al, S[1] - 0.148 * al, 0.04], W = [E[0] + 0.136 * al, E[1] - 0.138 * al, 0], lx = 0.062 + sw * 0.3 + p.lt * 0.006, neck = sh + 0.1;
+  const { leg: L, sh, sw, al, h } = p, hips = L + 0.02, S = [sw, sh, 0.01], E = [S[0] + 0.152 * al, S[1] - 0.148 * al, 0.04], W = [E[0] + 0.136 * al, E[1] - 0.138 * al, 0], lx = 0.045 + sw * 0.19 + p.lt * 0.006, neck = sh + 0.1;
   const bones = {
     hips: { at: [0, hips, 0] }, chest: { at: [0, mix(hips, sh, 0.45), 0], parent: 'hips' }, head: { at: [0, neck, -0.01], parent: 'chest' },
     armR: { at: S, parent: 'chest' }, foreR: { at: E, parent: 'armR' }, handR: { at: W, parent: 'foreR' },
-    legR: { at: [lx, L, 0], parent: 'hips' }, shinR: { at: [lx + 0.012, L * 0.5 + 0.045, -0.035], parent: 'legR' }, footR: { at: [lx + 0.012, 0.09, 0.02], parent: 'shinR' },
+    legR: { at: [lx, L, 0], parent: 'hips' }, shinR: { at: [lx - 0.002, L * 0.5 + 0.045, -0.035], parent: 'legR' }, footR: { at: [lx - 0.002, 0.09, 0.02], parent: 'shinR' },
   };
   TAIL.forEach(([x, y, z], i) => { bones[`tail${i + 1}`] = { at: [x, hips + y, z], parent: i ? `tail${i}` : 'hips' }; });
   return { bones, S, E, W, lx, hips, chest: mix(hips, sh, 0.45), neck, middle: neck + 0.235 * h };
@@ -150,11 +150,11 @@ function sculptBody(name, p, wear) {
     .blob('armR', [S[0] + 0.012, S[1] - 0.012, 0.008], [0.068 * a1, 0.066 * a1, 0.066 * a1], { mirror: true, blend: 0.05 })
     .blob('armR', along(S, E, 0.52, 0.006), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.05 })
     .blob('foreR', along(E, W, 0.26, 0.028), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.045 });
-  const legs = skin.shapes.length, x = lx + 0.014, k = mix(1, lt, 0.5);
+  const legs = skin.shapes.length, x = lx, k = mix(1, lt, 0.5);
   if (legless) skin.limb(['hips', 'hips', 'tail1', 'tail2', 'tail3', 'tail4'], [[0, hips, 0.004], [0.0, hips - 0.14, 0.01], [0.055, hips - 0.28, 0.02], [-0.03, hips - 0.4, 0.05], [-0.07, 0.09, 0.14], [0.05, 0.1, 0.27]], [0.15, 0.135, 0.1, 0.072, 0.045, 0.006], { per: 6 })
     .limb(['hips', 'tail1', 'tail2', 'tail3'], [[0.11, hips - 0.06, -0.05], [0.03, hips - 0.2, -0.115], [-0.09, hips - 0.3, -0.04], [-0.1, hips - 0.37, 0.07]], [0.035, 0.034, 0.026, 0.004], { blend: 0.02, per: 6 }).limb(['hips', 'tail1', 'tail2', 'tail3'], [[-0.1, hips - 0.08, 0.06], [-0.02, hips - 0.21, 0.13], [0.1, hips - 0.3, 0.08], [0.11, hips - 0.38, -0.03]], [0.035, 0.032, 0.024, 0.004], { blend: 0.02, per: 6 });
-  else skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx + 0.012, L * 0.54 + 0.04, -0.034], [lx + 0.012, L * 0.4 + 0.02, -0.02], [lx + 0.012, 0.09, 0.02]], [0.086, 0.088, 0.06, 0.054, 0.038].map((v) => v * l1), { mirror: true })
-    .blob('shinR', [lx + 0.016, L * 0.42 + 0.02, 0.012], [0.05 * l1, 0.07, 0.05 * l1], { mirror: true, blend: 0.04 });
+  else skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx - 0.002, L * 0.54 + 0.04, -0.034], [lx - 0.002, L * 0.4 + 0.02, -0.02], [lx - 0.002, 0.09, 0.02]], [0.086, 0.088, 0.06, 0.054, 0.038].map((v) => v * l1), { mirror: true })
+    .blob('shinR', [lx + 0.002, L * 0.42 + 0.02, 0.012], [0.05 * l1, 0.07, 0.05 * l1], { mirror: true, blend: 0.04 });
   if (p.feet === 'paw') {
     skin.limb('footR', [[x, 0.08, 0.03], [x + 0.004, 0.064, -0.05], [x + 0.008, 0.05, -0.12]], [0.048 * k, 0.058 * k, 0.056 * k], { mirror: true });
     for (const [dx, dz, r] of [[-0.036, -0.163, 0.029], [0.004, -0.182, 0.031], [0.044, -0.166, 0.029]]) skin.blob('footR', [x + dx * k, 0.036, dz], [r * k, 0.031, 0.04], { mirror: true, blend: 0.012 });
@@ -310,7 +310,7 @@ function sculptBody(name, p, wear) {
     const brass = clay.layer({ color: '#a8702c', top: '#e0ab54', grain: 'gold', blend: 0.01, cell: 0.0115 }), at2 = (a, b, q, z) => along(a, b, q, z);
     brass.blob('armR', [S[0] + 0.022, S[1] + 0.012, 0.008], [0.09, 0.078, 0.086], { mirror: true }).blob('armR', [S[0] + 0.03, S[1] - 0.075, 0.008], [0.12, 0.055, 0.12], { cut: true, mirror: true, rot: [0, 0, -0.75] })
       .blob('foreR', [E[0], E[1], E[2]], [0.058, 0.058, 0.058], { mirror: true }).limb('foreR', [at2(E, W, 0.34, 0.034), at2(E, W, 0.84, 0.012)], [0.071, 0.056], { mirror: true, flat: 1 })
-      .blob('shinR', [lx + 0.014, L * 0.5 + 0.03, -0.072], [0.05, 0.062, 0.034], { mirror: true }).limb('shinR', [[x, 0.2, 0.01], [x, 0.135, 0.018]], [0.066, 0.066], { mirror: true })
+      .blob('shinR', [lx, L * 0.5 + 0.03, -0.072], [0.05, 0.062, 0.034], { mirror: true }).limb('shinR', [[x, 0.2, 0.01], [x, 0.135, 0.018]], [0.066, 0.066], { mirror: true })
       .blob('footR', [x + 0.006, 0.044, -0.145], [0.058, 0.04, 0.05], { mirror: true });
   }
   const bulky = p.head === 'wrapped', frame = { ...f, sh, sw, puff: bulky ? 0.016 : 0, t: t * (bulky ? 1.0 : 0.93), L, a1, l1: l1 * (bulky ? 1.08 : 1), tt, k, x, furry, feet: p.feet, legless }, skins = clay.layers.length;
@@ -328,7 +328,7 @@ function bonesOf(clay, { S, E, W, lx, hips, neck }, { sh, h, leg: L, tones }, H,
   b.limb('chest', [[0, sh - 0.015, -0.088], [0, sh - 0.1, -0.125], [0, sh - 0.205, -0.138]], [0.026, 0.021, 0.014], { flat: 0.7, color: pale }).limb('chest', [[0.012, sh - 0.01, -0.088], [S[0] * 0.5, sh + 0.025, -0.072], [S[0] - 0.012, sh + 0.03, 0.005]], [0.02, 0.016, 0.022], { ...M, color: pale });
   b.blob('chest', [0.135, sh - 0.075, 0.105], [0.062, 0.088, 0.014], { ...M, rot: [0.1, 0.35, 0.16] }).limb('chest', [[0.07, sh - 0.03, 0.12], [S[0] - 0.02, sh + 0.02, 0.06]], [0.013, 0.018], M);
   b.limb('hips', [[0.02, hips + 0.02, 0.07], [0.11, hips + 0.075, 0.05], [0.142, hips + 0.045, -0.02], [0.1, hips - 0.03, -0.06], [0.03, hips - 0.055, -0.07]], [0.03, 0.03, 0.028, 0.024, 0.022], { ...M, blend: 0.03 }).blob('hips', [0.085, hips + 0.02, 0.03], [0.05, 0.055, 0.022], { ...M, rot: [0.2, 0.5, 0], blend: 0.03 }).blob('hips', [0, hips - 0.005, 0.07], [0.042, 0.06, 0.024], { blend: 0.02 }).limb('hips', [[lx, L - 0.01, -0.01], [0.055, hips - 0.095, -0.01], [0.03, hips - 0.055, -0.066]], [0.032, 0.02, 0.02], M);
-  const between = (a, c, k, dx = 0, dz = 0) => [mix(a[0], c[0], k) + dx, mix(a[1], c[1], k), mix(a[2], c[2], k) + dz], knee = [lx + 0.012, L * 0.5 + 0.045, -0.035], ankle = [lx + 0.012, 0.09, 0.02];
+  const between = (a, c, k, dx = 0, dz = 0) => [mix(a[0], c[0], k) + dx, mix(a[1], c[1], k), mix(a[2], c[2], k) + dz], knee = [lx - 0.002, L * 0.5 + 0.045, -0.035], ankle = [lx - 0.002, 0.09, 0.02];
   // Arms and legs: shafts with knobs at their ends
   b.blob('armR', S, 0.05, { ...M, color: pale }).limb('armR', [S, between(S, E, 0.3), between(S, E, 0.7), E], [0.036, 0.027, 0.026, 0.036], M).blob('armR', [E[0] - 0.02, E[1] - 0.012, E[2]], [0.026, 0.028, 0.03], { ...M, color: pale }).blob('foreR', [E[0] + 0.016, E[1] + 0.006, E[2] + 0.008], [0.03, 0.03, 0.034], { ...M, color: pale });
   for (const [k, r] of [[1, 0.0185], [-1, 0.0165]]) b.limb('foreR', [between(E, W, 0.02, 0.012 * k, 0.008 * k), between(E, W, 0.5, 0.019 * k, 0.016 * k), between(E, W, 0.98, 0.015 * k, 0.006 * k)], [r * 1.2, r, r * 1.3], M);
@@ -619,7 +619,7 @@ export function critter(name, look = {}) {
   addHead(head, 'horns', look.horns ?? p.horns, { at: [0, middle, 0], h, color: look.hornColor ?? '#5a4a42' });
 
   const { chest, hips: hipKit, arm } = trappings(wear, form, frame), foot = new Kit();
-  const x = lx + 0.014;
+  const x = lx;
   if (p.head === 'metal') {
     const z = 0.165, y = sh - 0.14, pipe = (pts, r, c = '#a8682f') => chest.add(limb(pts, pts.map(() => r), 10), c, { finish: 'metal' });
     chest.add(rod(0.078, 0.078, 0.2, 22), '#6f6258', { at: [0, y, z], finish: 'metal' }).add(ball(20, 10), '#8a7a6c', { at: [0, y + 0.1, z], scale: [0.078, 0.036, 0.078], finish: 'metal' }).add(ball(20, 10), '#4a4038', { at: [0, y - 0.1, z], scale: [0.078, 0.03, 0.078], finish: 'metal' });

@@ -174,7 +174,7 @@ export class Me {
       const was = this.hp; this.hp = Math.min(this.most, this.hp + (this.stat('regen') + (this.quiet > TUNE.regenWait / (this.has('calm') ? 2 : 1) ? TUNE.regen * (this.base.calm ?? 1) : 0)) * dt); this.mp = Math.min(this.base.mp, this.mp + this.stat('mregen') * (this.foeT > 6 ? 3 : 1) * dt); if (this.hp > was) w.deed('heal', this.hp - was);
     } else if (this.fallen) this.fallen.t += dt;
 
-    if (this.ride) return this.riding(dt);
+    if (this.ride) return this.carried(dt);
     const c = Math.cos(camYaw), s = Math.sin(camYaw), mx = input.move.x, my = input.move.y, dir = { x: mx * c - my * s, z: -mx * s - my * c }, mag = this.busy() ? 0 : Math.min(1, Math.hypot(mx, my));
     // Buttons
     if (input.pressed('jump')) this.jumpT = 0;
@@ -264,7 +264,7 @@ export class Me {
     if (zone.height(this.x, this.z, y) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az, y), this.y + 0.3)); }
   }
   /** On the way through the air to somewhere far, in an arc. */
-  riding(dt) {
+  carried(dt) {
     const r = this.ride, k = Math.min(1, (r.t += dt) / r.time); this.x = r.from.x + (r.to.x - r.from.x) * k; this.z = r.from.z + (r.to.z - r.from.z) * k; this.y = r.from.y + (r.to.y - r.from.y) * k + r.arc * 4 * k * (1 - k); this.grounded = false; this.vx = this.vz = this.vy = 0; this.speed = 0; this.safe = 0.3;
     if (k < 1) return; this.ride = null; this.y = r.to.y; this.grounded = true; this.world.sound('land', this); this.world.effects.step(this);
   }

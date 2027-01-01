@@ -117,6 +117,7 @@ function fitted(pose, from, to, twoHands) {
   for (const k of ['x', 'z', 'lx', 'lz']) out[k] *= arm;
   for (const k of ['y', 'ly']) out[k] = to.shoulder + (pose[k] - from.shoulder) * arm;
   for (const k of ['dip', 'sx', 'sz', 'rx', 'ry', 'rz', 'fx', 'fy', 'fz']) if (out[k] !== undefined) out[k] *= leg;
+  for (const k of ['rx', 'fx']) if (out[k] !== undefined) out[k] *= 0.5; // feet under the hips, also when ready to fight
   if (!twoHands) out.two = 0;
   return out;
 }
