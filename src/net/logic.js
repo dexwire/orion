@@ -1,7 +1,8 @@
 // The rules of the shared worlds: who may go where, what a blow does to a foe, and what a hero earns. What lasts is done in the database (server/). What happens many times a second (LIVE) never goes there: the browser of whoever keeps a world does it for everyone in it (live.js). Someone who plays alone has all of it in the page (local.js).
 //
 // act(ctx, kind, data) does one thing that a player asked for. It throws a Refusal with words for the player if it is not allowed.
-//   ctx.who     the browser that asks       ctx.now     the time in milliseconds       ctx.random()    a number from 0 to 1
+//   ctx.who     who asks (everyone who signs in has one for all browsers)       ctx.sure    whether they signed in by email
+//   ctx.now     the time in milliseconds       ctx.random()    a number from 0 to 1
 //   ctx.db      the tables listed in TABLES. Each has get(id), put(row), del(id) and where(column, value).
 import { ABILITIES, PATHS } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
@@ -14,10 +15,10 @@ import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
 import { healthOf, learnsFrom, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
-import { sha256 } from './sha256.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
 export const TABLES = {
+  /** hash, tries and wait are left over from the recovery codes. Columns cannot go without clearing the database. */
   accounts: { hidden: true, columns: { id: 's', key: 's', name: 's', hash: 's', tries: 'n', wait: 'n', made: 'n' }, by: ['key'] },
   sessions: { columns: { id: 's', account: 's' }, by: ['account'] },
   players: { columns: { id: 's', name: 's', online: 'b', hero: 's', place: 's', at: 'n' }, by: [] },
@@ -123,32 +124,23 @@ function slain(ctx, account, { id, kind, level, at, first }) {
 const QUIET = { gather: (z) => !!findById(z), steal: (z) => /^(d\d+)?l\d+$/.test(z), spy: (z) => /^(p\d+|d\d+r\d+)$/.test(z), trial: (z) => !!PATHS.get(z) };
 
 /** Goes up when the page has to know whether the database has been published again. */
-export const RULES = 3;
+export const RULES = 4;
 const ACTS = {
   version() { no(`Rules ${RULES}`); },
   // ---------------------------------------------------------------- Who you are
-  signup(ctx, { name, code }) {
+  /** Picks a name for someone who signed in by email. ctx.who is the same for them in every browser. */
+  signup(ctx, { name }) {
+    if (!ctx.sure) no('You sign in with your email now. Load the page again.');
+    if (ctx.db.sessions.get(ctx.who)) no('You have a name already.');
     name = text(name, 16);
     if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{1,15}$/u.test(name)) no('Pick a name with 2 to 16 letters or numbers.');
-    if (typeof code !== 'string' || code.length < 12 || code.length > 80) no('That code is too short.');
     const key = name.toLowerCase();
     if (ctx.db.accounts.where('key', key).length) no('Somebody has that name already.');
     const id = next(ctx, 'player');
-    ctx.db.accounts.put({ id, key, name, hash: sha256(`${id}:${code}`), tries: 0, wait: 0, made: ctx.now });
+    ctx.db.accounts.put({ id, key, name, hash: '', tries: 0, wait: 0, made: ctx.now });
     ctx.db.players.put({ id, name, online: true, hero: '', place: '', at: ctx.now });
     ctx.db.sessions.put({ id: ctx.who, account: id });
   },
-  signin(ctx, { name, code }) {
-    const account = ctx.db.accounts.where('key', text(name, 16).toLowerCase())[0];
-    if (!account) no('There is nobody with that name.');
-    if (account.wait > ctx.now) no('Too many tries. Wait a minute.');
-    // A wrong code has to be counted, so it answers instead of throwing: a refusal undoes everything.
-    if (account.hash !== sha256(`${account.id}:${String(code).slice(0, 80)}`)) { const tries = account.tries + 1; ctx.db.accounts.put({ ...account, tries: tries > 4 ? 0 : tries, wait: tries > 4 ? ctx.now + MINUTE : 0 }); return; }
-    ctx.db.accounts.put({ ...account, tries: 0, wait: 0 });
-    ctx.db.sessions.put({ id: ctx.who, account: account.id });
-    ctx.db.players.put({ ...ctx.db.players.get(account.id), online: true, at: ctx.now });
-  },
-  signout(ctx) { const account = me(ctx); goHome(ctx, account); ctx.db.sessions.del(ctx.who); offline(ctx, account); },
   hello(ctx) { const p = ctx.db.players.get(me(ctx)); ctx.db.players.put({ ...p, online: true, at: ctx.now }); },
 
   // ---------------------------------------------------------------- Friends
@@ -433,7 +425,7 @@ export function act(ctx, kind, data) {
   if (!Object.hasOwn(ACTS, kind)) no('Your game is out of date. Load the page again.');
   ACTS[kind](ctx, data ?? {});
 }
-/** The browser is gone. Its account stays signed in for next time. others: the same player is still here in another tab. */
+/** The browser is gone. The account keeps its hero and world for next time. others: the same player is still here in another tab. */
 export function gone(ctx, others = false) {
   if (ctx.page) for (const c of ctx.db.calls.where('page', ctx.page)) ctx.db.calls.del(c.id);
   const account = ctx.db.sessions.get(ctx.who)?.account; if (!account) return;

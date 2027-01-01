@@ -12,7 +12,7 @@ on:
       - server/package-lock.json
       - server/tsconfig.json
       - src/net/logic.js
-      - src/net/sha256.js
+      - src/net/mail.js
       - src/rules/**
       - .github/workflows/publish-database.yml
   workflow_dispatch:

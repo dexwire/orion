@@ -1,6 +1,7 @@
 // The database that keeps the worlds everyone shares. The rules are in ../../src/net/logic.js, which the page uses too when someone plays alone. This file only gives them real tables.
 import { schema, table, t, SenderError } from 'spacetimedb/server';
 import { Identity } from 'spacetimedb';
+import { isOurs } from '../../src/net/mail.js';
 import { LIVE, Refusal, TABLES, act as run, gone } from '../../src/net/logic.js';
 
 const text = () => t.string(), id = () => t.string().primaryKey(), key = () => t.string().index('btree');
@@ -34,10 +35,16 @@ function world(ctx: any) {
     del: (id: string) => { rows.id.delete(id); },
     where: (column: string, value: unknown) => [...rows[column].filter(value)],
   }]; }));
-  return { who: ctx.sender.toHexString(), page: page(ctx), now: now(ctx), random: () => ctx.random(), db };
+  return { who: ctx.sender.toHexString(), page: page(ctx), now: now(ctx), random: () => ctx.random(), sure: isOurs(ctx.senderAuth.jwt), db };
 }
 
-export const onConnect = spacetimedb.clientConnected((ctx: any) => { if (page(ctx)) ctx.db.pages.insert({ id: page(ctx), who: ctx.sender.toHexString(), at: now(ctx) }); });
+/** Everyone started anew when signing in by email came. This happens once, with the first browser after that. counts goes on, so that no number is given to a second hero: browsers may still have a journal for the first. */
+function clean(ctx: any) {
+  if (ctx.db.counts.id.find('clean')) return;
+  for (const name of ['accounts', 'sessions', 'players', 'heroes', 'friends', 'worlds', 'marks', 'actors', 'casts', 'calls', 'pages']) for (const row of [...ctx.db[name].iter()]) ctx.db[name].id.delete(row.id);
+  ctx.db.counts.insert({ id: 'clean', n: 1 });
+}
+export const onConnect = spacetimedb.clientConnected((ctx: any) => { clean(ctx); if (page(ctx)) ctx.db.pages.insert({ id: page(ctx), who: ctx.sender.toHexString(), at: now(ctx) }); });
 export const onDisconnect = spacetimedb.clientDisconnected((ctx: any) => {
   ctx.db.pages.id.delete(page(ctx));
   const w = world(ctx), account = ctx.db.sessions.id.find(w.who)?.account; if (!account) return;

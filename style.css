@@ -53,7 +53,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .panel.outside, .panel.maker { position: fixed; z-index: 5; left: 0; top: 0; bottom: 0; width: min(38rem, 48vw); display: flex; flex-direction: column; gap: 0.9rem; padding: clamp(1rem, 4vh, 2.5rem) clamp(1rem, 4vw, 4rem); background: linear-gradient(90deg, rgb(20 29 25 / 0.96) 72%, rgb(20 29 25 / 0)); animation: enter 0.28s ease-out; }
 .panel.maker { width: min(46rem, 58vw); background: linear-gradient(90deg, rgb(20 29 25 / 0.96) 86%, rgb(20 29 25 / 0)); }
 .outside[data-page='title'] { justify-content: center; width: min(46rem, 66vw); background: linear-gradient(90deg, rgb(12 18 15 / 0.88), rgb(12 18 15 / 0.55) 45%, transparent); }
-.outside[data-page='sign'], .outside[data-page='code'] { justify-content: center; }
+.outside[data-page='sign'], .outside[data-page='name'] { justify-content: center; }
 @keyframes enter { from { opacity: 0; translate: -1.5rem 0; } }
 .title { display: grid; gap: 1.6rem; justify-items: start; max-width: 28rem; }
 .title h1 { font-size: clamp(5.5rem, 15vw, 11rem); line-height: 0.8; color: var(--gold); text-shadow: 0 0.3rem 2.5rem rgb(0 0 0 / 0.6); }
@@ -69,7 +69,6 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .keys-help kbd { background: var(--bg); color: var(--gold); box-shadow: inset 0 0 0 1px var(--edge); }
 .outside > .keys-help { position: absolute; bottom: clamp(1rem, 4vh, 2.5rem); }
 .note { color: var(--muted); }
-.code { font-weight: 800; font-size: 1.3rem; padding: 0.9rem 1.1rem; background: var(--bg); border: 1px solid var(--gold); border-radius: 0.6rem; user-select: all; overflow-wrap: anywhere; }
 .title nav:not(.menu-list) { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .outside > .scroll > * + * { margin-top: 0.6rem; }
 .outside > .scroll > h4 { margin-top: 1.4rem; }

@@ -19,7 +19,7 @@ export function createLocal(storage, key = 'orion.alone') {
   const write = () => { if (!Object.values(db).some((t) => t.dirty && !LIVE.has(t.name))) return; try { storage?.setItem(key, JSON.stringify(Object.fromEntries(Object.values(db).filter((t) => !LIVE.has(t.name)).map((t) => [t.name, [...t.rows.values()]])))); for (const t of Object.values(db)) t.dirty = false; } catch (error) { console.warn('The game could not be saved.', error); } };
   const timer = storage && setInterval(write, 2000);
   globalThis.addEventListener?.('pagehide', write);
-  const run = (kind, data) => act({ who, now: Date.now(), random: Math.random, db }, kind, data);
+  const run = (kind, data) => act({ who, sure: true, now: Date.now(), random: Math.random, db }, kind, data);
   return {
     alone: true, who, db, status: 'ready',
     /** Asks for something. Fails with an Error that says why not. */

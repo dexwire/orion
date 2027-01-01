@@ -16,8 +16,8 @@ import { createLand } from '../src/world/land.js';
 
 /** One player in a world of their own. */
 function alone() {
-  const db = makeTables(), clock = { now: 1e9 }, go = (kind, data) => act({ who: 'b', now: clock.now, random: () => 0.5, db }, kind, data), hero = () => JSON.parse([...db.heroes.rows.values()][0].data);
-  go('signup', { name: 'Ann', code: 'ABCD-EFGH-JKMN' }); go('newHero', { name: 'Ann', look: { kind: 'fox' } }); go('newWorld', { name: 'Home', seed: 'abc' }); const world = [...db.worlds.rows.keys()][0]; go('enter', { world, zone: 'land', hero: [...db.heroes.rows.keys()][0] });
+  const db = makeTables(), clock = { now: 1e9 }, go = (kind, data) => act({ who: 'b', sure: true, now: clock.now, random: () => 0.5, db }, kind, data), hero = () => JSON.parse([...db.heroes.rows.values()][0].data);
+  go('signup', { name: 'Ann' }); go('newHero', { name: 'Ann', look: { kind: 'fox' } }); go('newWorld', { name: 'Home', seed: 'abc' }); const world = [...db.worlds.rows.keys()][0]; go('enter', { world, zone: 'land', hero: [...db.heroes.rows.keys()][0] });
   return { db, clock, go, hero, world };
 }
 

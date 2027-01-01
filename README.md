@@ -25,7 +25,7 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 - **Strengths and weaknesses.** Every attack is one of nine kinds. Every foe takes half as much again from some of them and less from others. The codex says which, once you have beaten one.
 - **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 994 abilities on one map and each can be read, learned or not. The codex has a page for each of the 70 foes, with what it has learned at every level, which fills in once you have beaten one.
 - **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in the castle, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
-- **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
+- **Signing in** takes an email. A link comes by email, without a password or a code to keep, and the first time you pick a player name. The same email opens the same heroes in every browser. The link has to be opened in the browser that asked for it.
 - **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.
 
 ## Controls
@@ -78,6 +78,24 @@ They need a [SpacetimeDB](https://spacetimedb.com) database, `orion-worlds`. Git
 
 It logs in with the repository secret `SPACETIME_TOKEN`, which is what `spacetime login show --token` prints. If a run says the login was refused, log in again and replace the secret. Treat it like a password.
 
+### Signing in
+
+[SpacetimeAuth](https://spacetimedb.com/docs/core-concepts/authentication/spacetimeauth/), which belongs to the database and is in the free plan, asks for the email and sends the link. `src/net/mail.js` talks to it. It gives the page a token that says who someone is, and the page shows that to the database, which takes only tokens that SpacetimeAuth gave out for this game. The game does not ask it for the address, so no email is ever in the database.
+
+Setting it up needs a login in a browser, so GitHub cannot do it. Once, after `spacetime login`, with every address the game is played at:
+
+```sh
+spacetime auth client create orion-worlds --name Orion
+spacetime auth client set orion-worlds redirect_uris https://dexwire.github.io/orion/,http://127.0.0.1:8080/ --name Orion
+spacetime auth client set orion-worlds post_logout_redirect_uris https://dexwire.github.io/orion/,http://127.0.0.1:8080/ --name Orion
+spacetime auth config set orion-worlds display_name "Orion Online"
+spacetime auth config set orion-worlds login.email true
+spacetime auth config set orion-worlds login.anonymous false
+spacetime auth client get orion-worlds --name Orion
+```
+
+The last one prints the client ID, which goes in `src/net/mail.js`. It is not a secret.
+
 After a change to the tables, also run `spacetime generate --lang typescript --out-dir bindings --module-path .` and `npm run build` in `server`. After an update of `spacetimedb` in `server/package.json`, put the same version in the workflow.
 
 To publish a database of your own from your own login:
@@ -90,11 +108,11 @@ npm install
 spacetime publish your-name --server maincloud
 ```
 
-Then put its name in `src/net/config.js` and in the workflow.
+Then put its name in `src/net/config.js` and in the workflow, and set up signing in for it as above.
 
 To try it on one computer: `spacetime start`, publish with `--server local`, and open `http://127.0.0.1:8080/?host=http://127.0.0.1:3000`.
 
-Recovery codes are kept only as a hash and nobody can read them. Player names, heroes, worlds and who is friends with whom can be read by anyone who looks at the database directly. Moving, aiming and which foes fell are worked out in each player's browser, so this is made for playing with friends, not against cheaters.
+Emails are never in the database. Player names, heroes, worlds and who is friends with whom can be read by anyone who looks at the database directly. Moving, aiming and which foes fell are worked out in each player's browser, so this is made for playing with friends, not against cheaters.
 
 ## Credits
 
