@@ -32,7 +32,7 @@ export function createCamera() {
       if (me.speed > 1 && cam.idle > 1.2) { const d = wrap(me.yaw - cam.yaw), over = Math.sign(d) * Math.max(0, Math.abs(d) - 0.3); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + over * (1 - Math.exp(-0.7 * dt))); }
     }
     cam.lean = damp(cam.lean, aimed ? 1 : 0, 5, dt);
-    const dist = cam.dist * far, up = 0.55 + me.tall * 0.62, cp = Math.cos(cam.pitch), side = (0.3 + 0.75 * cam.lean) * Math.min(1, cam.dist / 4);
+    const big = Math.max(1, me.big ?? 1), dist = cam.dist * far * big ** 0.7, up = 0.55 + me.tall * big * 0.62 + (me.buffs?.some((b) => b.mount) ? 0.5 : 0), cp = Math.cos(cam.pitch), side = (0.3 + 0.75 * cam.lean) * Math.min(1, cam.dist / 4);
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)); chest.set(me.x, me.y + up * 0.85, me.z);
     from.set(at.x - fwd.z * side, at.y + up, at.z + fwd.x * side);
     const open = zone.sight(chest, from, 0.25); if (open < 1) from.lerpVectors(chest, from, Math.max(0, open - 0.05));

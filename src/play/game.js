@@ -1,6 +1,7 @@
 // A place, and everyone in it: loads it, runs it, draws it.
 import * as THREE from 'three';
 import { createPost } from '../art/post.js';
+import { SADDLE, createMount } from '../art/mount.js';
 import { createCharacter, loadLook } from '../art/character.js';
 import { loadBodies } from '../art/bodies.js';
 import { createLand } from '../world/land.js';
@@ -62,9 +63,15 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     blessing();
   }
   function blessing() { if (place) { place.me.blessing = 0.08 * (net.row('marks', `${game.world.id}/town:shrine`)?.value ?? 0); } }
-  function leavePlace() { stop?.(); stop = null; if (!place) return; place.foes.clear(); place.people.clear(); place.folk.clear(); if (figure) { place.scene.remove(figure.root); figure.dispose(); figure = null; } place.view.dispose(); place = game.place = null; near = null; ui.clear(); }
+  function leavePlace() { stop?.(); stop = null; if (!place) return; place.foes.clear(); place.people.clear(); place.folk.clear(); if (figure) { place.scene.remove(figure.root); figure.dispose(); figure = null; } if (mount) { place.scene.remove(mount.root); mount.dispose(); mount = null; } place.view.dispose(); place = game.place = null; near = null; ui.clear(); }
   let figure = null, worn = '', form = null, dressing = 0;
   async function wear() { if (!place) return; const look = formLook(net.hero.look, form), text = JSON.stringify(look), at = place, mine = ++dressing; if (figure && text === worn) return; await loadLook(look); if (at !== place || mine !== dressing) return; if (figure) { place.scene.remove(figure.root); figure.dispose(); } figure = createCharacter(look); worn = text; place.me.tall = figure.tall; place.scene.add(figure.root); }
+  let mount = null;
+  /** The horse under the hero, and how far up that puts them. */
+  function riding(me, dt) {
+    const color = me.hp > 0 && !me.gliding ? me.buffs.find((b) => b.mount)?.mount : null; if (mount && mount.color !== color) { place.scene.remove(mount.root); mount.dispose(); mount = null; } if (!color) return 0;
+    if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const up = mount.pose(me.speed, dt, me.grounded) + SADDLE; mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; mount.root.visible = !me.hidden(); return up;
+  }
   /** The seal of a lair is gone once its guards have fallen. */
   function gates() { const z = place?.zone; if (!z?.gate || z.gate.wall.off) return; const now = Date.now(), all = place.foes.packs.filter((p) => z.seals.includes(p.id)).flatMap((p) => p.members); if (all.length && all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) { z.gate.wall.off = true; if (time - (place.since ??= time) > 0.5) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); } } }
 
@@ -138,7 +145,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       const swung = me.attackTime; me.update(dt, input, cam.yaw); if (me.attackTime >= 0 && (swung < 0 || me.attackTime < swung)) place.blows = (place.blows + 1) % 100;
       if (me.hp > 0 && zone.haven(me.x, me.z) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('Your potions are filled up.'); } locking(); foes.update(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
       const turned = me.hp > 0 ? me.buffs.find((b) => b.form)?.form ?? null : null; if (turned !== form) { form = turned; wear(); }
-      if (figure) { const grown = me.buffs.find((b) => b.grow)?.grow ?? 1, g = (figure.grown ??= 1) + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } figure.pose(me, dt, time); figure.root.position.set(me.x, me.y, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
+      if (figure) { const grown = me.buffs.find((b) => b.grow)?.grow ?? 1, g = (figure.grown ??= 1) + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);
       if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) look(); effects.update(dt, time);
       place.tell += dt; if (place.tell > TELL) { place.tell = 0; net.send('move', { s: packState(me, foes.pets.list, place.blows), hp: Math.round(me.hp), most: Math.round(me.stat('hp')) }); }
