@@ -76,8 +76,8 @@ export const BODY = {
     { do: 'buff', time: 6, cool: 22, el: 'shadow', all: true, hide: true, self: { speed: 0.15 } },
     { do: 'buff', time: 15, cool: 60, el: 'shadow', hide: true, free: true, self: { back: 1, crit: 0.3, speed: 0.3 } }],
   'dex.riding': [
-    { do: 'buff', time: 90, cool: 6, el: 'gold', mount: '#8a5a34', self: { speed: 0.55 } },
-    { do: 'buff', time: 90, cool: 2, el: 'gold', mount: '#e8e0d0', self: { speed: 0.6, jump: 0.15 } },
+    { do: 'buff', time: 25, cool: 12, el: 'gold', mount: '#8a5a34', self: { speed: 0.55 } },
+    { do: 'buff', time: 25, cool: 6, el: 'gold', mount: '#e8e0d0', self: { speed: 0.6, jump: 0.15 } },
     { do: 'rush', dmg: 36, far: 12, cool: 8, el: 'steel', fx: { push: 3 } },
     { do: 'rush', dmg: 24, far: 15, cool: 8, el: 'force', fx: { stun: 0.8 } },
     { shotproof: 0.2 },
@@ -88,7 +88,7 @@ export const BODY = {
     { runhit: true, melee: 0.05 },
     { do: 'buff', time: 5, cool: 18, el: 'gold', all: true, self: { speed: 0.45 } },
     { guard: 0.05, dodge: 0.03 },
-    { do: 'buff', time: 90, cool: 6, el: 'gold', mount: '#5a6ab0', self: { speed: 0.75, jump: 0.5, guard: 0.05 } },
+    { do: 'buff', time: 30, cool: 12, el: 'gold', mount: '#5a6ab0', self: { speed: 0.75, jump: 0.5, guard: 0.05 } },
     { do: 'rush', dmg: 110, far: 24, cool: 60, el: 'gold', fx: { push: 8, stun: 2 } }],
   'dex.rope-work': [
     { do: 'strike', dmg: 10, far: 12, cool: 5, el: 'gold', lock: true, fx: { root: 2 } },

@@ -146,7 +146,7 @@ One Perfect Strike | Name your target and wait a full round. Your next hit canno
 # Mobility | Never stand still | Acrobatics | Runner | Tumbler | Leaping
 Quick Feet | You move faster than most. | +speed10
 Light Landing | Fall up to 40 ft without damage, and always land on your feet. |
-Dash | Dash as a bonus action. | +speed10
+Dash | Dart in any direction. Nothing can touch you while you do. | +speed10
 Wall Runner | Run across walls and water as long as you end your turn on solid ground. |
 Disengage | Leaving a creature's reach never provokes an attack. |
 Tumble Through | Move through enemies' spaces, and gain advantage on your next attack when you do. | expert:Acrobatics
@@ -158,6 +158,36 @@ Cartwheel | Stand up, dodge and move 10 ft, all in one motion. | +ac1
 Wall Jump | Leap from wall to wall to climb as high as the walls go. |
 Air Step | Take one extra jump in mid-air. |
 Never Touched | For 1 minute your speed is doubled and nothing can slow or stop you. | 1/day
+# Wings | Grow wings and take to the sky | Acrobatics | Flight | Feathers | Storms
+Fledgling | You grow small wings, in a shape and colour of your own. |
+Wing Beat | One hard beat of your wings blows everyone in front of you away. |
+Glide | Hold jump in the air to spread your wings and glide. |
+Flight | Beat your wings to climb, and hover where you like. |
+Feather Fan | Flick a wing and send a fan of sharp feathers flying. |
+Razor Feathers | Your feathers are as hard as steel. |
+Storm Dive | Drop out of the sky onto your foes. The higher you were, the harder you land. |
+Long Flight | Stronger wings keep you up for longer. |
+Tailwind | The wind is always behind you. |
+Folded Wings | Wrap your wings around yourself like a shield. |
+Under My Wing | Spread your wings over your friends. |
+Swoop | Leap up and come down on a foe, claws first. |
+Updraft | Call a wind from below that throws foes into the air. |
+Lord of the Sky | For a while the sky is yours, and your wings never tire. |
+# Power Moves | Wind up, then hit much harder | Athletics | Heavy Hits | Quick Hands | Iron Stance
+Wind Up | Hold an attack to charge it. |
+Steady Stance | You brace yourself while you charge. |
+Gather Power | Hold an ability to charge it as well. |
+Bigger Bang | Whatever you charge fully hits even harder. |
+Quick Charge | You need less time to charge. |
+Running Start | Throw your whole weight forward. |
+On the Move | Charging no longer slows your steps. |
+Shockwave | Hit the ground so hard that it ripples. |
+Wide Swing | Put your whole body into it, and reach further. |
+Hair Trigger | You are ready almost before you start. |
+Deep Breath | Breathe in. Your next blow lands twice as hard. |
+Stand Firm | Nothing slows you down or shoves you around. |
+Iron Will | Grit your teeth and shrug off half of everything. |
+Full Force | For a while every charge is quick, and every blow is enormous. |
 # Riding | At home in the saddle | Animal Handling | Charge | Trick Riding | Bonded Mount
 Steady Seat | A loyal riding horse is yours. You cannot be thrown from a mount, and mounting takes no time. |
 Whistle | Your mount comes to you from up to a mile away. |

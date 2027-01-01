@@ -27,14 +27,14 @@ class Layer {
     Object.assign(this, { clay, color: '#ffffff', grain: 'skin', blend: 0.05, inside: null, edge: 0.012, fine: [], paint: null }, options);
   }
 
-  #push(shape, { color = this.color, top, blend = this.blend, cut = false, mirror = false } = {}) {
+  #push(shape, { color = this.color, top, blend = this.blend, cut = false, mirror = false, tuft = false } = {}) {
     const low = new THREE.Color(color);
-    const add = (s) => this.shapes.push({ ...s, limits: Float64Array.from(s.box.flat()), low, high: top ? new THREE.Color(top) : null, blend, cut });
+    const add = (s) => this.shapes.push({ ...s, limits: Float64Array.from(s.box.flat()), low, high: top ? new THREE.Color(top) : null, blend, cut, tuft });
     add(shape);
     if (mirror) {
       const point = [0, 0, 0];
       add({
-        far: (x, y, z) => shape.far(-x, y, z),
+        of: shape.of?.map(swapSide), far: (x, y, z) => shape.far(-x, y, z),
         // Bones on the other side
         bones: (x, y, z) => shape.bones(-x, y, z).map(([b, w]) => [swapSide(b), w]),
         box: shape.box.map(([a, b], i) => (i ? [a, b] : [-b, -a])),
@@ -57,7 +57,7 @@ class Layer {
         const g = len(a / rx, b / ry, c / rz);
         return g > 1e-6 ? (k * (k - 1)) / g : -Math.min(rx, ry, rz);
       },
-      bones: () => [[bone, 1]],
+      of: [bone], bones: () => [[bone, 1]],
       box: [cx, cy, cz].map((v) => [v - reach, v + reach]),
     }, options);
   }
@@ -100,7 +100,7 @@ class Layer {
     };
     const thick = Math.max(...radii);
     return this.#push({
-      far,
+      of: typeof bones === 'function' ? null : names, far,
       bones(x, y, z) {
         if (typeof bones === 'function') return bones(x, y, z);
         far(x, y, z);
@@ -279,12 +279,36 @@ export class Clay {
     return { points, index: kept };
   }
 
-  /** The skin and all clothes as one geometry for a SkinnedMesh. */
-  build() {
+  /** How much of the light is kept away from a point, by all layers up to `till`. */
+  #shade(x, y, z, n, boxes, till = this.layers.length) {
+    let dark = 0;
+    for (const [d, w] of [[0.03, 0.34], [0.07, 0.36], [0.15, 0.4]]) {
+      let open = Infinity;
+      const px = x + n[0] * d, py = y + n[1] * d, pz = z + n[2] * d;
+      for (let k = 0; k < till; k++) if (fromBox(boxes[k], px, py, pz) < Math.min(open, d)) open = Math.min(open, this.layers[k].far(px, py, pz));
+      dark += Math.max(0, 1 - Math.max(0, open) / d) * w;
+    }
+    return dark;
+  }
+  #boxes() { return this.layers.map((l) => [0, 1, 2].map((i) => [Math.min(...l.shapes.map((s) => s.box[i][0])) - l.blend, Math.max(...l.shapes.map((s) => s.box[i][1])) + l.blend]).flat()); }
+
+  /** What the layers from `first` on do to a skin made of those before: for each of its points how much light is left, from 1 to 255, or 0 where nobody can see it. */
+  veil(g, first) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, out = new Uint8Array(P.length / 3), boxes = this.#boxes(), light = (dark) => 1 - Math.min(0.72, dark * 0.8);
+    for (let i = 0, o = 0; i < out.length; i++, o += 3) {
+      const x = P[o], y = P[o + 1], z = P[o + 2], n = [N[o], N[o + 1], N[o + 2]], dark = this.#shade(x, y, z, n, boxes);
+      const hidden = dark > 0.3 && this.layers.some((l, k) => k >= first && fromBox(boxes[k], x, y, z) === 0 && l.far(x, y, z) < -0.012);
+      out[i] = hidden ? 0 : Math.max(1, Math.min(255, Math.round((255 * light(dark)) / light(this.#shade(x, y, z, n, boxes, first)))));
+    }
+    return out;
+  }
+
+  /** The layers from `from` to `till` as one geometry for a SkinnedMesh: the skin, the clothes, or both. */
+  build(from = 0, till = this.layers.length) {
     const out = { position: [], normal: [], color: [], grain: [], skinIndex: [], skinWeight: [], index: [] };
     const c = new THREE.Color(), one = new THREE.Color();
-    const boxes = this.layers.map((l) => [0, 1, 2].map((i) => [Math.min(...l.shapes.map((s) => s.box[i][0])) - l.blend, Math.max(...l.shapes.map((s) => s.box[i][1])) + l.blend]).flat());
-    for (const layer of this.layers) {
+    const boxes = this.#boxes(), all = this.layers;
+    for (const layer of all.slice(from, till)) {
       const covered = []; // points that no one can see, deep inside another layer
       const { points, index, cells } = this.#surface(layer);
       const start = out.position.length / 3;
@@ -322,15 +346,9 @@ export class Clay {
         c.multiplyScalar(1 / sum);
         layer.paint?.({ x, y, z }, { x: n[0], y: n[1], z: n[2] }, c);
         // Creases and places under clothes get less light.
-        let dark = 0;
-        for (const [d, w] of [[0.03, 0.34], [0.07, 0.36], [0.15, 0.4]]) {
-          let open = Infinity;
-          const px = x + n[0] * d, py = y + n[1] * d, pz = z + n[2] * d;
-          this.layers.forEach((other, k) => { if (fromBox(boxes[k], px, py, pz) < Math.min(open, d)) open = Math.min(open, other.far(px, py, pz)); });
-          dark += Math.max(0, 1 - Math.max(0, open) / d) * w;
-        }
+        const dark = this.#shade(x, y, z, n, boxes, from ? undefined : till);
         c.multiplyScalar(1 - Math.min(0.72, dark * 0.8));
-        covered.push(dark > 0.3 && this.layers.some((other, k) => other !== layer && fromBox(boxes[k], x, y, z) === 0 && other.far(x, y, z) < -0.012));
+        covered.push(dark > 0.3 && all.some((other, k) => other !== layer && (from > 0 || k < till) && fromBox(boxes[k], x, y, z) === 0 && other.far(x, y, z) < -0.012));
 
         const four = [...pull].sort((a, b) => b[1] - a[1]).slice(0, 4);
         const total = four.reduce((a, b) => a + b[1], 0);
