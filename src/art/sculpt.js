@@ -6,7 +6,7 @@ import { DETAILED } from './look.js';
 import { surfaced, surfaceOf } from './surface.js';
 
 /** What a surface is made of. The pattern comes from surface.js, or in the plain look from the material below. */
-export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4, linen: 5, gold: 6, steel: 7, bark: 8 };
+export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4, linen: 5, gold: 6, steel: 7, bark: 8, bone: 9, stone: 10, wrap: 11, jelly: 12, straw: 13 };
 
 const len = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z); // much faster than Math.hypot
 /** Joins two shapes with a soft fillet of about k. */
@@ -457,7 +457,7 @@ export const DRESSED = {
 };
 
 /** The surface that belongs to each kind of grain. An owl has feathers for hair. */
-const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur', linen: 'cloth', gold: 'engraved', steel: 'steel', bark: 'bark' };
+const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur', linen: 'cloth', gold: 'engraved', steel: 'steel', bark: 'bark', bone: 'bone', stone: 'rock', wrap: 'cloth', jelly: 'jelly', straw: 'thatch' };
 /** Adds to a sculpted body what surface.js needs. It lies on the body as it stands at rest, and moves with it. */
 export function clad(geometry, { hair = 'fur' } = {}) {
   if (!DETAILED) return geometry;

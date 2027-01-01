@@ -107,6 +107,7 @@ const KINDS = {
   // One feather: its shaft down the middle, barbs that slant away from it, and here and there a split
   vane: { tiles: 1, rough: 0.55, bump: 0.85, dirt: [0.10, 0.08, 0.08, 0.45], make: () => { const a = noise(5, 9, 1), b = noise(24, 60, 2); return (k) => { const x = X(k), y = Y(k), u = Math.abs(x - 0.5) * 2, shaft = near(u, 0, 0.05), t = (y + u * 0.30) % 1, barb = 0.5 + 0.5 * Math.sin(t * TAU * 22), split = near((t * 3) % 1, 0.5, 0.05) * smoothstep(u, 0.35, 0.8) * smoothstep(a[k], 0.45, 0.65); return [barb * 0.55 * (1 - shaft) + shaft * 2.6 - split * 2 + (1 - u) * 1.2 + b[k] * 0.3, 0.36 + 0.10 * barb + 0.12 * shaft - 0.24 * split - 0.10 * smoothstep(u, 0.75, 1) + 0.10 * a[k], 0.5]; }; } },
   bone: { tiles: 2.4, rough: 0.42, bump: 0.7, dirt: [0.28, 0.17, 0.08, 0.6], make: () => { const a = noise(46, 4, 1), b = noise(7, 7, 2), p = cells(20, 7, 0.4), d = noise(100, 100, 3); return (k) => { const pore = 1 - smoothstep(p.near[k], 0.03, 0.03 + 0.18 * p.id[k] ** 2), cr = near(a[k], 0.5, 0.05) * smoothstep(b[k], 0.4, 0.7); return [b[k] * 1.3 + d[k] * 0.2 - pore * 1.2 - cr * 0.9, 0.50 + 0.08 * (b[k] - 0.5) - 0.2 * pore - 0.16 * cr, 0.5 + 0.2 * b[k]]; }; } },
+  jelly: { tiles: 1.4, rough: 0.08, bump: 0.25, dirt: [0.1, 0.2, 0.15, 0.05], make: () => { const a = noise(6, 6, 1), c = cells(9, 6, 0.5); return (k) => { const b = 1 - smoothstep(c.near[k], 0.1, 0.22); return [a[k] * 1.5, 0.44 + 0.1 * a[k] + 0.07 * b, 0.4]; }; } },
   bark: { tiles: 0.5, rough: 0.92, bump: 1.25, dirt: [0.05, 0.07, 0.03, 0.55], make: () => { const a = noise(26, 3, 1), b = noise(60, 7, 2), c = noise(9, 5, 3), d = noise(90, 90, 5); return (k) => { const h = Math.min(1, Math.abs(a[k] * 0.6 + b[k] * 0.25 + c[k] * 0.35 - 0.6) * 3.2); return [h * 3.0 + b[k] * 0.8 + d[k] * 0.3, 0.22 + 0.34 * h + 0.10 * c[k], 0.55 + 0.1 * d[k]]; }; } },
   // Sawn timber: grain along the piece, with a knot now and then
   wood: { tiles: 0.9, rough: 0.72, bump: 0.8, dirt: [0.07, 0.04, 0.02, 0.5], make: () => { const a = noise(44, 2, 1), b = noise(110, 5, 2), c = noise(6, 3, 3), d = noise(18, 2, 4); return (k) => { const x = X(k), y = Y(k); let knot = 0, bend = 0; for (const [q, w] of [[0.24, 0.3], [0.7, 0.78]]) { const r = Math.hypot((x - q) * 3.2, y - w); knot = Math.max(knot, near(r, 0, 0.075)); bend += near(r, 0, 0.2); } const line = 0.5 + 0.5 * Math.sin((x * 9 + c[k] * 1.3 + bend * 1.1) * TAU), crack = near(d[k], 0.5, 0.025) * smoothstep(c[k], 0.45, 0.7); return [line * 0.8 + a[k] * 1.3 + b[k] * 0.6 - crack * 2.6 - knot, 0.30 + 0.12 * line + 0.13 * a[k] + 0.05 * b[k] - 0.2 * crack - 0.18 * knot, 0.5 + 0.15 * a[k]]; }; } },
@@ -250,7 +251,8 @@ export function surfaced(material, { fine = 1, rim = false, cut = false, veins =
     }
     if (rim) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float edge = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0);
-        totalEmissiveRadiance += (diffuseColor.rgb * 0.7 + vec3(0.05, 0.06, 0.08)) * edge * (0.35 + 0.65 * max(0.0, normal.y));`);
+        totalEmissiveRadiance += (diffuseColor.rgb * 0.7 + vec3(0.05, 0.06, 0.08)) * edge * (0.35 + 0.65 * max(0.0, normal.y));
+        if (kind == ${id.jelly}) totalEmissiveRadiance += diffuseColor.rgb * (0.16 + 0.75 * edge + 0.3 * pow(max(0.0, -normal.y * 0.6 + 0.4), 2.0)); // light goes right through jelly`);
   };
   return material;
 }
