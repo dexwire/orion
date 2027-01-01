@@ -348,9 +348,16 @@ export function createEffects(scene, zone) {
   const api = {
     circles, flying, puff, wall: createWalls(scene),
     step: (at) => puff(at, 6, 1.8, 0.13),
-    dash(at, color) { puff(at, 10, 3.2, 0.18); burst(sparks, 16, over(at, 0.8), { speed: 3, up: 1.5, size: 0.07, life: 0.35, gravity: 2, colors: [color, '#ffffff'] }); },
+    // What moves somebody is told by dust alone: where they push off, behind them as they go, and where they come down. Nothing of it shines.
+    dash: (at) => puff(over(at, 0.06), 7, 2, 0.14),
+    /** Behind somebody who rushes, leaps or dives, every frame. */
+    streak(at, dt) { if (Math.random() < dt * 26) dust.add({ x: at.x + (Math.random() - 0.5) * 0.3, y: at.y + 0.1 + Math.random() * 0.25, z: at.z + (Math.random() - 0.5) * 0.3, floor: -1000, vx: 0, vy: 0.3, vz: 0, size: 0.07 + Math.random() * 0.06, life: 0.45, gravity: 0, drag: 2, grow: 1.1, color: DUST[0] }); },
+    /** Gone from here, or there all at once: a breath of smoke with a little of the colour of the power in it. */
+    wisp(at, el) { const c = `#${new THREE.Color(DUST[1]).lerp(new THREE.Color(of(el)[0]), 0.35).multiplyScalar(0.8).getHexString()}`; burst(dust, 9, over(at, 0.5), { speed: 0.9, up: 0.7, size: 0.2, life: 0.6, spread: 0.3, gravity: 0, drag: 2.5, grow: 1, colors: [c, DUST[1]] }); },
+    /** Comes down hard: the ground cracks, and dust goes as far as the blow does. */
+    land(at, r) { const low = over(at, 0.12); pictures.crack(at, Math.min(7, r * 1.2)); burst(dust, Math.round(10 + r * 3), low, { speed: r * 2.2, up: 0.7, size: 0.2, life: 0.6, gravity: 0, drag: 3, grow: 1.2, colors: DUST }); burst(chips, 7, low, { speed: r * 0.8, up: 4, size: 0.08, life: 0.8, gravity: 16, colors: STONE }); },
     /** A blow that landed. */
-    hit(at, el, big = 1) { const [a, b] = of(el), few = glare > 3 ? 0.45 : 1; glare++; if (few === 1) pictures.star(at, 1.3 * big, b); burst(sparks, Math.round((6 + 7 * big) * few), // many at once do not blind anyone
+    hit(at, el, big = 1, plain = false) { const [a, b] = of(el), few = plain || glare > 3 ? 0.45 : 1; glare++; if (few === 1) pictures.star(at, 1.3 * big, b); burst(sparks, Math.round((6 + 7 * big) * few), // many at once do not blind anyone
       at, { speed: 4 * big, up: 3, size: 0.06, life: 0.35, gravity: 8, stretch: 3, colors: [a, b] }); },
     chip: (at) => burst(chips, 5, at, { speed: 2, up: 3, size: 0.06, life: 0.6, gravity: 14, colors: STONE }),
     /** Something reaches out over the ground, r metres wide. */
@@ -389,7 +396,7 @@ export function createEffects(scene, zone) {
       const c = of(el), tall = at.tall ?? 1.5;
       if (kind === 'ward') { pictures.dome(at, tall * 0.95, 0.6, 0, c[0]); pictures.wave(at, 2.2, c[0], 0.4); return; }
       if (kind === 'hide') { burst(dust, 16, over(at, tall * 0.5), { speed: 1.4, up: 0.6, size: 0.4, life: 0.9, spread: 0.3, gravity: 0, drag: 2.5, grow: 1.1, colors: ['#3a3344', '#4a4258', '#2c2834'] }); return; }
-      if (kind === 'run') { api.dash(at, c[0]); pictures.wave(at, 2.4, c[0], 0.3); return; }
+      if (kind === 'run') { api.dash(at); return; }
       pictures.star(over(at, tall * 0.65), 2, c[1]); pictures.wave(at, 2.8, c[0], 0.35); burst(sparks, 26, over(at, tall * 0.6), { speed: 3.4, up: 2.4, size: 0.075, life: 0.55, spread: 0.25, gravity: 3, stretch: 2, colors: c });
       if (el === 'rage' || el === 'force') puff(over(at, 0.1), 10, 3, 0.2);
     },

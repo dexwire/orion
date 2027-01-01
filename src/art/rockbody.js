@@ -22,8 +22,8 @@ export const rockBody = (wear = null) => (made[wear] ??= wear ? dressed(wear) : 
 
 /** The same in clothes. They are cut for a smooth body of its size, and go over the stones. */
 function dressed(wear) {
-  const body = rockBody(), { clay } = body, S = clay.bones.armR.at, E = clay.bones.foreR.at, W = clay.bones.handR.at, under = new Clay(clay.bones, 0.02), over = new Clay(clay.bones, 0.02), fit = { S, E, W, lx: 0.18, x: 0.19, hips: 0.54, sh: 1.2, sw: 0.4, t: 1.86, L: 0.5, a1: 2.3, l1: 1.45, tt: 2.1, k: 1.6, dz: 0.03, throat: 0.19, feet: 'paw', front: 0.43 };
-  const skin = under.layer({ blend: 0.08 }).blob('chest', [0, 1.06, 0.05], [0.465, 0.315, 0.37]).blob('chest', [0, 0.82, 0.03], [0.37, 0.23, 0.33]).blob('hips', [0, 0.58, 0.02], [0.3, 0.21, 0.26])
+  const body = rockBody(), { clay } = body, S = clay.bones.armR.at, E = clay.bones.foreR.at, W = clay.bones.handR.at, under = new Clay(clay.bones, 0.02), over = new Clay(clay.bones, 0.02), fit = { S, E, W, lx: 0.18, x: 0.19, hips: 0.54, sh: 1.2, sw: 0.4, t: 1.86, L: 0.5, a1: 2.3, l1: 1.45, tt: 2.1, k: 1.6, dz: 0.03, throat: 0.19, feet: 'paw', front: 0.43, rock: true };
+  const skin = under.layer({ blend: 0.08 }).blob('chest', [0, 1.07, 0.06], [0.465, 0.325, 0.395]).blob('chest', [0, 0.82, 0.03], [0.37, 0.23, 0.33]).blob('hips', [0, 0.58, 0.02], [0.3, 0.21, 0.26])
     .limb(['chest', 'armR', 'armR', 'foreR', 'foreR'], [[0.3, 1.12, 0], [0.42, 1.12, 0], [0.48, 0.97, 0.02], [0.56, 0.77, 0.02], W], [0.22, 0.235, 0.16, 0.165, 0.11], { mirror: true });
   over.names = under.names = clay.names; over.bones = clay.bones; clothe(over, skin, fit, wear); const { chest, hips, arm } = trappings(wear, skin, fit), { rigid } = body;
   return { ...body, geometry: bodyOf(`Rock ${clothOf(wear)}`, over), rigid: { ...rigid, chest: new Kit().include(rigid.chest).include(chest), hips: new Kit().include(rigid.hips).include(hips), ...(arm ? { armR: new Kit().include(rigid.armR).include(arm) } : {}) } };

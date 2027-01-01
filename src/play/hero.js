@@ -120,7 +120,7 @@ export class Me {
     this.jumpT = 9; this.held2 = 0; if (this.ails.root) return;
     if (this.grounded || this.airTime < TUNE.coyote) { this.vy = TUNE.jump * Math.sqrt(1 + this.stat('jump')); this.grounded = false; this.airTime = 1; this.gliding = this.flying = false; this.world.sound('jump', this); this.world.effects.step(this); return true; }
     if (this.flying || this.gliding) return false;
-    if (this.airJumps < this.stat('airjump')) { this.airJumps++; this.vy = TUNE.jump * 0.95; this.world.sound('jump', this, { pitch: 1.3 }); this.world.effects.dash(this, '#e8f0ff'); return true; }
+    if (this.airJumps < this.stat('airjump')) { this.airJumps++; this.vy = TUNE.jump * 0.95; this.world.sound('jump', this, { pitch: 1.3 }); this.world.effects.dash(this); return true; }
     return false;
   }
   startDash(dir) {
@@ -129,7 +129,7 @@ export class Me {
     if (this.stamina < cost) { this.world.deny('dash'); return false; }
     if (w_(this).some((f) => f.attack && !f.attack.done)) this.world.deed('evade'); this.sneak = false; this.stamina -= cost; this.rested = 0; const l = Math.hypot(dir.x, dir.z), x = l > 0.1 ? dir.x / l : -Math.sin(this.yaw), z = l > 0.1 ? dir.z / l : -Math.cos(this.yaw), ahead = -x * Math.sin(this.yaw) - z * Math.cos(this.yaw);
     delete this.ails.root; this.cancel(); this.dash = TUNE.dashTime; this.dashAt = { x, z }; const locked = this.world.aim(); this.dashKind = locked && ahead < 0.5 ? 'hop' : 'dash'; if (this.dashKind === 'dash') this.yaw = Math.atan2(-x, -z); this.dashX = x; this.dashZ = z; this.vy = this.grounded ? (this.dashKind === 'hop' ? 2.2 : 0) : Math.max(this.vy, 1); this.runs = null;
-    this.world.effects.dash(this, this.hero.look.cloth); this.world.sound('dash', this); return true;
+    this.world.effects.dash(this); this.world.sound('dash', this); return true;
   }
   cancel() { this.attackTime = -1; this.act = null; this.held = null; this.next = false; }
   attack() {
@@ -232,8 +232,8 @@ export class Me {
     const gx = this.gliding && !this.flying ? -Math.sin(this.yaw) * goal : (mag > 0 ? dir.x / Math.max(mag, 0.001) : 0) * goal, gz = this.gliding && !this.flying ? -Math.cos(this.yaw) * goal : (mag > 0 ? dir.z / Math.max(mag, 0.001) : 0) * goal, grip = this.grounded ? 14 : 5;
     this.vx = damp(this.vx, gx, grip, dt); this.vz = damp(this.vz, gz, grip, dt);
     let px = this.vx, pz = this.vz;
-    if (this.dash > 0) { const k = 1 - this.dash / TUNE.dashTime, v = TUNE.dashSpeed * (1 - k) ** 1.1 + 4; px = this.dashAt.x * v; pz = this.dashAt.z * v; this.dash -= dt; if (this.dashKind === 'hop') this.dash = Math.min(this.dash, HOP.time); effects.trail({ x: this.x, y: this.y + 0.8, z: this.z }, 'steel', 1.5); if (this.dash <= 0) { this.dash = 0; this.dashRest = TUNE.dashRest; this.vx = px * 0.6; this.vz = pz * 0.6; } }
-    if (this.runs) { const r = this.runs; r.left -= dt; px = r.x * r.v; pz = r.z * r.v; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = r; r.step?.(); if (r.left <= 0) { this.runs = null; this.dash = 0; r.end?.(); } }
+    if (this.dash > 0) { const k = 1 - this.dash / TUNE.dashTime, v = TUNE.dashSpeed * (1 - k) ** 1.1 + 4; px = this.dashAt.x * v; pz = this.dashAt.z * v; this.dash -= dt; if (this.dashKind === 'hop') this.dash = Math.min(this.dash, HOP.time); effects.streak(this, dt); if (this.dash <= 0) { this.dash = 0; this.dashRest = TUNE.dashRest; this.vx = px * 0.6; this.vz = pz * 0.6; } }
+    if (this.runs) { const r = this.runs; r.left -= dt; px = r.x * r.v; pz = r.z * r.v; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = r; effects.streak(this, dt); r.step?.(); if (r.left <= 0) { this.runs = null; this.dash = 0; r.end?.(); } }
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, oy = this.y, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
@@ -304,6 +304,6 @@ export class Me {
     if (this.attackTime > windup + active + recover) { this.attackTime = -1; this.since = 0; }
   }
   startDive(m) { this.cancel(); this.diving = { m, from: this.y, t: 0 }; this.gliding = true; this.flying = false; this.vy = 2.5; this.world.sound('call', this, { pitch: 1.2 }); }
-  dive(dt) { this.diving.t += dt; this.vx = damp(this.vx, -Math.sin(this.yaw) * 7, 6, dt); this.vz = damp(this.vz, -Math.cos(this.yaw) * 7, 6, dt); this.vy = damp(this.vy, this.diving.t < 0.16 ? 2 : -TUNE.dive, this.diving.t < 0.16 ? 6 : 9, dt); this.world.effects.trail({ x: this.x, y: this.y + 0.6, z: this.z }, 'storm', 2); }
-  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.rest(this.diving.m); this.diving = null; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'storm', fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
+  dive(dt) { this.diving.t += dt; this.vx = damp(this.vx, -Math.sin(this.yaw) * 7, 6, dt); this.vz = damp(this.vz, -Math.cos(this.yaw) * 7, 6, dt); this.vy = damp(this.vy, this.diving.t < 0.16 ? 2 : -TUNE.dive, this.diving.t < 0.16 ? 6 : 9, dt); this.world.effects.streak(this, dt); }
+  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.rest(this.diving.m); this.diving = null; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'storm', plain: true, fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
 }
