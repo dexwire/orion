@@ -172,7 +172,7 @@ const ACTS = {
   // ---------------------------------------------------------------- Many times a second
   move(ctx, { s, hp, most }) {
     const a = ctx.db.actors.get(me(ctx));
-    if (!a || typeof s !== 'string' || s.length > 400) return;
+    if (!a || typeof s !== 'string' || s.length > 700) return;
     ctx.db.actors.put({ ...a, state: s, hp: num(hp, 0, 9999), most: num(most, 1, 9999), at: ctx.now });
   },
   cast(ctx, { d }) {

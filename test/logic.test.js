@@ -99,7 +99,7 @@ test('chests, shops, bounties and town projects', () => {
 test('every ability of the open paths can be learned, says what it does, and a few bring target lock', () => {
   const hero = newHero('x', { weapon: 0 }); hero.xp = 9999; let left = [...MOVES.keys()];
   for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
-  assert.deepEqual(left, []); assert.ok(MOVES.size >= 250); assert.ok(derive(hero).lock);
+  assert.deepEqual(left, []); assert.equal(MOVES.size, 966); assert.ok(derive(hero).lock);
   for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }
   const locks = [...MOVES.values()].filter((m) => m.lock).length; assert.ok(locks >= 10 && locks <= MOVES.size / 10);
   assert.equal(new Set([...MOVES.keys()].map((id) => id.split('.')[0])).size, 9); assert.equal(PATHS.size, 69);
@@ -120,4 +120,9 @@ test('every open path is whole, and every ability in it says what it does', () =
 
 test('better prices, more XP and more finds come with the abilities for them', () => {
   const item = { tier: 4, rare: 1 }, plain = newHero('x', { kind: 'fox', weapon: 0 }); assert.equal(priceOf(item, plain), worth(item)); assert.equal(sells(item, plain), Math.round(worth(item) * 0.3));
+});
+
+test('a hero who rides as something else with seven helpers can still be told to others', () => {
+  const row = ['elemental', -199.99, 12.34, -199.99, -3.14], me = [-199.99, 12.34, -199.99, -3.14, 12.34, 1023, 99, 2, ['@', ['dragonkin', 4, '#a83a34'], 1.5, '#8a5a34'], ...Array(7).fill(row)];
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a), s = JSON.stringify(me); a.go('enter', { world, zone: 'land', hero: a.hero }); a.go('move', { s, hp: 50, most: 100 }); assert.equal(db.actors.get(a.account).state, s);
 });
