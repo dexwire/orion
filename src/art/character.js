@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { loadBodies } from './bodies.js';
 import { CHOICES, SPECIES, addHead, critter, partsNeeded, pieceFor } from './creatures.js';
+import { armOf } from './arms.js';
 import { modelOf } from './heroes.js';
 import { Kit, limb, plume, ring } from './kit.js';
-import { POSES } from './poses.js';
+import { ARM_POSES, POSES } from './poses.js';
+import { ELEMENTS } from '../rules/moves.js';
 import { createRig } from './rig.js';
 import { rockBody } from './rockbody.js';
 import { GRAIN } from './sculpt.js';
@@ -25,7 +27,6 @@ export const CREATURES = [...Object.entries(SPECIES).map(([id, s]) => ({ id, nam
 export const creatureById = (id) => CREATURES.find((c) => c.id === id) ?? CREATURES[0];
 export const SIZES = [0.68, 0.84, 1, 1.18, 1.38];
 export const SIZE_NAMES = ['Tiny', 'Small', 'Usual', 'Large', 'Huge'];
-export const WEAPONS = ['Sword', 'Hammer', 'Slingshot', 'Staff'];
 export const WINGS = ['feather', 'bat', 'fairy', 'leaf'];
 export const PARTS = CHOICES;
 export const COLORS = ['#c8402c', '#e07a2c', '#e8b83c', '#8aa83c', '#3f8a4a', '#2f8a8a', '#3f7fc4', '#4a55b0', '#7a4ab0', '#b84a8a', '#e88aa8', '#6a4630', '#d8c8a4', '#f0ece4', '#8a8f98', '#33313a'];
@@ -33,7 +34,7 @@ export const EYES = ['#5a7a4a', '#4a9ac4', '#6a4a2a', '#ffc23c', '#e0582c', '#b0
 
 /** A look for a creature, with anything missing filled in as is usual for it. */
 export function wholeLook(look = {}) {
-  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, weapon: WEAPONS[look.weapon] ? look.weapon : 0, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
+  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
   for (const part of Object.keys(PARTS)) out[part] = PARTS[part].includes(look[part]) && !(c.own.includes(part)) ? look[part] : usual[part];
   return out;
 }
@@ -127,11 +128,11 @@ function fitted(pose, from, to, twoHands) {
 }
 function posesFor(body, weapon) {
   const to = measure(body), poses = {};
-  const take = (hero, names) => {
-    const from = measure(modelOf(hero)), fit = (pose) => fitted(pose, from, to, weapon < 2);
-    for (const name of names) { const pose = POSES[hero][name]; poses[name] = name === 'swings' ? pose.map((s) => ({ ...s, windup: fit(s.windup), middle: fit(s.middle), end: fit(s.end) })) : fit(pose); }
+  const take = (hero, names, set = POSES[hero]) => {
+    const from = measure(modelOf(hero)), fit = (pose) => fitted(pose, from, to, ![2, 3].includes(weapon));
+    for (const name of names) { const pose = set[name]; poses[name] = name === 'swings' ? pose.map((s) => ({ ...s, windup: fit(s.windup), middle: fit(s.middle), end: fit(s.end) })) : fit(pose); }
   };
-  take(weapon, ['idle', 'ready', 'run', 'air', 'swings']);
+  const [whose, own] = ARM_POSES[weapon]; take(whose, ['idle', 'ready', 'run', 'air', 'swings'], own);
   take(0, ['dash', 'spin']); take(1, ['fly', 'call', 'storm']); take(2, ['windThrow', 'throw']); take(3, ['block']);
   return poses;
 }
@@ -178,7 +179,7 @@ const BONE_TIP = '#efe3c8';
 
 /** Makes a character. Load its parts with loadLook first. Returns what createRig in rig.js does, and tall: its height in metres. */
 export function createCharacter(some) {
-  const look = wholeLook(some), special = SPECIES[look.kind], body = special ? critter(look.kind, look) : firstBody(look.kind, look), arms = modelOf(look.weapon), { clay } = body, extras = [];
+  const look = wholeLook(some), special = SPECIES[look.kind], body = special ? critter(look.kind, look) : firstBody(look.kind, look), arm = armOf(look.weapon, look.stage, ELEMENTS[look.gem]?.[0], look.cloth), { clay } = body, extras = [];
   let { geometry, rigid } = body;
   if (special) {
     const usual = body.species.tones[0];
@@ -191,8 +192,9 @@ export function createCharacter(some) {
   if (look.tail !== 'none' && !(FIRST[look.kind]?.own.includes('tail'))) extras.push(pieceFor('tails', look.tail, clay, body.hips, body.girth ** 0.5, look.skin));
   if (look.hair !== 'none') extras.push(pieceFor('hair', look.hair, clay, body.head.at, body.head.h, look.hair === 'crest' ? look.skin : look.hairColor));
   if (look.beard !== 'none') extras.push(pieceFor('beard', look.beard, clay, body.head.at, body.head.h, look.hairColor));
+  if (arm.hands) { const [x, y, z] = clay.bones.handR.at, [ex, ey] = clay.bones.foreR.at, s = body.girth ** 0.5; rigid = { ...rigid, handR: new Kit().include(rigid.handR ?? new Kit()).include(arm.hands, { at: [x, y, z], rot: [0, 0, Math.atan2(x - ex, ey - y)], scale: s }) }; }
   for (const g of extras) if (g) g.userData.own = true;
-  const to = measure(body), from = measure(arms), k = (to.shoulder / from.shoulder) ** 0.75, scale = SIZES[look.size];
+  const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = SIZES[look.size];
   let wings = {};
   if (look.wings) {
     const [wing, wingTip] = WING[look.wings](look.wingColor ?? undefined), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
@@ -200,8 +202,8 @@ export function createCharacter(some) {
   }
   const rig = createRig(CREATURES.findIndex((c) => c.id === look.kind), look.cloth, {
     size: body.size * scale, clay, geometry, extras: extras.filter(Boolean), hatGeometry: body.hatGeometry, hatRigid: body.hatRigid, rigid, lids: body.lids, fit: body.fit, ...wings,
-    weapon: arms.weapon, weaponScale: k, ends: arms.ends.map((v) => v * k), edge: arms.edge, lightning: arms.lightning, fork: arms.fork && { x: arms.fork.x * k, z: arms.fork.z * k },
-    glow: ['#ff9a5a', '#b88aff', '#ffe07a', '#7ae8dc'][look.weapon], streak: look.cloth, dome: '#7ad8ff', domeSize: 1,
+    weapon: arm.kit, weaponScale: k, ends: arm.ends.map((v) => v * k), edge: arm.edge, lightning: arm.lightning, fork: arm.fork && { x: arm.fork.x * k, z: arm.fork.z * k },
+    glow: arm.glow, streak: look.cloth, dome: '#7ad8ff', domeSize: 1,
     poses: posesFor(body, look.weapon),
   });
   rig.wear({ hat: look.hat, face: look.face, neck: look.neck });

@@ -129,6 +129,7 @@ export const STALLS = [[-8.5, -8, 0.8, 0], [-12.5, 9, 2.19, 4], [13, 16.5, -2.47
 export const BARRELS = [[13.2, 9.8, 1], [14, 10.8, 0.8], [-17.8, 6.2, 0.9], [-11.5, -10.4, 0.9], [20.6, -9.6, 1], [21.5, -8.9, 0.75], [-29.5, -2, 0.9]];
 export const LANTERNS = [[-6, 6], [6, 6], [-6, -4.5], [4.5, -9], [-19, 8], [19.5, 2], [-4.4, 21], [4.4, 21], [-20, -14], [16, -19]];
 export const TREES = [[-17.5, -20, 0.7], [12.5, -17, 0.72], [-27, 9.5, 0.75], [28.5, 13.5, 0.72], [-13, 28.5, 0.7], [30, -8, 0.7]];
+export const KEEPERS = ['smith', 'trader', 'hatter'];
 /** Who lives there. The first five have work to do. */
 export const PEOPLE = [
   { x: 12.7, z: 14.3, yaw: 2.4, kin: 'kobold', stays: true, role: 'smith' }, { x: -10.3, z: 8.9, yaw: -2.2, kin: 'gnome', stays: true, role: 'trader' }, { x: -9.8, z: -5.6, yaw: Math.atan2(-9.8, -5.6), kin: 'goblin', stays: true, role: 'hatter' },

@@ -15,6 +15,7 @@
 //   stops, give         a zone or wall that foes' shots cannot pass, and stats for everyone inside
 //   form, grow, mount   what you turn into, how big, and what you ride
 // lock: true lets you keep a target in sight.
+import { OPEN } from './open.js';
 import { ABILITIES, PATHS } from './traits.js';
 import { BODY } from './paths/body.js';
 import { CRAFT } from './paths/craft.js';
@@ -30,13 +31,13 @@ export const ELEMENTS = {
 /** What each stat is called where it is explained. A share is shown in percent. */
 export const STATS = {
   hp: ['health'], mp: ['mana'], regen: ['health a second'], mregen: ['mana a second'], armor: ['less damage from every hit'], guard: ['less damage taken', 1], dodge: ['chance that a hit misses you', 1],
-  might: ['damage with everything', 1], melee: ['damage with swords and hammers', 1], ranged: ['damage with slingshots and staffs', 1], spell: ['spell damage', 1], crit: ['chance to hit twice as hard', 1],
+  might: ['damage with everything', 1], melee: ['damage with weapons you swing', 1], ranged: ['damage with weapons that shoot', 1], spell: ['spell damage', 1], crit: ['chance to hit twice as hard', 1],
   first: ['damage to foes that are not hurt yet', 1], finish: ['damage to foes below half health', 1], back: ['damage to foes that are not after you', 1], held: ['damage to foes that are stunned, slowed or held', 1],
-  speed: ['speed', 1], jump: ['jump height', 1], push: ['harder shoves', 1], area: ['wider areas', 1], reach: ['reach with swords and hammers', 1], far: ['range', 1], cool: ['shorter waits', 1], quick: ['faster attacks', 1],
+  speed: ['speed', 1], jump: ['jump height', 1], push: ['harder shoves', 1], area: ['wider areas', 1], reach: ['reach with weapons you swing', 1], far: ['range', 1], cool: ['shorter waits', 1], quick: ['faster attacks', 1],
   shots: ['more shot with every attack', 0, 1], pierce: ['more foe that every shot goes through', 0, 1], leech: ['health whenever a sword or hammer hits'], killheal: ['health when a foe falls'], hurtheal: ['health back after every hit you take'], thorns: ['damage to whoever hits you up close'],
   petmight: ['damage by your helpers', 1], pethp: ['longer lives for your helpers', 1], healing: ['stronger healing', 1], potion: ['stronger potions', 1], potions: ['more potions in your belt', 0, 1], gold: ['gold found', 1], airjump: ['more jump in the air', 0, 1], thrift: ['mana back after every spell'],
   eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
-  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], haggle: ['better prices in shops', 1],
+  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], haggle: [OPEN.shops ? 'better prices in shops' : 'better prices for what you sell', 1],
 };
 export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home'];
 
@@ -151,7 +152,7 @@ const DATA = {
     { mp: 5, spell: 0.05 },
     { quick: 0.06 },
     { area: 0.2 },
-    { twin: 0.5, say: 'Bolts that you cast bring a second one with half its damage.' },
+    { twin: 0.5, shots: 1, say: 'Bolts that you cast bring a second one with half its damage.' },
     { lasting: 0.3, say: 'What your abilities do to foes lasts 30% longer.' },
     { spell: 0.18 },
     { cool: 0.06 },
@@ -287,7 +288,7 @@ const DATA = {
     { ranged: 0.1, far: 0.15 },
     { ranged: 0.14 },
     { ranged: 0.12, far: 0.25, lock: true },
-    { quick: 0.12 },
+    { shots: 1, quick: 0.05 },
     { do: 'rain', dmg: 12, r: 4.5, far: 16, time: 3, every: 0.35, cool: 13, el: 'steel' },
     { do: 'bolt', dmg: 16, far: 26, cool: 8, el: 'steel', fx: { root: 3 } },
     { do: 'bolt', dmg: 54, far: 40, fast: true, cool: 11, el: 'gold', lock: true, slow: true },
@@ -319,7 +320,7 @@ const DATA = {
     { do: 'pet', pet: 'turret', still: true, time: 20, dmg: 8, far: 15, cool: 18, el: 'gold' },
     { do: 'trap', dmg: 14, r: 2, n: 1, time: 60, cool: 8, el: 'gold', fx: { root: 4 } },
     { do: 'trap', dmg: 28, r: 2.4, n: 5, time: 40, cool: 18, el: 'fire', fx: { push: 2 } },
-    { gold: 0.2, chests: true, say: 'Chests hold a third more gold.' },
+    { gold: 0.3, chests: true },
     { pethp: 0.3, petmight: 0.15 },
     { petmight: 0.35 },
     { do: 'bolt', dmg: 6, r: 3.6, far: 16, lob: true, cool: 12, el: 'steel', look: 'net', fx: { root: 3.5 } },
@@ -349,7 +350,7 @@ export const FLAGS = {
   sight: () => 'You see foes on the map.', softland: () => 'You land softly from any height.', wade: () => 'Water does not slow you down.', steady: () => 'You are never slowed or shoved.', timid: () => 'Weak foes leave you alone unless you start it.', runhit: () => 'Attacks no longer slow your steps.',
   climb: () => 'You can climb any wall or cliff: walk into it and hold jump. It takes breath.', cap: (v) => `No single hit can take more than ${pct(v)} of your health.`, aura: (v) => `Friends near you take ${pct(v)} less damage.`, auraMight: (v) => `Friends near you deal ${pct(v)} more damage.`, petguard: (v) => `While a helper is with you, you take ${pct(v)} less damage.`,
   ward: (v) => `The first hit after ${v} quiet seconds does nothing.`, killspeed: (v) => `When a foe falls, you run 30% faster for ${v} seconds.`, still: (v) => `While you stand still, every hit does ${v} less damage.`, calm: () => 'You start to heal by yourself sooner after a fight, and twice as fast.', rescue: () => 'You help friends back on their feet twice as fast.', free: () => 'Burns, poison and frost leave you sooner.',
-  last: (v, m) => (m.wake ? `Once in ${v} seconds, being knocked out fills your health instead.` : `Once in ${v} seconds, a hit that would knock you out leaves you with 1 health.`), swift: () => 'If you have wings, you fly 30% faster.', chests: () => 'Chests hold a third more gold.', lasting: (v) => `What your abilities do to foes lasts ${pct(v)} longer.`,
+  last: (v, m) => (m.wake ? `Once in ${v} seconds, being knocked out fills your health instead.` : `Once in ${v} seconds, a hit that would knock you out leaves you with 1 health.`), swift: () => 'If you have wings, you fly 30% faster.', chests: () => (OPEN.chests ? 'Chests hold a third more gold.' : ''), lasting: (v) => `What your abilities do to foes lasts ${pct(v)} longer.`,
 };
 /** Helpers: [ one, many, look, speed, more ]. mine: it looks like you. bait: foes go for it first. */
 export const PETS = {

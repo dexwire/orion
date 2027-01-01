@@ -1,6 +1,7 @@
 // The hero at these controls: running, jumping, dashing, wings, and the blows of their weapon. The moves and their numbers follow the Dungeon game. A new hero can run, jump and strike. The rest is bought with XP.
 import { COMBOS, HOP } from '../art/shape.js';
 import { MOVES } from '../rules/moves.js';
+import { ARMS } from '../rules/arms.js';
 import { derive } from '../rules/hero.js';
 
 export const TUNE = {
@@ -147,7 +148,7 @@ export class Me {
     if (!this.busy()) {
       if (this.jumpT < TUNE.early) this.jump();
       if (input.pressed('dash')) this.startDash(dir);
-      if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && this.weapon > 1) this.attack();
+      if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && ARMS[this.weapon].far) this.attack();
       for (let i = 0; i < 5; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
       if (input.pressed('potion')) this.drink();
     }
@@ -219,7 +220,7 @@ export class Me {
     const r = this.ride, k = Math.min(1, (r.t += dt) / r.time); this.x = r.from.x + (r.to.x - r.from.x) * k; this.z = r.from.z + (r.to.z - r.from.z) * k; this.y = r.from.y + (r.to.y - r.from.y) * k + r.arc * 4 * k * (1 - k); this.grounded = false; this.vx = this.vz = this.vy = 0; this.speed = 0; this.safe = 0.3;
     if (k < 1) return; this.ride = null; this.y = r.to.y; this.grounded = true; this.world.sound('land', this); this.world.effects.step(this);
   }
-  aimAt() { if (this.attackTime < 0 && !this.act) { this.wantYaw = null; return; } const t = this.world.target(this, this.weapon > 1 || this.held ? 20 : 6); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : this.weapon > 1 || this.held ? this.world.camYaw() : null; }
+  aimAt() { if (this.attackTime < 0 && !this.act) { this.wantYaw = null; return; } const t = this.world.target(this, ARMS[this.weapon].far || this.held ? 20 : 6); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
 
   /** The swing under way. Held back at the top of it, it charges, for someone who has learned that. */
   strike(dt, input) {
@@ -230,7 +231,7 @@ export class Me {
     if (may && this.attackTime + dt * quick >= top) {
       if (this.combo !== 2) { this.combo = 2; this.attackTime = COMBOS[this.weapon][2].windup * 0.9; }
       const was = this.power1; this.attackTime = COMBOS[this.weapon][2].windup * 0.9; this.power1 = clamp((this.attackHeld - TUNE.tap) / (TUNE.charge * 0.9), 0, 1);
-      this.world.effects.gather({ x: this.x, y: this.y + 1.2, z: this.z }, this.power1 >= 1 ? 'shadow' : ['steel', 'storm', 'force', 'ice'][this.weapon], this.power1); if (this.power1 >= 1 && was < 1) { this.world.sound('charge', this, { pitch: 1.3 }); this.world.rumble(0.2, 0.5, 90); }
+      this.world.effects.gather({ x: this.x, y: this.y + 1.2, z: this.z }, this.power1 >= 1 ? 'shadow' : this.base.el, this.power1); if (this.power1 >= 1 && was < 1) { this.world.sound('charge', this, { pitch: 1.3 }); this.world.rumble(0.2, 0.5, 90); }
       return;
     }
     this.attackTime += dt * quick; const { windup, active, recover } = s;

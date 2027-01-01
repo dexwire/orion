@@ -100,7 +100,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .faces .on, .faces .on:hover, .arms .on, .arms .on:hover, .sizes .on, .sizes .on:hover { background: var(--gold); color: var(--on-gold); }
 .faces .on svg, .arms .on svg, .arms .on small { color: inherit; }
 .faces + .lead { margin-top: 0.9rem; }
-.arms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.arms { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr)); gap: 0.5rem; }
 .arms svg { width: 3.2rem; height: 3.2rem; color: var(--gold); }
 .sizes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
 .sizes button { align-content: end; min-height: 6.4rem; }
@@ -599,3 +599,10 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 @media (max-width: 90rem) { body[data-device='gamepad'] .tabs button:not(.on) span { display: none; } }
 @media (orientation: portrait) { .kit .main-side { padding-top: 0.5rem; } .panel.game .tabs button { padding-inline: 0.32rem; } }
 @media (max-width: 27rem) { .panel.game .tabs .on span { display: none; } .panel.game .tabs .on { padding-inline: 0.7rem; } }
+.arms .arm { min-height: 7.2rem; border: 2px solid transparent; }
+.arms .held, .arms .held:hover { border-color: var(--gold); }
+.arms .arm.on, .arms .arm.on:hover { background: var(--line); color: inherit; box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+.arms .arm.on svg { color: var(--gold); }
+.arms .arm.on small { color: inherit; }
+.arms .locked, .arms .locked:hover { background: none; border: 2px dashed var(--line); color: var(--muted); }
+.arms .arm.locked svg { color: var(--edge); }

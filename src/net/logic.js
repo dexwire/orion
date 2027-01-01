@@ -6,6 +6,8 @@
 import { ABILITIES } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
 import { BAG, SLOTS, canLearn, derive, learn, learnTechnique, levelOf, makeItem, newHero, priceOf, sells, stockOf, techniqueById, unlearn } from '../rules/hero.js';
+import { OPEN } from '../rules/open.js';
+import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { foeById, healthOf, xpOf } from '../rules/foes.js';
 import { sha256 } from './sha256.js';
 
@@ -137,7 +139,7 @@ const ACTS = {
     const account = me(ctx); name = text(name, 18);
     if (name.length < 2) no('Give your hero a name.');
     if (ctx.db.heroes.where('account', account).length >= HEROES) no(`You can have ${HEROES} heroes.`);
-    const clean = cleanLook(look); clean.wings = null; clean.weapon = num(clean.weapon ?? 0, 0, 3); for (const k of ['hat', 'face', 'neck']) clean[k] = null;
+    const clean = cleanLook(look); clean.wings = null; for (const k of ['hat', 'face', 'neck']) clean[k] = null;
     ctx.db.heroes.put({ id: next(ctx, 'hero'), account, name, data: JSON.stringify(newHero(name, clean)), made: ctx.now });
   },
   dropHero(ctx, { id }) { const { row } = mine(ctx, String(id)); if (ctx.db.actors.get(row.account)?.hero === row.id) goHome(ctx, row.account); ctx.db.heroes.del(row.id); },
@@ -237,8 +239,8 @@ const ACTS = {
   fell(ctx) { const { row, hero } = mine(ctx); hero.gold = Math.floor(hero.gold * 0.92); save(ctx, row, hero); },
 
   // ---------------------------------------------------------------- Growing
-  learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); },
-  unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); },
+  learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); face(ctx, hero); },
+  unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); face(ctx, hero); },
   technique(ctx, { id }) { const { row, hero } = mine(ctx), t = techniqueById(id); if (!learnTechnique(hero, id)) no(t?.needs && !hero.tech.includes(t.needs) ? `Needs ${techniqueById(t.needs).name}.` : 'You need more XP.'); save(ctx, row, hero); face(ctx, hero); },
   slot(ctx, { n, id }) {
     const { row, hero } = mine(ctx);
@@ -249,10 +251,14 @@ const ACTS = {
   },
   look(ctx, { look }) {
     const { row, hero } = mine(ctx), clean = cleanLook(look), old = hero.look;
-    hero.look = { ...old, ...clean, weapon: hero.gear.weapon?.type ?? old.weapon, wings: hero.tech.includes('glide') ? clean.wings ?? old.wings ?? 'feather' : null };
+    hero.look = { ...old, ...clean, wings: hero.tech.includes('glide') ? clean.wings ?? old.wings ?? 'feather' : null };
     for (const slot of ['hat', 'face', 'neck']) if (hero.look[slot] && !hero.wear.includes(hero.look[slot])) hero.look[slot] = null;
+    dress(hero);
     save(ctx, row, hero); face(ctx, hero);
   },
+
+  /** Takes another weapon that one has learned to use. */
+  arm(ctx, { weapon }) { const { row, hero } = mine(ctx); weapon = num(weapon, 0, ARMS.length - 1); if (!skillWith(hero, weapon)) no('You have not learned to use that.'); hero.arm = weapon; dress(hero); save(ctx, row, hero); face(ctx, hero); },
 
   // ---------------------------------------------------------------- Things
   equip(ctx, { uid }) {
@@ -261,11 +267,12 @@ const ACTS = {
     hero.bag = hero.bag.filter((i) => i !== item);
     if (hero.gear[item.kind]) hero.bag.push(hero.gear[item.kind]);
     hero.gear[item.kind] = item;
-    if (item.kind === 'weapon') hero.look.weapon = item.type;
+    if (item.kind === 'weapon') hero.arm = item.type; dress(hero);
     save(ctx, row, hero); face(ctx, hero);
   },
   sell(ctx, { uid }) { const { row, hero } = mine(ctx), item = hero.bag.find((i) => i.uid === uid); if (!item) no('You do not have that.'); hero.bag = hero.bag.filter((i) => i !== item); hero.gold += sells(item, hero); save(ctx, row, hero); },
   buy(ctx, { shop, uid }) {
+    if (!OPEN.shops) no('The shops are closed.');
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), w = ctx.db.worlds.get(actor.world), item = shopOf(ctx.db, w, hero, shop, ctx.now).find((i) => i.uid === uid);
     if (!item || hero.bag.some((i) => i.uid === uid) || Object.values(hero.gear).some((i) => i?.uid === uid)) no('That is sold out.');
     if (hero.gold < priceOf(item, hero)) no('You need more gold.');
@@ -273,12 +280,14 @@ const ACTS = {
     hero.gold -= priceOf(item, hero); hero.bag.push(item); save(ctx, row, hero);
   },
   wear(ctx, { id, price }) { // hats and the like. Only for looks, so the page may name the price.
+    if (!OPEN.shops) no('The shops are closed.');
     const { row, hero } = mine(ctx); price = num(price, 15, 500); id = text(id, 16);
     if (hero.wear.includes(id)) no('You have that already.');
     if (hero.gold < price) no('You need more gold.');
     hero.gold -= price; hero.wear.push(id); save(ctx, row, hero);
   },
   chest(ctx, { id, level, boss }) {
+    if (!OPEN.chests) no('It is empty.');
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), key = `${actor.zone.split('/')[1]}.${text(id, 16)}`, had = hero.chests[actor.world] ??= [];
     if (had.includes(key)) no('You have opened this one already.');
     if (had.length > 200) no('It is empty.');

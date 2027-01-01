@@ -1,4 +1,5 @@
 // Draws the open land that world/land.js lays out: ground, plants, water, lava and weather.
+import { KEEP } from '../art/shape.js';
 import * as THREE from 'three';
 import { Kit, ball, plume, rod, softEdge } from '../art/kit.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
@@ -74,7 +75,8 @@ function surveyGround(land) {
         steep + canyon * 0.3 * rest, path * (1 - town) * (1 - snow * 0.6) + (swamp * 0.4 + canyon * 0.25) * rest + muddy, paved, (volcano * rest + heat) * (1 - steep * 0.5),
       ], k * 8);
 
-      cover.grass[k] = (meadow * (0.35 + lush * 0.65) + forest * 0.3 * lush + swamp * (0.25 + lush * 0.4) + oasis * 0.9) * (1 - bare);
+      const indoors = Math.abs(x - KEEP.x) < KEEP.w / 2 + 1 && Math.abs(z - KEEP.z) < KEEP.d / 2 + 1; // nothing grows in the hall of the castle
+      cover.grass[k] = indoors ? 0 : (meadow * (0.35 + lush * 0.65) + forest * 0.3 * lush + swamp * (0.25 + lush * 0.4) + oasis * 0.9) * (1 - bare);
       cover.fern[k] = (forest + swamp * 0.5) * smooth(0.3, 0.6, fine) * (1 - bare);
       cover.flower[k] = (meadow * smooth(0.5, 0.75, noise(x * 0.1 + 7, z * 0.1 + 7)) + forest * 0.1 + oasis * 0.3) * (1 - bare);
     }

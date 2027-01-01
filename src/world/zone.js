@@ -1,4 +1,5 @@
 // Any place that can be walked in: the open land of a world, or one of its dungeons.
+import { OPEN, closed } from '../rules/open.js';
 import { edgeOf, topOf } from '../art/shape.js';
 
 const CELL = 8;
@@ -23,6 +24,7 @@ export class Zone {
    */
   constructor(parts) {
     Object.assign(this, { props: [], colliders: [], waters: [], pools: [], packs: [], chests: [], exits: [], folk: [], radius: 1e6 }, parts);
+    this.props = this.props.filter((p) => !closed(p.kind)); this.colliders = this.colliders.filter((c) => !closed(c.of)); if (!OPEN.chests) this.chests = [];
     for (const c of this.colliders) this.#list(c);
   }
 
