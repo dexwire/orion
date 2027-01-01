@@ -1,8 +1,8 @@
 // Everything short-lived: sparks, dust, shock waves, lightning, things that fly and circles on the ground. The bits and pictures come from Perimeter.
 import * as THREE from 'three';
 import { DETAILED } from '../art/look.js';
-import { createDome, createFireRing, createThunderbolts } from '../art/gear.js';
-import { Kit, ball, boulder, limb, rod, softEdge } from '../art/kit.js';
+import { arrowKit, createDome, createFireRing, createThunderbolts } from '../art/gear.js';
+import { Kit, ball, boulder, cone, limb, rod, softEdge } from '../art/kit.js';
 import { random } from '../art/noise.js';
 import { asLight, flat } from '../art/post.js';
 import { ELEMENTS } from '../rules/moves.js';
@@ -296,6 +296,8 @@ function createFlying(scene) {
   const kits = {
     stone: () => new Kit().add(boulder(5, 1, 0.3), '#8a8378', { scale: 0.13, finish: 'stone' }), rock: () => new Kit().add(boulder(9, 2, 0.35), '#7f7668', { scale: 0.5, finish: 'stone' }),
     blade: () => new Kit().add(limb([[0, 0, 0.4], [0, 0, 0], [0, 0, -0.75]], [0.03, 0.075, 0.004], 6), '#dfe8f4', { finish: 'metal' }).add(rod(0.035, 0.035, 0.24, 8), '#6b4329', { at: [0, 0, 0.5], rot: [Math.PI / 2, 0, 0] }),
+    arrow: () => new Kit().include(arrowKit(), { at: [0, 0, 0.4] }), bolt: () => new Kit().add(rod(0.014, 0.014, 0.42, 6), '#a87848', { rot: [Math.PI / 2, 0, 0] }).add(cone(0.032, 0.14, 6), '#dfe8f4', { at: [0, 0, -0.27], rot: [-Math.PI / 2, 0, 0], finish: 'metal' }).add(new THREE.BoxGeometry(0.1, 0.006, 0.12), '#c8402c', { at: [0, 0, 0.18], finish: 'cloth' }),
+    rang: () => new Kit().add(limb([[-0.34, 0, 0.16], [-0.18, 0, -0.06], [0, 0, -0.16], [0.18, 0, -0.06], [0.34, 0, 0.16]], [0.02, 0.05, 0.062, 0.05, 0.02], 9), '#c88a3c', { scale: [1, 0.36, 1], finish: 'gloss' }),
     flask: () => new Kit().add(ball(14, 10), '#6af0c0', { scale: 0.17, finish: 'glow' }).add(rod(0.05, 0.06, 0.16, 8), '#c8b48a', { at: [0, 0.2, 0] }), net: () => new Kit().add(ball(7, 5), '#c8b48a', { scale: 0.28, finish: 'cloth' }),
   }, spare = {};
   return {

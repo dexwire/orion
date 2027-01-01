@@ -7,7 +7,7 @@ import { DRESSED, SKIN } from './sculpt.js';
 import { itemById } from './cosmetics.js';
 import { amplitude, armAt, bobAt, cadence, legAt, runShare } from './gait.js';
 import { KEYS } from './poses.js';
-import { WRIST, createBands, createDome, createLightning, createRibbon, createStreak } from './gear.js';
+import { WRIST, createBands, createChain, createDome, createLightning, createRibbon, createStreak } from './gear.js';
 
 const N = Object.fromEntries(KEYS.map((key, i) => [key, i]));
 const list = (pose) => Float64Array.from(KEYS, (key) => pose[key] ?? 0);
@@ -181,7 +181,8 @@ export function createRig(index, color, model) {
   if (dome) root.add(dome.mesh);
   const bolts = model.lightning && createLightning();
   bolts?.forEach((bolt) => { bolt.position.set(...model.lightning); weapon.add(bolt); });
-  const ribbon = model.edge && createRibbon(model.glow ?? color, model.edge, weapon, root);
+  const chain = model.chain && createChain(root, model.chain);
+  const ribbon = (model.edge || chain) && createRibbon(model.glow ?? color, model.edge, weapon, root, chain?.ends);
   // The dash is Blinx's own, unless the model says otherwise.
   const streakColor = model.streak;
   const streak = streakColor ? createStreak(streakColor) : null;
@@ -210,7 +211,7 @@ export function createRig(index, color, model) {
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   /** Turns a hand so that the grip of the weapon runs through it. end: the turn of the forearm. Returns where the grip is, seen from the wrist. */
   const palms = ['R', 'L'].map((s) => { const [e, w] = [`fore${s}`, `hand${s}`].map((n) => clay.bones[n].at), d = V().set(w[0] - e[0], w[1] - e[1], 0).normalize(), k = s === 'R' ? 1 : -1; return { bone: bones[`hand${s}`], dir: d, out: V().set(-d.y * k, d.x * k, 0) }; });
-  const shaft = V(), across = V(), wrist = new THREE.Quaternion(), undo = new THREE.Quaternion(), STRAIGHT = new THREE.Quaternion(), holds = Boolean(model.weapon?.parts?.size) && !model.fork;
+  const shaft = V(), across = V(), wrist = new THREE.Quaternion(), undo = new THREE.Quaternion(), STRAIGHT = new THREE.Quaternion(), holds = Boolean(model.weapon?.parts?.size) && (!model.fork || Boolean(model.fork.bow));
   function hold({ bone, dir, out }, end, share) {
     shaft.set(0, 0, -1).applyEuler(weapon.rotation); across.copy(out).applyQuaternion(end); wrist.setFromUnitVectors(across, shaft); const far = 2 * Math.acos(Math.min(1, Math.abs(wrist.w)));
     share *= Math.min(1, 1.35 / Math.max(0.01, far)); wrist.slerp(STRAIGHT, 1 - share); wrist.multiply(end); bone.quaternion.copy(undo.copy(end).invert()).multiply(wrist); return grip.copy(dir).applyQuaternion(wrist).multiplyScalar(size * 0.05);
@@ -517,17 +518,18 @@ export function createRig(index, color, model) {
       if (bands) {
         // At rest the pouch hangs behind the fork. Let go, and it snaps back there.
         const pulling = attacking && f.attackTime < swingOf(f).windup;
-        pouchGoal.set(0, -0.05, model.fork.z + 0.03).applyEuler(weapon.rotation).add(weapon.position);
+        pouchGoal.set(0, model.fork.bow ? model.fork.y : -0.05, model.fork.bow ? 0 : model.fork.z + 0.03).applyEuler(weapon.rotation).add(weapon.position);
         if (pulling) pouchGoal.set(v('lx') + 0.02, v('ly') + drop, v('lz') - 0.05);
         pouch.lerp(pouchGoal, 1 - Math.exp(-(pulling ? 24 : 70) * dt));
-        bands.stretch(weapon, pouch);
+        bands.stretch(weapon, pouch, pulling && weapon.position);
       }
+      if (model.thrown) weapon.visible = !(attacking && through > 0.35 && through < 4);
       left.set(v('lx') * cos + v('lz') * sin + v('sx') * 0.7, v('ly') + drop * 0.8 - breathe * 0.006, v('lz') * cos - v('lx') * sin + v('sz') * 0.8);
       from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
       swingArm(1, left, loosely * (model.map && map.visible ? 0.3 : 1), cycle + 0.5, run, reach, sway);
       if (curl) left.lerp(grip.set(-0.16, centre, -0.2), curl);
       // The second hand slides onto the grip, behind the first.
-      if (v('two') > 0.01) left.lerp(grip.set(0, 0, 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
+      if (v('two') > 0.01) left.lerp(grip.set(0, 0, model.second ?? 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
       from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
       arms[1].solve(from, left, chestTurn, elbows, end); if (holds) hold(palms[1], end, clamp(v('two'), 0, 1));
       if (map) {
@@ -586,6 +588,7 @@ export function createRig(index, color, model) {
         }
         middle.position.y += fly * falling * depth * 0.1;
       }
+      chain?.update(weapon, frozen ? 0 : Math.min(dt, 0.05), attacking ? clamp(through < 0 ? 0.35 : 1.6 - through * 0.6, 0, 1) : whirling ? 1 : 0);
       ribbon?.update(frozen ? 0 : dt, (through >= 0 && through < 1.05) || dashing || whirling, whirling || (attacking && f.combo === 2));
       if (streak) {
         streak.group.visible = dash > 0.03;

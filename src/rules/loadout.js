@@ -1,8 +1,10 @@
 // What foes learn. They buy abilities from the same tree as the heroes, at the same prices, and their level is what that cost them, just as for a hero.
 import { foeById } from './foes.js';
+import { GIFTS } from './gifts.js';
 import { HEAD, canLearn, levelOf, spentOn } from './hero.js';
 import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
+import { wayTo } from './tree.js';
 
 /** The paths that suit each of them, the most fitting first. The first is where all of its kind begin, the others come in another order for each. */
 const TAUGHT = {
@@ -66,10 +68,10 @@ const SELF = ['boon', 'mend', 'call'];
 // What a passive ability is worth to a foe: [how much it takes, how hard it hits, how fast it is, how soon it strikes again]
 const WORTH = { hp: [0.006], guard: [1], armor: [0.02], ward: [0.003], dodge: [0.7], regen: [0.05], eproof: [0.25], wideproof: [0.2], shotproof: [0.2], aura: [0.5], melee: [0, 0.6], ranged: [0, 0.6], spell: [0, 0.6], might: [0, 1], crit: [0, 0.6], auraMight: [0, 0.5], finish: [0, 0.2], first: [0, 0.15], speed: [0, 0, 0.7], quick: [0, 0, 0, 1], cool: [0, 0, 0, 1] };
 const MOST = [0.45, 0.35, 0.18, 0.25], KEYS = ['tough', 'might', 'pace', 'quick'];
-function worth(a) { const m = MOVES.get(a.id), out = [0, 0, 0, 0]; if (!m || m.do) return null; for (const k in WORTH) if (m[k] > 0) WORTH[k].forEach((v, i) => { out[i] += v * m[k]; }); return out.some((v) => v > 0) ? out : null; }
+function worth(m) { const out = [0, 0, 0, 0]; if (!m || m.do) return null; for (const k in WORTH) if (m[k] > 0) WORTH[k].forEach((v, i) => { out[i] += v * m[k]; }); return out.some((v) => v > 0) ? out : null; }
 
 const cached = (make) => { const made = new Map(); return (...key) => { const k = key.join('|'); if (!made.has(k)) made.set(k, make(...key)); return made.get(k); }; };
-const actives = cached((id) => translate(abilityOf(id))), passives = cached((id) => worth(abilityOf(id)));
+const actives = cached((id) => translate(abilityOf(id))), passives = cached((id) => worth(MOVES.get(id))), gifts = cached((id) => worth(GIFTS[id]));
 const abilityOf = (id) => PATHS.get(id.slice(0, id.lastIndexOf('.'))).abilities.find((a) => a.id === id);
 /** Whether an ability does anything for a foe. */
 export const suits = (id) => !!(actives(id) ?? passives(id));
@@ -109,6 +111,7 @@ export const loadoutOf = cached((kind, level, way) => {
   }
   if (!moves.length) { const a = known.find((q) => actives(q.id)); if (a) { const [move, share, wait, rest, reach, more] = actives(a.id); moves.push([move, tenth(share * base), wait, rest, reach, more]); } }
   for (const id of owned) passives(id)?.forEach((v, i) => { sum[i] += v; });
+  for (const id of wayTo(owned)) gifts(id)?.forEach((v, i) => { sum[i] += v; }); // what every choice on the way gives
   const spent = spentOn({ owned });
   return { owned, spent, level: levelOf({ owned }), moves, others: owned.filter((id) => !actives(id) && passives(id)), ...Object.fromEntries(KEYS.map((k, i) => [k, MOST[i] * (1 - Math.exp(-sum[i] / MOST[i]))])) };
 });

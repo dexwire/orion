@@ -169,5 +169,27 @@ const SPEAR = {
   air: pose(blinx, { x: 0.36, y: 1.05, z: -0.1, pitch: 0.5, yaw: 0.1, lx: -0.42, ly: 1.05, lz: -0.05, cp: -0.12, ry: 0.16, rz: -0.12, fy: 0.05, fz: 0.16 }),
   swings: [jabs(0.92, 0.05), jabs(0.8, 0.28), BLINX.swings[2]],
 };
+const aim = { x: 0.07, y: 1.12, z: -0.56, pitch: 1.55, yaw: 0, hy: 0.45, cy: 0.5, ny: -0.85 };
+const nocked = pose(blinxReady, { ...bare, x: 0.17, y: 0.92, z: -0.38, pitch: 1.25, yaw: 0.25, lx: -0.06, ly: 0.9, lz: -0.28, hy: 0.35, cy: 0.2, ny: -0.5, rz: -0.14, rx: 0.03, fz: 0.15, fx: -0.05 });
+const pulled = { ...aim, lx: -0.1, ly: 1.16, lz: 0.02, dip: 0.08, sz: 0.04, rz: -0.18, fz: 0.18 }, flown = { ...aim, pitch: 1.45, lx: -0.34, ly: 1.16, lz: 0.16, dip: 0.04, sz: 0.06, cy: 0.66, rz: -0.16, fz: 0.18 };
+const BOW = {
+  idle: pose(blinx, { ...bare, x: 0.31, y: 0.72, z: -0.1, pitch: 0.85, yaw: 0.15 }), ready: nocked,
+  run: pose(FISTS.run, { x: 0.31, y: 0.78, z: -0.12, pitch: 0.55, yaw: -0.3 }), air: pose(FISTS.air, { pitch: 1.1, yaw: -0.2 }),
+  swings: [swing(nocked, pulled, flown, { ...flown, dip: 0.07 }), swing(nocked, { ...pulled, dip: 0.14, y: 1.07, ly: 1.11 }, flown, { ...flown, cy: 0.58 }), swing(nocked, { ...pulled, dip: 0.2, y: 1.06, ly: 1.12, lz: 0.1, cy: 0.66, cp: 0.08, ny: -1, rz: -0.26, fz: 0.24 }, { ...flown, sz: 0.1, cp: 0.12 }, { ...flown, sz: 0.14, rz: -0.06, fz: 0.3 })],
+};
+const shoulder = pose(blinxReady, { x: 0.15, y: 0.96, z: -0.22, pitch: -0.12, yaw: 0.2, roll: 0, two: 1, hy: -0.3, cy: -0.2, ny: 0.4 });
+const fired = (dip) => swing(shoulder, { x: 0.13, y: 1.12, z: -0.3, pitch: 0.02, yaw: 0, dip, np: 0.05 }, { x: 0.13, y: 1.16, z: -0.2, pitch: 0.24, yaw: 0, dip, sz: 0.06, cp: 0.08 }, { x: 0.12, y: 0.82, z: -0.3, pitch: -0.55, yaw: 0.15, dip: dip + 0.06, two: 0, lx: 0.02, ly: 0.9, lz: -0.3, cp: -0.24, np: 0.3, sz: 0 }); // it kicks, and sinks to be loaded
+const CROSS = {
+  idle: pose(blinx, { x: 0.22, y: 0.82, z: -0.14, pitch: -0.5, yaw: 0.5, roll: 0, two: 1 }), ready: shoulder,
+  run: pose(blinx, { x: 0.2, y: 0.86, z: -0.16, pitch: 0.25, yaw: 0.75, roll: 0, two: 1, dip: 0.05, hp: -0.16, cp: -0.14, np: 0.2, rx: 0, rz: 0, fx: 0, fz: 0 }),
+  air: pose(blinx, { x: 0.24, y: 1, z: -0.2, pitch: 0.2, yaw: 0.3, two: 1, cp: -0.12, ry: 0.16, rz: -0.12, fy: 0.05, fz: 0.16 }),
+  swings: [fired(0.07), fired(0.1), fired(0.16)],
+};
+const CHAIN = {
+  idle: pose(blinx, { ...bare, x: 0.33, y: 0.86, z: -0.2, pitch: 0.7, yaw: -0.1 }), ready: pose(blinxReady, { ...bare, x: 0.28, y: 1.06, z: -0.2, pitch: 1.0, yaw: 0.1, lx: -0.28, ly: 0.9, lz: -0.24 }),
+  run: pose(FISTS.run, { x: 0.33, y: 0.98, z: -0.16, pitch: 1.0, yaw: -0.2 }), air: pose(FISTS.air, { y: 1.15, pitch: 1.1 }),
+  swings: BLINX.swings.map((s) => ({ ...s, windup: { ...s.windup, two: 0, lx: -0.34, ly: 0.95, lz: -0.2 }, middle: { ...s.middle, two: 0, lx: -0.38, ly: 0.9, lz: 0 }, end: { ...s.end, two: 0, lx: -0.36, ly: 0.9, lz: 0.1 } })),
+};
+const RANG = { idle: pose(easy, { pitch: -0.3 }), ready: poised, run: pose(FISTS.run, { pitch: 0.5 }), air: pose(FISTS.air, { pitch: 0.9 }), swings: [toss(0.02, { x: 0.4, y: 1.16, roll: -SIDE }), toss(-0.14, { x: 0.42, y: 1.04, roll: -SIDE }), toss(-0.1, { x: 0.38, y: 1.24, z: 0.2, dip: 0.16, roll: -SIDE })] };
 /** By the number of the weapon in rules/arms.js: whose body the pose was made for, and the pose. */
-export const ARM_POSES = [[0, BLINX], [1, SLEDGE], [2, GIMPERS], [3, MUDDLETOP], [0, FISTS], [0, SHIELD], [0, KNIVES], [0, SPEAR], [1, SLEDGE]];
+export const ARM_POSES = [[0, BLINX], [1, SLEDGE], [2, GIMPERS], [3, MUDDLETOP], [0, FISTS], [0, SHIELD], [0, KNIVES], [0, SPEAR], [1, SLEDGE], [0, BOW], [0, CROSS], [0, CHAIN], [0, RANG], [1, SLEDGE]];
