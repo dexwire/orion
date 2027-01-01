@@ -96,6 +96,7 @@ export function createHud({ input, net, audio }) {
   const ui = {
     game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), roams: () => panels.now() === 'map', shut: () => panels.shut(), role: roleOf,
     show(on) { hud.hidden = !on; if (!on) { vital.hidden = true; was.vital = false; } }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); for (const el of pins.values()) el.remove(); pins.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
+    loaded() { $('#loading').hidden = true; },
     loading(text) { const l = $('#loading'); l.hidden = !text; if (text) { l.querySelector('p').textContent = text; hud.hidden = true; } else hud.hidden = false; },
     arrive(zone, world) { ui.big(world.name, `${zone.town.name}, under ${zone.sky.name}`); $('#where').textContent = ''; seen = null; },
     toast(text) { const last = toasts.lastChild; if (last?.textContent === text) return; const el = document.createElement('p'); el.textContent = text; toasts.append(el); while (toasts.children.length > 4) toasts.firstChild.remove(); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); },
