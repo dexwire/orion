@@ -15,7 +15,7 @@ export function createPowers(w) {
 
   /** Hurts foes, as the hero here. as: what kind of attack it is, see hits.js. path: the path or paths it comes from, for the trials. */
   function strike(foe, base, sort, { fx, el = 'force', from = w.me, drain, share, path, as = hitOf(el, sort) } = {}) {
-    const { damage, crit } = w.me.power(base, sort, foe), more = { ...fx };
+    const { damage: full, crit } = w.me.power(base, sort, foe), damage = full * (w.me.ails.soft ? 0.75 : 1), more = { ...fx };
     for (const k in more) if (!['push', 'pull', 'lift'].includes(k)) more[k] = round(more[k] * (1 + w.me.stat('lasting')));
     if (more.push) more.push = round(more.push * (1 + w.me.stat('push')));
     const ember = w.me.stat('ember'), frost = w.me.stat('frostbite'); if (ember) more.burn = Math.max(more.burn ?? 0, 2); if (frost) more.slow = Math.max(more.slow ?? 0, frost);

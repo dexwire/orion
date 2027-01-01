@@ -134,10 +134,6 @@ export function lookOf(kind, seed, clan) {
   for (const [k, v] of Object.entries(look)) out[k] = Array.isArray(v) ? v[Math.floor(rand() * v.length)] : v;
   if (clan) out.kind = kinOf(kind, clan); return out;
 }
-export const healthOf = (kind, level, players = 1) => Math.round(FOES[kind].hp * (1 + 0.34 * (level - 1)) * (1 + 0.55 * (players - 1)));
-export const hurtsOf = (level) => 1 + 0.16 * (level - 1);
-/** XP for bringing it down: 1 to 4 by how dangerous it is, and more for the big ones. */
-export const xpOf = (kind, level) => { const f = FOES[kind], one = level < 3 ? 1 : level < 6 ? 2 : level < 11 ? 3 : 4; return f.boss ? 9 + one * 3 : f.big ? 4 + one : one; };
 export const FOE_IDS = Object.keys(FOES);
 /** What it is called in a world with such a clan. */
 export const nameOf = (kind, clan) => (clan && CLAN.includes(kind) ? `${clan.name} ${FOES[kind].name.toLowerCase()}` : FOES[kind].name);

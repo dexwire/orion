@@ -16,13 +16,14 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 - **The world.** Only the town is the same everywhere. Around it every world is new: its own mix out of 12 biomes, its own hills, roads, villages and small places, its own sky, and its own pick of foes, bosses and bandits.
 - **Homes.** Every kind of creature builds its own kind of home. Above the ground homes stand in villages only: in every land one of its foes, with six homes around a fire and a path that leads there, and at most one of friendly folk, all far apart. Below, a dungeon has its homes in its widest cavern. You can tell from afar who is waiting.
 - **Towns below the ground.** Five in every world, each in another land: crystal, ice, gold and mushrooms, which are never met above, and a grotto, a fire cave or a root hollow. You walk in. The town comes first, with an elder who has work and a trader, and the wild caverns lie behind it.
-- **Foes.** Each biome and each kind of dungeon has foes of its own, a big one that roams there, and a lord in every lair. They are as strong as the heroes who are there: near the town they match the lowest level among them, and the highest at the rim or at the far end of a dungeon.
+- **Foes.** Each biome and each kind of dungeon has foes of its own, a big one that roams there, and a lord in every lair. They are as strong as the heroes who are there: near the town they match the lowest level among them, and the highest at the rim or at the far end of a dungeon. From level 2 on they also fight with abilities from the tree that suit their kind, under the same names, and use more of them as they level up, up to five at once. The name of the ability shows above them as they get ready, and every one gives a warning first. Two foes of one kind may have learned different things.
+- **Levels.** One scale for everyone. Your level comes from the XP you have spent in the tree: level 5 is 96 XP, level 10 is 486, level 20 is 2166. A foe's level is what its own abilities would cost a hero. Foes at your level or one above give the usual XP, those further above give up to twice as much, those below give less, and those four or more below give none.
 - **Work.** The crier, village elders, the guides at the towns below, a scout on the road into every biome, and the wardens give it out. You can have five jobs at once, and any of them pays. Some need a fight. Others ask you to gather, to take back what was stolen, or to listen to a camp without being seen.
 - **Gathering.** Sparkles show what can be picked up, and F does it. There are 33 kinds, two or three for each kind of land. They give XP, the trader buys them, and they grow back. A hero can grow without ever fighting.
 - **Sneaking.** Learned in the tree: Sneaker and Light Touch teach it, Light Touch also picks pockets, and Palm It takes stolen goods. Then it is Z, L3 or the Sneak button. Foes see half as far, and hardly anything behind them. A blow they did not see coming does half as much again.
 - **Masters.** Nine of them live in the villages, one for each part of the skill tree. Each has a trial for every path, and every trial can be passed three times.
 - **Strengths and weaknesses.** Every attack is one of nine kinds. Every foe takes half as much again from some of them and less from others. The codex says which, once you have beaten one.
-- **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 994 abilities on one map and each can be read, learned or not. The codex has a page for each of the 69 foes, which fills in once you have beaten one.
+- **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 994 abilities on one map and each can be read, learned or not. The codex has a page for each of the 70 foes, with what it has learned at every level, which fills in once you have beaten one.
 - **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in the castle, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
 - **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
 - **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.
@@ -50,7 +51,7 @@ It is plain JavaScript without a build step. `npm start` and open http://127.0.0
 
 | Folder | What it holds |
 | --- | --- |
-| `src/rules` | The tree, what every ability does, heroes, things and foes |
+| `src/rules` | The tree, what every ability does, heroes, things and foes. `loadout.js` is what foes learn, and what beating them is worth |
 | `src/world` | Making land and dungeons from a seed |
 | `src/art`, `src/view` | Models, textures and light, and drawing a place |
 | `src/play` | Moving, fighting, foes, camera, controls and sound |

@@ -3,16 +3,20 @@ import * as THREE from 'three';
 import { ELEMENTS, MOVES } from '../rules/moves.js';
 import { ARMS } from '../rules/arms.js';
 import { itemById } from '../rules/goods.js';
-import { SLOTS, jobsOf } from '../rules/hero.js';
+import { SLOTS, jobsOf, levelOf } from '../rules/hero.js';
+import { learnsFrom } from '../rules/loadout.js';
 import { icon, moveIcon } from './icons.js';
 import { drawMap } from './map.js';
 import { roleOf } from '../play/people.js';
 import { FINDS } from '../rules/finds.js';
 
+// What can be wrong with the hero, and the colour of it
+const AILS = { fire: ['Burning', 'fire'], poison: ['Poisoned', 'poison'], ice: ['Chilled', 'ice'], root: ['Held', 'life'], weak: ['Exposed', 'rage'], soft: ['Weakened', 'shadow'], hush: ['Silenced', 'mind'], blood: ['Bleeding', 'blood'] };
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function createHud({ input, net, audio }) {
-  const $ = (s) => document.querySelector(s), hud = $('#hud'), toasts = $('#toasts'), v = new THREE.Vector3(); let game = null, panels = null;
+  const $ = (s) => document.querySelector(s), hud = $('#hud'), toasts = $('#toasts'), v = new THREE.Vector3(), rankOf = (f) => { const k = learnsFrom(levelOf(net.hero), f.level); return k > 1 ? 'above' : k <= 0 ? 'nothing' : k < 1 ? 'below' : ''; }; let game = null, panels = null;
   // The deck, after the one in the Dungeon game: a low arch of discs with the bars below. Triggers outside, bumpers inside, both bumpers in the middle, the rest above.
   const DISCS = { s0: [46, 78, 25], s1: [122, 66, 27], s3: [250, 56, 33], s2: [378, 66, 27], attack: [454, 78, 25], s4: [187, 34, 21], dash: [313, 34, 21] };
   const JOIN = 'M150 66C160 60 166 72 175 65S194 60 215 60M285 60L303 57L307 70L322 60L326 72L350 66';
@@ -63,10 +67,10 @@ export function createHud({ input, net, audio }) {
   const plate = new Map();
   function drawPlates() {
     const { me, foes, people, folk } = game.place, want = new Map(), locked = game.locked;
-    for (const f of foes.near(me.x, me.z, 30)) if (!f.kindOf.boss && !f.kindOf.big && (f.shown > 0 || f === locked)) want.set(f, { name: f.kindOf.name, sub: f.level, share: f.hp / f.most, foe: true, up: f.tall + 0.35 + (f.hop ?? 0) });
+    for (const f of foes.near(me.x, me.z, 30)) if (!f.kindOf.boss && !f.kindOf.big && (f.shown > 0 || f === locked)) want.set(f, { name: f.kindOf.name, sub: f.level, rank: rankOf(f), share: f.hp / f.most, foe: true, up: f.tall + 0.35 + (f.hop ?? 0) });
     for (const o of people.list()) want.set(o, { name: o.name, share: o.hp / (o.most || 1), friend: true, down: o.hp <= 0, up: (o.tall ?? 1.6) + 0.35 }); for (const f of folk.all) if (f.model && Math.hypot(f.x - me.x, f.z - me.z) < (f.role === 'folk' ? 6 : 24)) want.set(f, { name: f.name, sub: roleOf(f), up: (f.tall ?? 1.5) + 0.32 });
     for (const [who, el] of plate) if (!want.has(who)) { el.remove(); plate.delete(who); }
-    for (const [who, w] of want) { let el = plate.get(who); if (!el) { el = document.createElement('div'); el.className = `plate ${w.foe ? 'foe' : w.friend ? 'friend' : 'folk'}`; el.innerHTML = `<span></span>${w.share !== undefined ? '<div><i></i></div>' : ''}`; plates.append(el); plate.set(who, el); } const at = flat(who.x, who.y + w.up, who.z); el.hidden = !at; if (!at) continue; const text = w.foe ? `${w.name} <em>${w.sub}</em>` : `${esc(w.name)}${w.sub ? ` <em>${w.sub}</em>` : ''}${w.down ? ' <em>needs help</em>' : ''}`; if (el.text !== text) el.firstChild.innerHTML = el.text = text; if (w.share !== undefined) el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, w.share))})`; el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -100%)`; }
+    for (const [who, w] of want) { let el = plate.get(who); if (!el) { el = document.createElement('div'); el.className = `plate ${w.foe ? 'foe' : w.friend ? 'friend' : 'folk'}`; el.innerHTML = `<span></span>${w.share !== undefined ? '<div><i></i></div>' : ''}`; plates.append(el); plate.set(who, el); } const at = flat(who.x, who.y + w.up, who.z); el.hidden = !at; if (!at) continue; const text = w.foe ? `${w.name} <em class="${w.rank}">${w.sub}</em>` : `${esc(w.name)}${w.sub ? ` <em>${w.sub}</em>` : ''}${w.down ? ' <em>needs help</em>' : ''}`; if (el.text !== text) el.firstChild.innerHTML = el.text = text; if (w.share !== undefined) el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, w.share))})`; el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -100%)`; }
   }
   const ui = {
     game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), role: roleOf,
@@ -87,9 +91,9 @@ export function createHud({ input, net, audio }) {
     update(dt) {
       if (!game?.place) return; hud.classList.toggle('under', panels.busy()); const { me, zone, foes, people } = game.place, hero = net.hero; deal(); drawDeck(me, hero, dt);
       if (input.pressed('use') && me.fallen && me.fallen.t > 1) game.wake(); if (me.fallen && input.pads.has('A') && me.fallen.t > 1) game.wake();
-      const boss = foes.near(me.x, me.z, 40).find((f) => (f.kindOf.boss || f.kindOf.big) && (f.shown > 0 || f.target)), b = $('#boss'); set('boss', boss?.id ?? '', (v) => { b.hidden = !v; if (v) { b.querySelector('p').innerHTML = `${esc(boss.kindOf.name)} <small>${boss.level}</small>`; bossLag = boss.hp / boss.most; } }); if (boss) { const share = Math.max(0, boss.hp / boss.most); bossLag += (share - bossLag) * Math.min(1, dt * 3); b.querySelector('i').style.transform = `scaleX(${share})`; b.querySelector('s').style.transform = `scaleX(${bossLag})`; }
+      const boss = foes.near(me.x, me.z, 40).find((f) => (f.kindOf.boss || f.kindOf.big) && (f.shown > 0 || f.target)), b = $('#boss'); set('boss', boss?.id ?? '', (v) => { b.hidden = !v; if (v) { b.querySelector('p').innerHTML = `${esc(boss.kindOf.name)} <small class="${rankOf(boss)}">${boss.level}</small>`; bossLag = boss.hp / boss.most; } }); if (boss) { const share = Math.max(0, boss.hp / boss.most); bossLag += (share - bossLag) * Math.min(1, dt * 3); b.querySelector('i').style.transform = `scaleX(${share})`; b.querySelector('s').style.transform = `scaleX(${bossLag})`; }
       beat -= dt; if (beat < 0) {
-        beat = 0.1; set('buffs', me.buffs.filter((q) => q.name || MOVES.has(q.id)).slice(0, 6).map((q) => `<span style="--c:${(ELEMENTS[q.el ?? MOVES.get(q.id)?.el] ?? ELEMENTS.gold)[0]};--left:${(q.left / q.time).toFixed(2)}">${esc(q.name ?? MOVES.get(q.id).name)}</span>`).join('') + Object.entries(me.ails).map(([k, q]) => `<span style="--c:${ELEMENTS[k][0]};--left:${Math.min(1, q.left / 3).toFixed(2)}">${{ fire: 'Burning', poison: 'Poisoned', ice: 'Chilled' }[k]}</span>`).join(''), (v) => { $('#buffs').innerHTML = v; }); const eyes = me.sneak ? (foes.near(me.x, me.z, 30).some((f) => f.target === me || (!f.mine && f.shown > 0)) ? 'seen' : 'unseen') : ''; set('sneak', eyes, (v) => { const s = $('#sneak'); s.hidden = !v; s.className = v; s.innerHTML = v ? `${icon('dex.stealth')}${v === 'seen' ? 'They see you' : 'Unseen'}` : ''; });
+        beat = 0.1; set('buffs', me.buffs.filter((q) => q.name || MOVES.has(q.id)).slice(0, 6).map((q) => `<span style="--c:${(ELEMENTS[q.el ?? MOVES.get(q.id)?.el] ?? ELEMENTS.gold)[0]};--left:${(q.left / q.time).toFixed(2)}">${esc(q.name ?? MOVES.get(q.id).name)}</span>`).join('') + Object.entries(me.ails).map(([k, q]) => `<span style="--c:${ELEMENTS[AILS[k][1]][0]};--left:${Math.min(1, q.left / 3).toFixed(2)}">${AILS[k][0]}</span>`).join(''), (v) => { $('#buffs').innerHTML = v; }); const eyes = me.sneak ? (foes.near(me.x, me.z, 30).some((f) => f.target === me || (!f.mine && f.shown > 0)) ? 'seen' : 'unseen') : ''; set('sneak', eyes, (v) => { const s = $('#sneak'); s.hidden = !v; s.className = v; s.innerHTML = v ? `${icon('dex.stealth')}${v === 'seen' ? 'They see you' : 'Unseen'}` : ''; });
         set('party', people.list().map((o) => `<p class="${o.hp <= 0 ? 'down' : ''}">${esc(o.name)}<i><u style="transform:scaleX(${Math.max(0, o.hp / (o.most || 1)).toFixed(2)})"></u></i></p>`).join(''), (v) => { $('#party').innerHTML = v; });
         const cave = zone.under(me), deepTown = cave && zone.haven(me.x, me.z, me.y + 0.6), here = jobsOf(hero).filter((j) => j.world === game.world.id); drawMap(mini, game.place, { wide: cave ? 70 : 120, opened: game.place.opened, cleared: (id) => net.row('marks', `${game.world.id}/cleared:${id}`), jobs: here, goal: game.goal });
         const village = !cave && zone.haven(me.x, me.z) ? (Math.hypot(me.x, me.z) < 46 ? zone.town : [...zone.villages, ...zone.places].reduce((p, q) => (Math.hypot(q.x - me.x, q.z - me.z) < Math.hypot(p.x - me.x, p.z - me.z) ? q : p))) : null, isle = cave ? null : zone.isles.find((q) => me.y > q.top - 8 && Math.hypot(me.x - q.x, me.z - q.z) < 32), wild = village || cave ? null : zone.places.find((p) => p.hold && Math.hypot(me.x - p.x, me.z - p.z) < 20)?.name ?? zone.regionAt(me.x, me.z), name = (cave && (cave.town && !deepTown ? `${cave.name} caverns` : cave.name)) ?? isle?.name ?? village?.name ?? wild ?? 'The green fields', much = zone.levelAt(me.x, me.z, me.y + 0.6), level = village || isle || deepTown ? '' : `Level ${much}`;

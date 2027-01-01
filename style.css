@@ -414,6 +414,9 @@ dd { font-weight: 700; text-align: right; }
 #near i { position: absolute; inset: auto 0 0; height: 4px; background: var(--good); transform: scaleX(0); transform-origin: left; }
 .plate { position: absolute; left: 0; top: 0; text-align: center; font-weight: 700; font-size: 0.95rem; white-space: nowrap; will-change: transform; line-height: 1.1; }
 .plate em { font-style: normal; font-weight: 700; color: #ffe2a0; }
+.plate em.above, #boss small.above { color: #ff8a5a; }
+.plate em.below, #boss small.below { color: #c8d4cc; }
+.plate em.nothing, #boss small.nothing { color: #8a968f; }
 .plate.folk em { display: block; font-weight: 400; }
 .plate div { width: 5.4rem; height: 0.55rem; margin: 0.2rem auto 0; background: #05080dd9; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%); padding: 1.5px; }
 .plate div i { display: block; height: 100%; background: linear-gradient(#ff9a7a, #d8362a); transform-origin: left; }
@@ -566,6 +569,7 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 .attacks svg { flex: none; width: 1.9rem; height: 1.9rem; color: var(--gold); }
 .attacks em { font-style: normal; font-weight: 700; color: var(--bad); margin-left: 0.6rem; }
 .attacks small { display: block; color: var(--text); }
+.attacks i { font-style: normal; color: var(--gold); }
 .body[class] .about.scroll { scrollbar-width: thin; }
 
 @media (max-width: 75rem) { .tabs button span { display: none; } .tabs .on span { display: inline; } }
