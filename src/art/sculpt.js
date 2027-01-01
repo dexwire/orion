@@ -6,7 +6,7 @@ import { DETAILED } from './look.js';
 import { surfaced, surfaceOf } from './surface.js';
 
 /** What a surface is made of. The pattern comes from surface.js, or in the plain look from the material below. */
-export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4 };
+export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4, linen: 5, gold: 6, steel: 7 };
 
 const len = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z); // much faster than Math.hypot
 /** Joins two shapes with a soft fillet of about k. */
@@ -24,7 +24,7 @@ const swapSide = (bone) => bone.replace(/R$/, 'L');
 class Layer {
   shapes = [];
   constructor(clay, options) {
-    Object.assign(this, { clay, color: '#ffffff', grain: 'skin', blend: 0.05, inside: null, paint: null }, options);
+    Object.assign(this, { clay, color: '#ffffff', grain: 'skin', blend: 0.05, inside: null, edge: 0.012, fine: [], paint: null }, options);
   }
 
   #push(shape, { color = this.color, top, blend = this.blend, cut = false, mirror = false } = {}) {
@@ -63,10 +63,12 @@ class Layer {
   }
 
   /** A tapering tube through the points. bones: one for each point, or one for all. flat: squashes it along z. */
-  limb(bones, points, radii, { flat = 1, ...options } = {}) {
+  limb(bones, points, radii0, { flat = 1, per = 4, ...options } = {}) {
+    let radii = radii0;
     const names = Array.isArray(bones) ? bones : points.map(() => bones);
+    if (!Array.isArray(radii)) radii = points.map(() => radii0);
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const n = (points.length - 1) * 4;
+    const n = (points.length - 1) * per;
     const at = (list, t) => {
       const k = Math.min(list.length - 2, Math.floor(t * (list.length - 1)));
       const f = smooth(0, 1, t * (list.length - 1) - k);
@@ -100,6 +102,7 @@ class Layer {
     return this.#push({
       far,
       bones(x, y, z) {
+        if (typeof bones === 'function') return bones(x, y, z);
         far(x, y, z);
         const t = where * (names.length - 1);
         const k = Math.min(names.length - 2, Math.floor(t));
@@ -157,7 +160,7 @@ class Layer {
       const e = s.far(x, y, z);
       d = s.cut ? -melt(-d, e, s.blend) : melt(d, e, s.blend);
     }
-    return this.inside ? Math.max(d, this.inside(x, y, z)) : d;
+    return this.inside && d < 0.3 ? -melt(-d, -this.inside(x, y, z), this.edge) : d; // a worn edge, not a knife's
   }
 }
 
@@ -201,12 +204,21 @@ export class Clay {
     return [x + (dx / size) * t, y + (dy / size) * t, z + (dz / size) * t];
   }
 
+  /** A layer in one grid, or with finer ones for its `fine` parts: [{ box: [x0, x1, y0, y1, z0, z1], cell }]. They meet where they overlap a little. */
   #surface(layer) {
-    const { cell } = this;
+    const within = (b, x, y, z) => Math.max(b[0] - x, x - b[1], b[2] - y, y - b[3], b[4] - z, z - b[5]), all = { points: [], index: [], cells: [] };
+    const add = ({ points, index }, cell) => { const start = all.points.length / 3; for (const v of points) all.points.push(v); for (const i of index) all.index.push(i + start); for (let i = 0; i < points.length; i += 3) all.cells.push(cell); };
+    const cell = layer.cell ?? this.cell;
+    add(this.#grid(layer, cell, null, layer.fine.length ? (x, y, z) => { let d = -9; for (const f of layer.fine) d = Math.max(d, -within(f.box, x, y, z)); return d - 0.02; } : null), cell);
+    for (const f of layer.fine) add(this.#grid(layer, f.cell, f.box, (x, y, z) => within(f.box, x, y, z) - 0.006), f.cell);
+    return all;
+  }
+
+  #grid(layer, cell, box, clip) {
     const pad = cell * 2.5;
-    const solid = layer.shapes.filter((s) => !s.cut);
-    const low = [0, 1, 2].map((i) => Math.min(...solid.map((s) => s.box[i][0])) - pad);
-    const size = [0, 1, 2].map((i) => Math.ceil((Math.max(...solid.map((s) => s.box[i][1])) + pad - low[i]) / cell) + 1);
+    const solid = layer.shapes.filter((s) => !s.cut), from = (i) => Math.min(...solid.map((s) => s.box[i][0])), till = (i) => Math.max(...solid.map((s) => s.box[i][1]));
+    const low = [0, 1, 2].map((i) => (box ? Math.max(box[i * 2], from(i)) : from(i)) - pad);
+    const size = [0, 1, 2].map((i) => Math.ceil(((box ? Math.min(box[i * 2 + 1], till(i)) : till(i)) + pad - low[i]) / cell) + 1);
     const [nx, ny, nz] = size;
     const values = new Float32Array(nx * ny * nz).fill(1);
     const B = 6; // whole blocks far from the surface are skipped
@@ -220,6 +232,7 @@ export class Clay {
         values[(k * ny + j) * nx + i] = skip ? middle : layer.far(low[0] + i * cell, low[1] + j * cell, low[2] + k * cell, around);
       }
     }
+    if (clip) for (let k = 0, at = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, at++) values[at] = Math.max(values[at], clip(low[0] + i * cell, low[1] + j * cell, low[2] + k * cell));
     // Surface nets: one point in every cell that the surface passes through.
     const ids = new Int32Array(values.length).fill(-1);
     const points = [];
@@ -259,7 +272,11 @@ export class Clay {
         else index.push(p, r, q, p, s, r);
       }
     }
-    return { points, index };
+    if (!clip) return { points, index };
+    // Where a part was only cut off, it stays open
+    const cap = []; for (let i = 0; i < points.length; i += 3) cap.push(layer.far(points[i], points[i + 1], points[i + 2]) < -cell * 0.45);
+    const kept = []; for (let i = 0; i < index.length; i += 3) if (!(cap[index[i]] || cap[index[i + 1]] || cap[index[i + 2]])) kept.push(index[i], index[i + 1], index[i + 2]);
+    return { points, index: kept };
   }
 
   /** The skin and all clothes as one geometry for a SkinnedMesh. */
@@ -269,19 +286,19 @@ export class Clay {
     const boxes = this.layers.map((l) => [0, 1, 2].map((i) => [Math.min(...l.shapes.map((s) => s.box[i][0])) - l.blend, Math.max(...l.shapes.map((s) => s.box[i][1])) + l.blend]).flat());
     for (const layer of this.layers) {
       const covered = []; // points that no one can see, deep inside another layer
-      const { points, index } = this.#surface(layer);
+      const { points, index, cells } = this.#surface(layer);
       const start = out.position.length / 3;
-      const e = this.cell * 0.5;
       for (let i = 0; i < points.length; i += 3) {
         let [x, y, z] = [points[i], points[i + 1], points[i + 2]];
         let n = [0, 1, 0];
+        const cell = cells[i / 3], e = cell * 0.4;
         // Pull the point onto the true surface, which also gives the direction it faces.
-        for (let pass = 0; pass < 2; pass++) {
+        for (let pass = 0; pass < 4; pass++) {
           n = AXES.map(([ax, ay, az]) => layer.far(x + ax * e, y + ay * e, z + az * e) - layer.far(x - ax * e, y - ay * e, z - az * e));
           const size = len(...n) || 1;
           n = n.map((v) => v / size);
-          if (pass) break;
-          const d = Math.max(-this.cell, Math.min(this.cell, layer.far(x, y, z)));
+          if (pass === 3) break;
+          const d = Math.max(-cell, Math.min(cell, layer.far(x, y, z))) * (pass ? 0.7 : 1);
           x -= n[0] * d; y -= n[1] * d; z -= n[2] * d;
         }
         // Colour and bones come from the shapes close by.
@@ -331,6 +348,10 @@ export class Clay {
         if (!(covered[a] && covered[b] && covered[d])) out.index.push(start + a, start + b, start + d);
       }
     }
+    // Points that nothing uses any more are left out
+    const count = out.grain.length, to = new Int32Array(count).fill(-1), used = []; for (const i of out.index) if (to[i] < 0) { to[i] = used.length; used.push(i); }
+    for (const [name, wide] of [['position', 3], ['normal', 3], ['color', 3], ['grain', 1], ['skinIndex', 4], ['skinWeight', 4]]) { const from = out[name], list = new Array(used.length * wide); used.forEach((i, k) => { for (let q = 0; q < wide; q++) list[k * wide + q] = from[i * wide + q]; }); out[name] = list; }
+    out.index = out.index.map((i) => to[i]);
     const g = new THREE.BufferGeometry();
     for (const [name, wide] of [['position', 3], ['normal', 3], ['color', 3], ['grain', 1], ['skinWeight', 4]]) g.setAttribute(name, new THREE.Float32BufferAttribute(out[name], wide));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.skinIndex, 4));
@@ -418,7 +439,7 @@ export const DRESSED = {
 };
 
 /** The surface that belongs to each kind of grain. An owl has feathers for hair. */
-const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur' };
+const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur', linen: 'cloth', gold: 'engraved', steel: 'steel' };
 /** Adds to a sculpted body what surface.js needs. It lies on the body as it stands at rest, and moves with it. */
 export function clad(geometry, { hair = 'fur' } = {}) {
   if (!DETAILED) return geometry;
