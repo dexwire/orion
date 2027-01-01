@@ -103,7 +103,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   }
 
   // ---------------------------------------------------------------- From the server
-  function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); const o = place.people.get(r.id); if (place.pings.tell(r.id, r.name, o?.ping) && !fresh) { ui.toast(`${r.name} marked a spot on the map.`); audio.ui('rise'); } if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); } }
+  function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); const o = place.people.get(r.id); if (place.pings.tell(r.id, r.name, o?.ping) && !fresh) { ui.toast(`${r.name} marked a spot on the map.`); audio.ui('ping'); } if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); } }
   function onFoe(r) { if (place && r.zone === `${game.world.id}/${place.id_}`) { place.foes.row(r); if (r.dead) gates(); } }
   const zoneId = () => (place ? `${game.world.id}/${place.id_}` : '');
   net.on('actors', (row, old) => {

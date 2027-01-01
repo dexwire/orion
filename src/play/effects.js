@@ -202,10 +202,10 @@ function createPictures(scene, land) {
       } });
     },
     /** Muddletop's dome, as it bursts outwards. */
-    dome(at, size, life, delay) {
+    dome(at, size, life, delay, color = '#7ad8ff') {
       const object = domes();
       object.position.set(at.x, at.y + 0.2, at.z);
-      const { uTime, uPower, uFlash } = object.material.uniforms;
+      const { uTime, uPower, uFlash, uColor } = object.material.uniforms; uColor.value.set(color);
       start(object, { delay, life, show: (o, t) => {
         o.scale.setScalar(size * (0.24 + 0.76 * (1 - (1 - t) ** 2.6)));
         uTime.value = t * 4;
@@ -344,12 +344,14 @@ export function createEffects(scene, zone) {
   };
   const puff = (at, count, speed, size) => burst(dust, count, at, { speed, up: 0.8, size, life: 0.7, gravity: 0, drag: 3.5, grow: 1.2, colors: DUST });
   const of = (el) => ELEMENTS[el] ?? ELEMENTS.force, over = (at, up) => ({ x: at.x, y: at.y + up, z: at.z });
+  let glare = 0;
   const api = {
     circles, flying, puff, wall: createWalls(scene),
     step: (at) => puff(at, 6, 1.8, 0.13),
     dash(at, color) { puff(at, 10, 3.2, 0.18); burst(sparks, 16, over(at, 0.8), { speed: 3, up: 1.5, size: 0.07, life: 0.35, gravity: 2, colors: [color, '#ffffff'] }); },
     /** A blow that landed. */
-    hit(at, el, big = 1) { const [a, b] = of(el); pictures.star(at, 1.3 * big, b); burst(sparks, 6 + 7 * big, at, { speed: 4 * big, up: 3, size: 0.06, life: 0.35, gravity: 8, stretch: 3, colors: [a, b] }); },
+    hit(at, el, big = 1) { const [a, b] = of(el), few = glare > 3 ? 0.45 : 1; glare++; if (few === 1) pictures.star(at, 1.3 * big, b); burst(sparks, Math.round((6 + 7 * big) * few), // many at once do not blind anyone
+      at, { speed: 4 * big, up: 3, size: 0.06, life: 0.35, gravity: 8, stretch: 3, colors: [a, b] }); },
     chip: (at) => burst(chips, 5, at, { speed: 2, up: 3, size: 0.06, life: 0.6, gravity: 14, colors: STONE }),
     /** Something reaches out over the ground, r metres wide. */
     ring(at, r, el, much = 1) {
@@ -358,7 +360,7 @@ export function createEffects(scene, zone) {
       burst(sparks, Math.round(18 + r * 6 * much), low, { speed: r * 1.7, up: 4, size: 0.075, life: 0.5, gravity: 8, stretch: 3, colors: [a, b, a] });
       if (el === 'fire') { pictures.fire(at, r, 1.4, 0); pictures.fire(at, r * 0.65, 1.1, 0.05); burst(dust, 10, low, { speed: r * 1.4, up: 2, size: 0.35, life: 0.9, gravity: 0, drag: 2.5, grow: 1.3, colors: ['#5c5148', '#6e5a4c'] }); }
       if (el === 'storm') for (let i = 0; i < 5; i++) { const t = Math.random() * 6.3, d = r * 0.75 * Math.random(); pictures.bolt({ x: at.x + Math.cos(t) * d, y: at.y, z: at.z + Math.sin(t) * d }, 11, 0.8, i * 0.03); }
-      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison' || el === 'light' || el === 'moon' || el === 'mind' || el === 'time' || el === 'sound') pictures.dome(at, r, 0.5, 0);
+      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison' || el === 'light' || el === 'moon' || el === 'mind' || el === 'time' || el === 'sound') pictures.dome(at, r, 0.5, 0, a);
       if (el === 'water') burst(drops, 34, low, { speed: r * 1.5, up: 6, size: 0.07, life: 0.9, spread: r * 0.4, gravity: 13, stretch: 2, colors: ['#bfe8f4', '#5ca8e0', '#ffffff'] });
       if (el === 'sound') { pictures.wave(at, r * 1.9, b, 0.6); pictures.wave(at, r * 2.5, a, 0.8); }
       if (el === 'force' || el === 'rage' || el === 'fire' || el === 'stone') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
@@ -381,8 +383,19 @@ export function createEffects(scene, zone) {
     gold(at, n = 6) { burst(coins, n, over(at, 0.6), { speed: 1.6, up: 5, size: 0.09, life: 1.2, gravity: 11, floor: at.y, colors: ['#ffcf3c', '#f0a81c', '#ffe68a'] }); burst(sparks, n * 2, over(at, 0.8), { speed: 1.4, up: 3, size: 0.06, life: 0.8, gravity: 3, colors: ['#ffd23c', '#fff0b0'] }); },
     splash(at, much = 1) { burst(drops, 6 + much * 20, at, { speed: 1.2 + much, up: 2 + much * 2.4, size: 0.045, life: 0.7, spread: 0.4, gravity: 11, stretch: 2, colors: ['#bfe8f4', '#7fc4dc', '#ffffff'] }); },
     fire: (at, r) => pictures.fire(at, r, 1.2, 0),
-    dome: (at, r) => pictures.dome(at, r, 0.5, 0),
-    update(dt, time) { pictures.update(dt); circles.update(time); for (const p of [chips, dust, sparks, drops, flashes, coins]) p.update(dt); },
+    dome: (at, r, el) => pictures.dome(at, r, 0.5, 0, el && of(el)[0]),
+    /** What someone gives themselves. kind: see boonOf in manner.js. Safer: a shell. Stronger: it bursts out of them. Faster: dust at the heels. Hidden: smoke, and no light at all. */
+    boon(at, kind, el) {
+      const c = of(el), tall = at.tall ?? 1.5;
+      if (kind === 'ward') { pictures.dome(at, tall * 0.95, 0.6, 0, c[0]); pictures.wave(at, 2.2, c[0], 0.4); return; }
+      if (kind === 'hide') { burst(dust, 16, over(at, tall * 0.5), { speed: 1.4, up: 0.6, size: 0.4, life: 0.9, spread: 0.3, gravity: 0, drag: 2.5, grow: 1.1, colors: ['#3a3344', '#4a4258', '#2c2834'] }); return; }
+      if (kind === 'run') { api.dash(at, c[0]); pictures.wave(at, 2.4, c[0], 0.3); return; }
+      pictures.star(over(at, tall * 0.65), 2, c[1]); pictures.wave(at, 2.8, c[0], 0.35); burst(sparks, 26, over(at, tall * 0.6), { speed: 3.4, up: 2.4, size: 0.075, life: 0.55, spread: 0.25, gravity: 3, stretch: 2, colors: c });
+      if (el === 'rage' || el === 'force') puff(over(at, 0.1), 10, 3, 0.2);
+    },
+    /** It reaches everyone this far around. */
+    wide(at, r, el) { const c = of(el); pictures.wave(at, r * 2.2, c[0], 0.7); pictures.wave(at, r * 1.5, c[1], 0.9); },
+    update(dt, time) { glare = Math.max(0, glare - dt * 30); pictures.update(dt); circles.update(time); for (const p of [chips, dust, sparks, drops, flashes, coins]) p.update(dt); },
   };
   return api;
 }

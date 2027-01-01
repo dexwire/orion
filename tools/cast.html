@@ -3,7 +3,7 @@
 <canvas></canvas>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
 <script type="module">
-// Lines characters up: window.line(list of looks, { turn, state, swings: [which swing, how far into it] for each }).
+// Lines characters up: window.line(list of looks, { turn, state, swings: [which swing, how far into it] for each, acts: [motion, seconds since it went off, or -1] for each }).
 import * as THREE from 'three';
 import { createPost } from '../src/art/post.js';
 import { createFrame } from '../src/view/frame.js';
@@ -18,10 +18,10 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40).rotateX(-Math.PI /
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200);
 window.CREATURES = CREATURES; window.PARTS = PARTS; let there = [];
 const still = { kind: 'player', weapon: 0, combo: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, grounded: true, airJumps: 1, attackTime: -1, blockedFlash: 0, charge: 0, domeless: 0, stun: 0, down: 0, stats: { downTime: 3 }, freeze: 0, hearts: 5, dash: 0, special: 9, spin: 0 };
-window.line = async (looks, { turn = Math.PI + 0.35, state = {}, cols = 8, gap = 1.35, rows = 2.1, high = 1.2, far = 0, swings = null } = {}) => {
+window.line = async (looks, { turn = Math.PI + 0.35, state = {}, cols = 8, gap = 1.35, rows = 2.1, high = 1.2, far = 0, swings = null, acts = null } = {}) => {
   for (const r of there) { scene.remove(r.root); r.dispose(); } there = [];
   await Promise.all(looks.map(loadLook));
-  looks.forEach((look, i) => { const r = createCharacter(look), x = (i % cols - (Math.min(cols, looks.length) - 1) / 2) * gap, z = -Math.floor(i / cols) * rows; r.root.position.set(x, Math.floor(i / cols) * 0.0, z); r.root.rotation.y = turn; scene.add(r.root); const f = { ...still, weapon: r.look.weapon, yaw: turn, ...state }; for (let k = 0; k < 40; k++) r.pose(f, 1 / 30, 1 + k / 30); if (swings) { const [combo, time] = swings[i]; f.combo = combo; for (let t = 0; t <= time; t += 1 / 120) { f.attackTime = t; r.pose(f, 1 / 120, 3 + t); } } there.push(r); });
+  looks.forEach((look, i) => { const r = createCharacter(look), x = (i % cols - (Math.min(cols, looks.length) - 1) / 2) * gap, z = -Math.floor(i / cols) * rows; r.root.position.set(x, Math.floor(i / cols) * 0.0, z); r.root.rotation.y = turn; scene.add(r.root); const f = { ...still, weapon: r.look.weapon, yaw: turn, ...state }; for (let k = 0; k < 40; k++) r.pose(f, 1 / 30, 1 + k / 30); if (swings) { const [combo, time] = swings[i]; f.combo = combo; for (let t = 0; t <= time; t += 1 / 120) { f.attackTime = t; r.pose(f, 1 / 120, 3 + t); } } if (acts) { const [act, out] = acts[i]; f.act = act; f.actOut = -1; f.actTime = 0; for (let t = 0; t < 0.16; t += 1 / 120) { f.actTime = t; r.pose(f, 1 / 120, 3 + t); } for (let t = 0; t <= out; t += 1 / 120) { f.actOut = t; r.pose(f, 1 / 120, 3.16 + t); } } there.push(r); });
   const wide = Math.min(cols, looks.length) * gap, d = far || Math.max(5, wide * 0.5 / Math.tan(0.26) / camera.aspect * 1.05), n = Math.ceil(looks.length / cols);
   camera.position.set(0, high + d * 0.22 * n * 0.6, d); camera.lookAt(0, 0.72 * 1, -(n - 1) * rows / 2);
   frame.prepare(camera, { x: 0, y: 0, z: 0 }, 1, innerHeight); post.view(0, 0, innerWidth, innerHeight); renderer.clear(); renderer.render(scene, camera); post.show();
