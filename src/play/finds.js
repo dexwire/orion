@@ -8,7 +8,7 @@ const TIME = 1.1, LISTEN = 5, CLOSE = 10.5, SHINE = { food: 'rage', herb: 'life'
 export function createFinds(w, { hero, world, now, act, toast, progress }) {
   const { zone, view, effects } = w, all = [...zone.finds.map((f) => ({ ...f, f: FINDS[f.kind] })), ...zone.loot.map((l) => ({ ...l, loot: true }))], asked = new Set(); let doing = null, beat = 0, heard = 0;
   const jobs = () => jobsOf(hero()).filter((j) => j.world === world() && j.have < j.need), there = (o) => !asked.has(o.id) && isBack(hero().picked?.[world()], o.id, now()), danger = (o, r) => w.foes.near(o.x, o.z, r).some((f) => f.target === w.me || (!f.mine && f.shown > 0));
-  const unaware = (f) => f.hp > 0 && !f.target && !f.angry, pocketed = (f) => hero().picked?.[world()]?.[`f${f.id}`] > now() / 60e3 - AGAIN.pocket, nimble = () => hero().owned.some((id) => id.startsWith('dex.thieving.'));
+  const unaware = (f) => f.hp > 0 && !f.target && !f.angry, pocketed = (f) => hero().picked?.[world()]?.[`f${f.id}`] > now() / 60e3 - AGAIN.pocket, nimble = () => w.me.has('goods');
   function refresh() { for (const o of all) view.hide(o.id, !there(o)); }
   const wants = (o, list = jobs()) => list.some((j) => (j.kind === 'gather' && j.zone === o.kind) || (j.kind === 'steal' && j.zone === o.id) || (!o.loot && (j.deed === 'find' || j.deed === o.f.sort)));
   refresh();
@@ -18,11 +18,12 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
     near() {
       const { me } = w; if (doing) return doing.n; if (me.gliding || w.riding?.()) return null;
       const o = all.reduce((best, q) => { const d = Math.hypot(q.x - me.x, q.z - me.z); return d < (best?.d ?? 2) && Math.abs(q.y - me.y) < 2 && there(q) ? { q, d } : best; }, null)?.q;
+      if (o?.loot && !w.me.has('goods')) return { kind: 'loot', shut: true, o, text: 'Stolen goods', more: 'Learn Palm It, in Thieving, to take them' };
       if (o) return o.loot ? { kind: 'loot', o, text: `Take back ${LOOT[o.what]}`, more: 'Somebody stole it' } : { kind: 'find', o, text: `Gather ${o.f.name.toLowerCase()}`, more: { food: 'Something to eat', herb: 'A herb', ore: 'An ore', fibre: 'Something to spin or sew with' }[o.f.sort] };
-      if (!me.sneak) return null; const f = w.foes.near(me.x, me.z, 2.4).find((q) => unaware(q) && !q.kindOf.boss && Math.hypot(q.x - me.x, q.z - me.z) - q.r < 1.7 && !pocketed(q)); return f ? { kind: 'pocket', f, text: 'Pick its pocket', more: f.kindOf.name } : null;
+      if (!me.sneak || !me.has('pockets')) return null; const f = w.foes.near(me.x, me.z, 2.4).find((q) => unaware(q) && !q.kindOf.boss && Math.hypot(q.x - me.x, q.z - me.z) - q.r < 1.7 && !pocketed(q)); return f ? { kind: 'pocket', f, text: 'Pick its pocket', more: f.kindOf.name } : null;
     },
     use(n) {
-      const { me } = w; if (doing) return;
+      const { me } = w; if (doing) return; if (n.shut) return toast('Learn Palm It, in the path of Thieving, to take stolen goods.');
       if (n.kind === 'loot' && danger(n.o, 25)) return toast('Not while somebody is after you. Lose them first.');
       doing = { n, t: 0, x: me.x, z: me.z, time: n.kind === 'pocket' ? 0.7 : TIME }; me.cancel(); const at = n.o ?? n.f; me.yaw = Math.atan2(me.x - at.x, me.z - at.z); w.sound('pickup', me, { pitch: 0.7, gain: 0.3 });
     },

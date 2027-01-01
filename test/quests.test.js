@@ -10,7 +10,7 @@ import { HITS, LESS, MORE, biteOf, hitOf, mettle, sortOf } from '../src/rules/hi
 import { MOVES } from '../src/rules/moves.js';
 import { MASTERS, TRIALS, pathsOf, trialOf } from '../src/rules/quests.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
-import { canLearn, costOf, levelOf } from '../src/rules/hero.js';
+import { canLearn, costOf, derive, levelOf } from '../src/rules/hero.js';
 import { createLand } from '../src/world/land.js';
 
 /** One player in a world of their own. */
@@ -61,7 +61,9 @@ test('a hero who never fights still grows, by gathering and by what people pay f
 });
 
 test('stealing, pockets, listening and trials', () => {
-  const { clock, go, hero, world } = alone(); assert.throws(() => go('bounty', { kind: 'gather', zone: 'gold', name: 'x' }), /asked/); assert.throws(() => go('bounty', { kind: 'trial', zone: 'mag.none' }), /asked/);
+  const { db, clock, go, hero, world } = alone(); assert.throws(() => go('bounty', { kind: 'gather', zone: 'gold', name: 'x' }), /asked/); assert.throws(() => go('bounty', { kind: 'trial', zone: 'mag.none' }), /asked/);
+  assert.throws(() => go('loot', { id: 'l8' }), /learned/); go('claim', { list: [{ id: 'p0.0', kind: 'raider', level: 2 }] }); assert.throws(() => go('pocket', { id: 'p0.0' }), /learned/); assert.ok(!derive(hero()).sneak);
+  for (const id of ['dex.thieving.light-touch', 'dex.thieving.palm-it']) { const row = [...db.heroes.rows.values()][0], h = JSON.parse(row.data); h.xp = 20; db.heroes.put({ ...row, data: JSON.stringify(h) }); go('learn', { id }); } assert.ok(derive(hero()).sneak);
   go('bounty', { kind: 'steal', zone: 'l4', name: 'Take back the cheese', level: 2 }); go('loot', { id: 'l8', level: 2 }); assert.equal(hero().jobs[0].have, 0); go('loot', { id: 'l4', level: 2 }); assert.equal(hero().jobs[0].have, 1); assert.throws(() => go('loot', { id: 'l4' }), /you/); const gold = hero().gold; go('payday', { id: hero().jobs[0].id }); assert.ok(hero().gold > gold);
   go('bounty', { kind: 'spy', zone: 'p3', name: 'Listen', level: 2 }); go('deed', { what: 'spy.p4' }); assert.equal(hero().jobs[0].have, 0); go('deed', { what: 'spy.p3' }); go('payday', { id: hero().jobs[0].id });
   go('bounty', { kind: 'trial', zone: 'dex.thieving' }); go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 2 }, { id: 'p1.1', kind: 'raider', level: 2 }] }); go('pocket', { id: 'p1.0' }); assert.throws(() => go('pocket', { id: 'p1.0' }), /nothing left/); go('pocket', { id: 'p1.1' }); assert.equal(hero().jobs[0].have, 2); assert.throws(() => go('pocket', { id: 'p9.0' }), /nobody/);
