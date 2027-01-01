@@ -130,7 +130,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function frame(dt) {
     if (!place) return; const { me, zone, view, effects, foes, people, folk, powers } = place, busy = ui.busy(), halt = busy && net.alone; input.open = busy; input.update(dt); ui.input(dt); if (!place) return; if (busy) input.still();
     if (!halt) {
-      time += dt; if (input.pressed('use')) use(); if (input.pressed('tree')) ui.open('tree'); if (input.pressed('bag')) ui.open('bag'); if (input.pressed('map')) ui.open('map'); if (input.pressed('pause')) ui.open('pause'); if (!place) return;
+      time += dt; if (input.pressed('use')) use(); if (input.pressed('tree')) ui.open('tree'); if (input.pressed('bag')) ui.open('bag'); if (input.pressed('map')) ui.open('map'); if (input.pressed('codex')) ui.open('codex'); if (input.pressed('pause')) ui.open('pause'); if (!place) return;
       if (near?.kind === 'help' && input.held('use')) { helping += dt * (me.stat('rescue') || 1); ui.help(helping / TUNE.revive); if (helping > TUNE.revive) { helping = 0; place.cast({ k: 'help', at: [near.friend.x, near.friend.z], r: 2.5, el: 'life', wake: 1 }); effects.lift(near.friend, 'life'); } } else if (helping) { helping = 0; ui.help(0); }
       const swung = me.attackTime; me.update(dt, input, cam.yaw); if (me.attackTime >= 0 && (swung < 0 || me.attackTime < swung)) place.blows = (place.blows + 1) % 100;
       if (me.hp > 0 && zone.haven(me.x, me.z) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('Your potions are filled up.'); } locking(); foes.update(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
@@ -141,7 +141,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       me.wet = zone.wet(me.x, me.y, me.z); me.paved = zone.kind !== 'cave' && zone.town && Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const share = zone.biomes?.(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
       audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: zone.kind === 'cave' ? zone.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: zone.kind === 'cave', share });
     }
-    if (!game.hold) draw(dt); ui.update(dt, time);
+    if (!game.hold) { if (game.backdrop) { game.backdrop.fit(...game.size); game.backdrop.frame(dt); } else draw(dt); } ui.update(dt, time);
   }
   const mark = { pos: new THREE.Vector3(), size: 1 };
   function draw(dt) {
