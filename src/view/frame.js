@@ -108,14 +108,15 @@ export function* propsMaker(list, gone = new Set()) {
   const uses = [];
   for (const prop of list) {
     const key = [prop.kind, prop.seed, prop.look, prop.w, prop.d, prop.wide, prop.kind === 'ruin' ? prop.tall : ''].join();
-    if (!models.has(key)) { models.set(key, PROPS[prop.kind](prop).geometries(true)); yield; }
-    uses.push({ prop, key });
+    if (!models.has(key)) { let model = null; try { model = PROPS[prop.kind](prop).geometries(true); } catch (e) { console.error(`This cannot be drawn and is left out: ${key}`, e); } models.set(key, model); yield; }
+    if (models.get(key)) uses.push({ prop, key }); // one thing that fails does not take the whole world with it
   }
   const count = (finish) => {
     if (!totals.has(finish)) totals.set(finish, { instances: 0, vertices: 0, indices: 0 });
     return totals.get(finish);
   };
-  for (const model of models.values()) {
+  for (const [key, model] of models) {
+    if (!model) { models.delete(key); continue; }
     for (const [finish, g] of model) {
       count(finish).vertices += g.attributes.position.count;
       count(finish).indices += g.index.count;
