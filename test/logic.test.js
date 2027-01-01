@@ -1,10 +1,9 @@
 import { GROUPS, TOTAL, pageOf } from '../src/ui/codex.js';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { Refusal, act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
-import { sha256 } from '../src/net/sha256.js';
+import { CLIENT, ISSUER, isOurs } from '../src/net/mail.js';
 import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
 import { armAt, legAt } from '../src/art/gait.js';
 import { GIFTS, giftLine } from '../src/rules/gifts.js';
@@ -19,12 +18,11 @@ import { WAYS, healthOf, learnsFrom, loadoutOf, slotsAt, suits, wayOf, xpOf } fr
 import { canLearn, derive, fitting, growthOf, learn, newHero, levelOf, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
 const EVERY = () => [...NODES.keys()].filter((id) => id !== 'start');
-const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
 function server(...names) {
   const db = makeTables(), clock = { now: 1e6 };
-  const as = (who) => (kind, data) => act({ who, now: clock.now, random: () => 0.5, db }, kind, data);
-  const people = names.map((name) => { const go = as(`browser-${name}`); go('signup', { name, code: CODE }); go('newHero', { name: `${name}'s hero`, look: { kind: 'fox', weapon: 1, wings: 'bat', hat: 'crown' } }); return { go, account: db.players.where('name', name)[0].id }; });
+  const as = (who) => (kind, data) => act({ who, sure: true, now: clock.now, random: () => 0.5, db }, kind, data);
+  const people = names.map((name) => { const go = as(`browser-${name}`); go('signup', { name }); go('newHero', { name: `${name}'s hero`, look: { kind: 'fox', weapon: 1, wings: 'bat', hat: 'crown' } }); return { go, account: db.players.where('name', name)[0].id }; });
   for (const p of people) p.hero = db.heroes.where('account', p.account)[0].id;
   return { db, clock, as, people };
 }
@@ -35,8 +33,6 @@ test('a hero from before the sixth button gets it empty', () => {
   const old = { ...newHero('x', { kind: 'fox' }), slots: ['a', null, null, null, 'b'] }; assert.deepEqual(readHero(JSON.stringify(old)).slots, ['a', null, null, null, 'b', null]);
 });
 
-test('sha256 agrees with node', () => { for (const s of ['', 'abc', 'héllo 🌍', 'x'.repeat(200)]) assert.equal(sha256(s), createHash('sha256').update(s).digest('hex')); });
-
 test('a new hero starts with no moves, no wings and nothing for its kind', () => {
   const { db, people: [a] } = server('Ann'), hero = heroOf(db, a), s = derive(hero);
   assert.equal(hero.look.wings, null); assert.equal(hero.look.hat, null); assert.equal(hero.look.outfit, 'sack'); assert.deepEqual(hero.owned, []);
@@ -45,14 +41,12 @@ test('a new hero starts with no moves, no wings and nothing for its kind', () =>
   assert.deepEqual(frog, giant);
 });
 
-test('signing in needs the right code, and too many wrong ones make you wait', () => {
-  const { db, clock, as } = server('Ann'), other = as('new-browser');
-  other('signin', { name: 'ann', code: 'WRONG-WRONG-1' }); assert.equal(db.sessions.get('new-browser'), undefined);
-  other('signin', { name: 'ANN', code: CODE }); assert.equal(db.sessions.get('new-browser').account, db.sessions.get('browser-Ann').account);
-  other('signout'); for (let i = 0; i < 5; i++) other('signin', { name: 'ann', code: 'WRONG-WRONG-1' });
-  assert.throws(() => other('signin', { name: 'ann', code: CODE }), Refusal); clock.now += 61e3; other('signin', { name: 'ann', code: CODE }); assert.ok(db.sessions.get('new-browser'));
-  assert.throws(() => as('b2')('signup', { name: 'aNN', code: CODE }), /name/);
-  assert.ok(![...db.accounts.rows.values()].some((r) => JSON.stringify(r).includes(CODE)));
+test('a name needs an email, is picked once, and is the same in every browser', () => {
+  const { db, as } = server('Ann'), stranger = (kind, data) => act({ who: 'x', now: 1, random: () => 0.5, db }, kind, data);
+  assert.throws(() => stranger('signup', { name: 'Eve' }), /email/); assert.equal(db.accounts.rows.size, 1);
+  assert.throws(() => as('b2')('signup', { name: 'aNN' }), /already/); assert.throws(() => as('browser-Ann')('signup', { name: 'Ann Two' }), /already/);
+  as('browser-Ann')('hello'); assert.throws(() => as('b2')('hello'), /Sign in/); assert.throws(() => as('b2')('signin', { name: 'Ann', code: 'x' }), /out of date/);
+  assert.ok(isOurs({ issuer: ISSUER, audience: [CLIENT] })); assert.ok(!isOurs({ issuer: ISSUER, audience: ['other'] })); assert.ok(!isOurs({ issuer: 'https://evil.example', audience: [CLIENT] })); assert.ok(!isOurs(null));
 });
 
 test('only friends can come into a world, and the hero comes along', () => {

@@ -7,8 +7,8 @@ import { act, readLog } from '../src/net/logic.js';
 
 const shelf = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 function setup() {
-  const clock = { now: Date.now() }, db = makeTables(), calls = [], go = (kind, data, who = 'b') => { calls.push(kind); act({ who, now: clock.now, random: Math.random, page: '', db }, kind, JSON.parse(JSON.stringify(data ?? {}))); };
-  go('signup', { name: 'Ann', code: 'one-two-three-4' }); go('newHero', { name: 'Ann', look: { kind: 'fox' } }); go('newWorld', { name: 'Home', seed: 'x' }); const hero = [...db.heroes.rows.keys()][0], world = [...db.worlds.rows.keys()][0], account = db.sessions.get('b').account; calls.length = 0;
+  const clock = { now: Date.now() }, db = makeTables(), calls = [], go = (kind, data, who = 'b') => { calls.push(kind); act({ who, sure: true, now: clock.now, random: Math.random, page: '', db }, kind, JSON.parse(JSON.stringify(data ?? {}))); };
+  go('signup', { name: 'Ann' }); go('newHero', { name: 'Ann', look: { kind: 'fox' } }); go('newWorld', { name: 'Home', seed: 'x' }); const hero = [...db.heroes.rows.keys()][0], world = [...db.worlds.rows.keys()][0], account = db.sessions.get('b').account; calls.length = 0;
   /** One browser that has this hero open. */
   const browser = (store = shelf()) => { const own = makeTables(), b = { db: own, store, off: false, told: [] }; for (const t of ['worlds', 'friends', 'marks']) for (const r of db[t].rows.values()) own[t].put(r);
     b.j = createJournal({ db: own, me: () => account, now: () => clock.now, store, told: (r) => b.told.push(JSON.parse(r.data)), call: async (k, d) => { if (b.off) throw new Error('gone'); go(k, d); } }); db.heroes.ears.push((r, o) => { if (!b.dead) b.j.row(r, o); }); b.j.row(db.heroes.get(hero)); b.hero = () => JSON.parse(own.heroes.get(hero).data); b.do = (k, d) => b.j.add(hero, world, k, d); return b; };

@@ -7,11 +7,12 @@ import { createLines } from './lines.js';
 import { createLive } from './live.js';
 import { Table, makeTables } from './local.js';
 
-const KEY = `orion.token.${HOST}/${NAME}`, q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
 const TIMES = { casts: 'at', pages: 'at' }; // on the server's clock, and turned into this one's as they come
 const within = (work, ms, why) => Promise.race([work, new Promise((_, no) => setTimeout(() => no(new Error(why)), ms))]);
 
-export async function createCloud() {
+/** token: from mail.js. An error with stale means that the database did not take it. */
+export async function createCloud(token) {
   const { connect } = await import('../../vendor/spacetime.js'), db = makeTables(), people = new Table('people', []), me = () => db.sessions.get(link?.who)?.account; db.pages = new Table('pages', ['who']);
   let link, closed = false, home = null, zone = null, watched = '', round = 0;
   const here = (table, row) => { const k = TIMES[table]; return k && row[k] > 0 ? { ...row, [k]: row[k] + cloud.skew } : row; };
@@ -51,10 +52,8 @@ export async function createCloud() {
     before?.(); if (watched !== key) return next(); home = next; journal.recover(); await watchHome(); // the friends are known only now
   }
   const away = (e) => { if (e.type === 'pagehide' || document.hidden) journal.flush(); };
-  const open = (token) => within(connect(HOST, NAME, token, changed, () => { if (!closed && cloud.status === 'ready') { cloud.status = 'lost'; cloud.onLost?.(); } }), 12000, 'The shared worlds did not answer.');
-  let token = null; try { token = localStorage.getItem(KEY); } catch { /* private window */ }
-  try { link = await open(token).catch((e) => { if (!token) throw e; return open(null); }); } catch (e) { console.warn(e); throw new Error('The shared worlds cannot be reached now. You can still play alone.'); }
-  try { localStorage.setItem(KEY, link.token); } catch { /* private window */ }
+  const open = () => within(connect(HOST, NAME, token, changed, () => { if (!closed && cloud.status === 'ready') { cloud.status = 'lost'; cloud.onLost?.(); } }), 12000, 'The shared worlds did not answer.');
+  try { link = await open(); } catch (e) { console.warn(e); if (/verify token/.test(e?.message)) throw Object.assign(new Error('You have to sign in again.'), { stale: true }); throw new Error('The shared worlds cannot be reached now. You can still play alone.'); }
   await link.watch([`SELECT * FROM sessions WHERE id = ${q(link.who)}`, `SELECT * FROM pages WHERE id = ${q(link.page)}`]); const came = db.pages.get(link.page); if (came) cloud.skew = Date.now() - came.at;
   if (Math.abs(cloud.skew) < 2500) cloud.skew = 0; await ask('version').catch((e) => { const rules = +(e.message.match(/^Rules (\d+)/)?.[1] ?? 1); OPEN.nodes = rules >= 2; OPEN.arms = rules >= 3; if (rules < RULES) console.warn('The database has to be published again.'); }); cloud.status = 'ready'; addEventListener('pagehide', away); document.addEventListener('visibilitychange', away); db.friends.ears.push(() => { queueMicrotask(() => watchHome().catch((e) => console.warn(e))); }); return cloud;
 }
