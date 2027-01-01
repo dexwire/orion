@@ -7,7 +7,7 @@ import { makeTables } from '../src/net/local.js';
 import { sha256 } from '../src/net/sha256.js';
 import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
-import { canLearn, derive, learn, newHero, priceOf, sells, worth } from '../src/rules/hero.js';
+import { canLearn, derive, learn, newHero, priceOf, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
 const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
@@ -73,7 +73,7 @@ test('the codex has a full page for every foe', () => {
 
 test('XP buys moves and abilities in order, and can be taken back', () => {
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
-  const xp = (n) => { const row = db.heroes.get(a.hero); db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), xp: n }) }); };
+  const xp = (n) => { const row = db.heroes.get(a.hero); db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), xp: n, earned: n + spentOn(JSON.parse(row.data)) }) }); };
   assert.ok(!derive(heroOf(db, a)).dash); assert.throws(() => a.go('technique', { id: 'dash' }), /XP/); // nobody starts with it, nor with enough to buy it
   xp(8); assert.throws(() => a.go('technique', { id: 'fly' }), /Wings/); a.go('technique', { id: 'dash' }); assert.ok(derive(heroOf(db, a)).dash); assert.equal(heroOf(db, a).xp, 0);
   assert.throws(() => a.go('learn', { id: 'mag.fire.spark' }), /XP/);
@@ -81,6 +81,11 @@ test('XP buys moves and abilities in order, and can be taken back', () => {
   assert.throws(() => a.go('learn', { id: 'mag.fire.fire-tornado' }), /cannot/);
   a.go('learn', { id: 'mag.fire.spark' }); a.go('learn', { id: 'mag.fire.fire-tornado' }); assert.deepEqual(heroOf(db, a).slots.slice(0, 2), ['mag.fire.spark', 'mag.fire.fire-tornado']);
   assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);
+  const old = { ...newHero('x', { weapon: 0 }), xp: 0, earned: 14, owned: ABILITIES.get('mag.fire.spark').path.abilities.slice(0, 3).map((q) => q.id) }; // bought at other prices
+  assert.equal(spentOn(old), 9); old.earned = 5; for (const id of [...old.owned].reverse()) assert.ok(unlearn(old, ABILITIES.get(id))); assert.equal(old.xp, 5);
+  const wide = newHero('x', { weapon: 0 }), firsts = [...ABILITIES.values()].filter((q) => q.tier === 1).slice(0, 12); wide.xp = wide.earned = 100;
+  assert.ok(firsts.every((q) => learn(wide, q))); assert.equal(wide.xp, 100 - 55 - 20); assert.equal(spentOn(wide), 75); for (const q of firsts) assert.ok(unlearn(wide, q)); assert.equal(wide.xp, 100);
+  for (const p of new Set([...ABILITIES.values()].map((q) => q.path))) for (const q of p.abilities) assert.ok(!q.needs || q.cost >= q.needs.cost * 2.5, q.id);
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('technique', { id: 'glide' }); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
 
@@ -97,7 +102,7 @@ test('chests, shops, bounties and town projects', () => {
 });
 
 test('every ability of the open paths can be learned, says what it does, and a few bring target lock', () => {
-  const hero = newHero('x', { weapon: 0 }); hero.xp = 9999; let left = [...MOVES.keys()];
+  const hero = newHero('x', { weapon: 0 }); hero.xp = 99999; let left = [...MOVES.keys()];
   for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
   assert.deepEqual(left, []); assert.equal(MOVES.size, 966); assert.ok(derive(hero).lock);
   for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }

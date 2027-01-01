@@ -1074,14 +1074,14 @@ Stolen Moment | Paint a memory, and anyone who looks can step into it. | 1/rest
 The Great Work | Once a day, paint the world as it should be, and for an hour it is. | 1/day
 `;
 
-// For each ability in a path: the ability it follows, and its XP cost. The first
-// step always costs 1, the second 2 and the third 3. Mastery follows no single
-// ability. It opens once you know any MASTERY_NEEDS others in the path.
+// For each ability in a path: the ability it follows, and its tier: the start, the
+// three it opens, what those open, and the mastery. Every tier costs far more XP
+// than the one before. Mastery follows no single ability. It opens once you know
+// any MASTERY_NEEDS others in the path.
 const FOLLOWS = [null, 0, 0, 2, 0, 4, 1, 2, 2, 4, 4, 1, 1, null];
-const COSTS = [1, 2, 2, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 5];
+const TIERS = [1, 2, 2, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4];
+export const TIER_COSTS = [1, 4, 10, 25];
 export const MASTERY_NEEDS = 6;
-// Costs before each path had three branches. Older saves are refunded the difference.
-export const OLD_COSTS = [1, 2, 3, 4, 3, 4, 3];
 
 // Kinds of magic look like what they are, not like each other.
 const HUES = { fire: 42, ice: 215, storm: 262, stone: 70, growth: 140, moon: 240, light: 92, shadow: 320, summoning: 185, shapeshifting: 115, mind: 345, water: 230, sound: 290, teleporting: 305, time: 78 };
@@ -1138,7 +1138,7 @@ for (const line of SOURCE.split('\n').map((l) => l.trim()).filter(Boolean)) {
     const step = path.abilities.length;
     const needs = path.abilities[FOLLOWS[step]] || null;
     // Saved characters store these ids, so renaming an ability needs a migration.
-    const ability = { id: `${path.id}.${slug(name)}`, name, text, step, cost: COSTS[step], needs, mastery: step === 13, path, ...parseOptions(options) };
+    const ability = { id: `${path.id}.${slug(name)}`, name, text, step, tier: TIERS[step], cost: TIER_COSTS[TIERS[step] - 1], needs, mastery: step === 13, path, ...parseOptions(options) };
     path.abilities.push(ability);
     ABILITIES.set(ability.id, ability);
   }

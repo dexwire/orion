@@ -562,3 +562,40 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 .find:focus-within { box-shadow: 0 0 0 3px var(--gold); }
 @media (orientation: portrait) { .tabs button { padding: 0.45rem 0.6rem; } .tabs { gap: 0; } .learn .sides { flex-wrap: nowrap; gap: 0; } .learn .sides button { padding-inline: 0.55rem; white-space: nowrap; } .find input { width: 9rem; } }
 @media (orientation: portrait) { .game .foes { order: 2; } }
+
+/* The five buttons, and what goes on them */
+.seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.seat { position: relative; display: grid; grid-template-rows: auto 2.9rem auto; justify-items: center; align-items: center; gap: 0.35rem; padding: 0.6rem 0.4rem 0.7rem; min-height: 7.4rem; border-radius: 1rem; border: 2px solid var(--fill); background: var(--well); line-height: 1.1; text-align: center; touch-action: none; }
+.seat kbd { font-size: 1rem; }
+.seat svg { width: 2.9rem; height: 2.9rem; color: var(--ink); pointer-events: none; }
+.seat i { width: 2.3rem; height: 2.3rem; border-radius: 50%; border: 2px dashed var(--edge); }
+.seat strong { font-weight: 700; overflow-wrap: anywhere; }
+.seat.free { border: 2px dashed var(--edge); background: none; color: var(--muted); }
+.seat.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
+.choosing .seat, .seat.over { border-color: var(--gold); border-style: solid; }
+.seat.over { background: var(--line); scale: 1.05; }
+.body.learn.kit { grid-template: auto auto 1fr / 1fr 21rem; }
+.kit > .seats, .kit > .tell { grid-column: 1 / -1; }
+.tell { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem 0.5rem; min-height: 2.8rem; font-size: 1.125rem; margin: 0; }
+.tell b { color: var(--gold); }
+.tell span { display: flex; gap: 0.4rem; margin-left: 0.5rem; }
+.tell button { min-height: 2.5rem; padding: 0.3rem 0.9rem; }
+.node.carry > kbd { position: absolute; top: 0.45rem; left: 0.45rem; background: var(--gold); color: var(--on-gold); }
+.node.active { background: color-mix(in oklab, var(--well) 70%, var(--fill)); }
+.node.carry:not(.active, .held), .kit .node:not(.carry) { border-color: transparent; }
+.node.carry:not(.active, :hover), .kit .node:not(.carry, :hover) { background: var(--well); }
+.kit .three + h4 { margin-top: 1.1rem; }
+.node.held { border-color: var(--gold); }
+.ghost { position: fixed; left: -2rem; top: -2rem; z-index: 90; width: 4rem; height: 4rem; display: grid; place-items: center; border-radius: 1rem; background: var(--gold); color: var(--on-gold); pointer-events: none; }
+.ghost svg { width: 2.7rem; height: 2.7rem; }
+.ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 1rem; background: rgb(8 12 10 / 0.72); overflow: auto; }
+.ask > div { width: min(46rem, 100%); display: grid; gap: 1rem; padding: 1.4rem; border-radius: 1.4rem; background: var(--bg); }
+.ask h3 { font: 600 1.8rem/1 var(--display); }
+.ask .quiet { justify-self: center; }
+.ask p { text-align: center; color: var(--muted); margin: 0; }
+@media (max-width: 62rem) { .body.learn.kit { grid-template-columns: 1fr 17rem; } }
+@media (max-width: 46rem), (orientation: portrait) { .seats { gap: 0.3rem; } .seat { padding-inline: 0.15rem; font-size: 0.85rem; } .kit > .seats { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-block: 0.3rem; } .kit > .about { position: static !important; } }
+@media (max-height: 34rem) { .seat { min-height: 0; grid-template-rows: auto 1.8rem auto; gap: 0.15rem; padding: 0.3rem; } .seat svg { width: 1.8rem; height: 1.8rem; } .seat strong { font-size: 0.85rem; } .seat i { width: 1.5rem; height: 1.5rem; } .tell { min-height: 0; font-size: 1rem; } .ask > div { gap: 0.5rem; padding: 0.8rem; } }
+@media (max-width: 90rem) { body[data-device='gamepad'] .tabs button:not(.on) span { display: none; } }
+@media (orientation: portrait) { .kit .main-side { padding-top: 0.5rem; } .panel.game .tabs button { padding-inline: 0.32rem; } }
+@media (max-width: 27rem) { .panel.game .tabs .on span { display: none; } .panel.game .tabs .on { padding-inline: 0.7rem; } }
