@@ -29,7 +29,7 @@ export function createLive({ db, me, dial, won, news = () => {}, clock = Date.no
     let cols = null; if (row) { if (!old) cols = row; else { cols = {}; for (const k in row) if (k !== 'at' && row[k] !== old[k]) cols[k] = row[k]; } }
     const moves = cols && old && !Object.keys(cols).some((k) => k !== 'state'), spot = moves ? spotOf(row) : null;
     if (table === 'foes' && moves && cols.state === undefined) return;
-    let from = null; if (table === 'casts') { const a = row.from && db.actors.rows.get(row.from), k = row.data.slice(0, 12); if (a && !k.includes('"wave"')) from = spotOf(a); } // what someone does is seen by those who are near
+    let from = null; if (table === 'casts') { const d = JSON.parse(row.data), a = d.k === 'foe' ? db.foes.rows.get(`${zone}/${d.id}`) : db.actors.rows.get(row.from); if (a && d.k !== 'wave') from = spotOf(a); } // what someone does is seen by those who are near, and what a foe does by those who are near the foe
     for (const line of down.values()) {
       if (from) { const o = db.actors.rows.get(line.id); if (o) { const s = spotOf(o); if (Math.hypot(s[0] - from[0], s[1] - from[1]) > FAR) continue; } }
       if (moves && (table === 'actors' ? id : row.keeper) === line.id) continue; // they know

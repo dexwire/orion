@@ -37,6 +37,11 @@ test('when the keeper leaves, the next one goes on with what is there', async ()
   C.live.act('claim', CLAIM('p1.0', 3)); await pause(120); assert.equal(B.foe('p1.0').keeper, 'C', 'nobody thought for it any more'); await A.come(); await pause(100); assert.ok(B.live.keeps); assert.equal(A.live.with, 'B'); end();
 });
 
+test('everyone who is near a foe sees its attack, however far off the one is who thinks for it', async () => {
+  const { A, B, C, end } = players('A', 'B', 'C'); await A.come(0); await B.come(110); await C.come(300); A.live.act('claim', CLAIM('p1.0', 65)); await pause(100); assert.equal(A.foe('p1.0').keeper, 'A');
+  A.live.act('cast', { d: { k: 'foe', id: 'p1.0', i: 0, at: [65, 0], to: [70, 0], yaw: 1 } }); await pause(100); const seen = (p) => [...p.db.casts.rows.values()].filter((c) => JSON.parse(c.data).id === 'p1.0').length; assert.equal(seen(B), 1); assert.equal(seen(C), 0); end();
+});
+
 test('who cannot reach the keeper plays in a copy, and who loses the line comes back', async () => {
   const { A, B, C, blocked, end } = players('A', 'B', 'C'); blocked.add('C'); await A.come(); await B.come(); await C.come();
   assert.equal(C.sees(), 'C'); assert.deepEqual(C.news, ['alone A']); assert.equal(A.sees(), 'AB'); C.live.act('claim', CLAIM('p1.0', 3)); assert.equal(C.foe('p1.0').keeper, 'C'); assert.equal(A.foe('p1.0'), undefined);
