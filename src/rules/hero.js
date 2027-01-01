@@ -2,15 +2,15 @@
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
 import { MOVES, statLine, works } from './moves.js';
 
-export const START_XP = 3, SLOTS = 5, BAG = 30;
+export const START_XP = 3, SLOTS = 5, BAG = 30, NEW_PATH = 10;
 
 /** Moves that belong to nobody's path. Anyone can buy them, and nobody starts with them. */
 export const TECHNIQUES = [
   { id: 'dash', name: 'Dash', cost: 8, text: 'Dart in any direction. Nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
   { id: 'charge', name: 'Charged attacks', cost: 4, text: 'Hold an attack or an ability to charge it. At full charge it turns purple, reaches further and hits more than twice as hard.' },
-  { id: 'glide', name: 'Wings', cost: 6, text: 'You grow wings, in a shape and colour you choose. Hold jump in the air to glide.' },
-  { id: 'fly', name: 'Flight', cost: 10, needs: 'glide', text: 'Beat your wings. Hold jump in the air to climb, and hover where you like.' },
-  { id: 'dive', name: 'Storm dive', cost: 8, needs: 'glide', text: 'Drop out of the air onto your foes. The higher you were, the harder you land.' },
+  { id: 'glide', name: 'Wings', cost: 8, text: 'You grow wings, in a shape and colour you choose. Hold jump in the air to glide.' },
+  { id: 'fly', name: 'Flight', cost: 25, needs: 'glide', text: 'Beat your wings. Hold jump in the air to climb, and hover where you like.' },
+  { id: 'dive', name: 'Storm dive', cost: 16, needs: 'glide', text: 'Drop out of the air onto your foes. The higher you were, the harder you land.' },
 ];
 export const techniqueById = (id) => TECHNIQUES.find((t) => t.id === id);
 
@@ -19,22 +19,32 @@ const plainWeapon = (type) => ({ uid: 'first', kind: 'weapon', type, tier: 1, na
 
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
 const workable = (path) => works(path.abilities[0].id);
-export const spentOn = (hero) => hero.owned.reduce((n, id) => n + (ABILITIES.get(id)?.cost ?? 0), 0) + hero.tech.reduce((n, id) => n + techniqueById(id).cost, 0);
-export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(spentOn(hero) / 2.5));
+const begun = (hero) => hero.owned.filter((id) => ABILITIES.get(id)?.tier === 1).length, entry = (n) => Math.min(NEW_PATH, n);
+/** What an ability costs this hero. The first path costs 1 XP to begin, the second 2, and so on up to NEW_PATH. For something known, what it was worth. */
+export const costOf = (hero, a) => (a.tier > 1 ? a.cost : entry(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
+/** What everything a hero knows costs. It does not matter in which order it was learned. */
+export function spentOn(hero) {
+  let n = hero.tech.reduce((m, id) => m + techniqueById(id).cost, 0), paths = 0;
+  for (const id of hero.owned) { const a = ABILITIES.get(id); if (a) n += a.tier > 1 ? a.cost : entry(++paths); }
+  return n;
+}
+/** What unlearning gives back: never more than the hero has paid, because some learned at older, lower prices. */
+export const backFor = (hero, a) => Math.min(costOf(hero, a), Math.max(0, (hero.earned ?? 0) - hero.xp - spentOn({ ...hero, owned: hero.owned.filter((id) => id !== a.id) })));
+export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(spentOn(hero) / 6));
 
 export const canLearn = (hero, a) => works(a.id) && !hero.owned.includes(a.id) && (a.mastery ? known(hero, a.path) >= MASTERY_NEEDS : !a.needs || hero.owned.includes(a.needs.id));
 export const canUnlearn = (hero, a) => hero.owned.includes(a.id) && (a.mastery || (!a.path.abilities.some((b) => b.needs === a && hero.owned.includes(b.id)) && (known(hero, a.path) > MASTERY_NEEDS || !hero.owned.includes(a.path.abilities.at(-1).id))));
 /** Why an ability cannot be learned yet, or ''. */
-export const missing = (hero, a) => (!works(a.id) ? 'This path is not open yet.' : a.mastery && known(hero, a.path) < MASTERY_NEEDS ? `Needs any ${MASTERY_NEEDS} others from ${a.path.name}. You know ${known(hero, a.path)}.` : a.needs && !hero.owned.includes(a.needs.id) ? `Needs ${a.needs.name}.` : hero.xp < a.cost ? `Needs ${a.cost} XP. You have ${hero.xp}.` : '');
+export const missing = (hero, a) => (!works(a.id) ? 'This path is not open yet.' : a.mastery && known(hero, a.path) < MASTERY_NEEDS ? `Needs any ${MASTERY_NEEDS} others from ${a.path.name}. You know ${known(hero, a.path)}.` : a.needs && !hero.owned.includes(a.needs.id) ? `Needs ${a.needs.name}.` : hero.xp < costOf(hero, a) ? `Needs ${costOf(hero, a)} XP. You have ${hero.xp}.` : '');
 export function learn(hero, a) {
-  if (!a || !canLearn(hero, a) || hero.xp < a.cost) return false;
-  hero.xp -= a.cost; hero.owned.push(a.id);
+  if (!a || !canLearn(hero, a) || hero.xp < costOf(hero, a)) return false;
+  hero.xp -= costOf(hero, a); hero.owned.push(a.id);
   if (MOVES.get(a.id).do) { const free = hero.slots.indexOf(null); if (free >= 0) hero.slots[free] = a.id; }
   return true;
 }
 export function unlearn(hero, a) {
   if (!a || !canUnlearn(hero, a)) return false;
-  hero.xp += a.cost; hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id));
+  hero.xp += backFor(hero, a); hero.owned = hero.owned.filter((id) => id !== a.id); hero.slots = hero.slots.map((id) => (id === a.id ? null : id));
   return true;
 }
 export function learnTechnique(hero, id) {

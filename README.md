@@ -7,8 +7,8 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 ## How it plays
 
 - **Heroes.** 24 creatures, with horns, ears, tails, hair, beards, colours and five sizes to mix. Looks change nothing about strength.
-- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (8 XP), charged attacks (4), wings (6), flight (10) and the storm dive (8) are learned. Target lock comes with some of the abilities.
-- **The tree.** As in Classless: three choices at every step until you reach a path, and 1, 2, 3 and 5 XP for the abilities in it. All 966 work, in 69 paths. 594 go on a button, the rest always work. Unlearning gives the XP back.
+- **The start.** Everyone can run, jump and strike, and has 3 XP. Dash (8 XP), charged attacks (4), wings (8), flight (25) and the storm dive (16) are learned. Target lock comes with some of the abilities.
+- **The tree.** As in Classless: three choices at every step until you reach a path, and abilities in it that cost 1, 4, 10 and 25 XP, more with every step. Each new path you begin costs 1 XP more than the last, up to 10. All 966 work, in 69 paths. 594 go on a button, the rest always work. You can know as many as you like, and the Abilities page is where you choose the five on your buttons. Unlearning gives the XP back.
 - **Dungeons.** Each dungeon has a lair that opens once its guards have fallen, with a boss and a chest inside.
 - **The town.** A smith, a trader, a hatter, a crier with bounties, and a steward who builds things for everyone in that world.
 - **The world.** The valley from Perimeter is the heart of every world, just as it was: seven regions, its villages, its caverns and the Sunken Tomb. Round it lies as much land again, made from the seed, with six more dungeons, three villages and ruins. Foes get stronger further away from town.
