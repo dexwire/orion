@@ -89,7 +89,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   /** The horse under the hero, and how far up that puts them. */
   function riding(me, dt) {
     const color = me.hp > 0 && !me.gliding ? me.buffs.find((b) => b.mount)?.mount : null; if (mount && mount.color !== color) { place.scene.remove(mount.root); mount.dispose(); mount = null; } if (!color) return 0;
-    if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; mount.root.visible = !me.hidden(); return up;
+    if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; mount.root.visible = !me.hidden(); me.hooves = mount.hooves; return up;
   }
   /** The levels of everyone in here. The foes go by them. */
   function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
@@ -179,8 +179,8 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);
       if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) { look(); spread(); } effects.update(dt, time);
       place.tell += dt; if (place.tell > TELL) { place.tell = 0; net.send('move', { s: packState(me, foes.pets.list, place.blows, place.pings.mine), hp: Math.round(me.hp), most: Math.round(me.stat('hp')) }); }
-      me.wet = zone.wet(me.x, me.y, me.z); me.paved = Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const cave = zone.under(me), share = cave ? undefined : zone.biomes(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
-      audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: cave ? cave.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: !!cave, share });
+      me.wet = zone.wet(me.x, me.y, me.z); const cave = zone.under(me), share = cave ? undefined : zone.biomes(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
+      audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: cave ? cave.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: !!cave, share, under: (f) => (zone.wet(f.x, f.y, f.z) > 0.1 ? 'water' : zone.under(f) || Math.hypot(f.x - zone.town.x, f.z - zone.town.z) < 36 ? 'stone' : 'soft') });
     }
     if (!game.hold) { if (game.backdrop) { game.backdrop.fit(...game.size); game.backdrop.frame(dt); } else draw(dt); } ui.update(dt, time);
   }

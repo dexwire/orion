@@ -288,7 +288,7 @@ export function createRockMonster(index, biome = 'forest', boss = null) {
       const breathe = f.down > 0 ? 0 : Math.sin(time * 1.6 + index); // a heap of stones lies still
       const { downTime } = f.stats, { attackTime, windup, active } = show;
       fullHearts = f.boss?.most ?? fullHearts ?? f.hearts;
-      walk += f.speed * dt * 2.4;
+      const side = Math.floor(walk / Math.PI); walk += f.speed * dt * 2.4; if (Math.floor(walk / Math.PI) !== side) f.footfalls = (f.footfalls ?? 0) + 1;
       const step = f.speed ? Math.sin(walk) : 0;
 
       if (f.hearts < lastHearts && lastHearts !== Infinity) {
