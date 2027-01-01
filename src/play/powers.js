@@ -26,14 +26,14 @@ export function createPowers(w) {
   }
   /** A blow of the weapon in hand, on every frame it is out. */
   function blow(me, s, hurts, power) {
-    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', magic = me.weapon === 3, knives = me.weapon === 6, base = me.base.damage * hurts, reach = 1 + me.stat('reach') + Math.max(0, (me.big ?? 1) - 1) * 0.5, el = power >= 1 ? 'shadow' : me.base.el ?? arm.el, as = hitWith(me.weapon, me.base.el ?? arm.el), path = me.weapon === 3 ? skillWith(me.hero, 3)?.path?.id : me.base.stage ? arm.from[0] : undefined;
+    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', fly = arm.shot, base = me.base.damage * hurts, reach = 1 + me.stat('reach') + Math.max(0, (me.big ?? 1) - 1) * 0.5, el = power >= 1 ? 'shadow' : me.base.el ?? arm.el, as = hitWith(me.weapon, me.base.el ?? arm.el), path = me.weapon === 3 ? skillWith(me.hero, 3)?.path?.id : me.base.stage ? arm.from[0] : undefined;
     if (s.shot) {
       if (me.shot) return; me.shot = true; if (power >= 1) w.deed('full');
       const many = 1 + (me.stat('shots') | 0);
-      shoot({ el, look: knives ? 'blade' : magic ? 'orb' : 'stone', n: many, spread: many > 1 ? 0.22 * (many - 1) : 0, dmg: (base * (many > 2 ? 0.5 : many > 1 ? 0.62 : 1)) / me.base.scale, sort, far: (knives ? 13 : 18) * (1 + me.stat('far')), pierce: (me.stat('pierce') | 0) + (power >= 1 ? 3 : 0), size: (knives ? 0.8 : 1) * (me.combo === 2 ? 1.3 : 1) + power * 1.1, r: power >= 1 ? 2.2 : 0, speed: knives ? 28 : magic ? 21 : 26, soft: true, path, as });
-      w.sound(knives ? 'swingSword' : magic ? 'magic' : 'sling', me); return;
+      shoot({ el, look: fly.look, back: fly.back, n: many, spread: many > 1 ? 0.22 * (many - 1) : 0, dmg: (base * (many > 2 ? 0.5 : many > 1 ? 0.62 : 1)) / me.base.scale, sort, far: fly.far * (1 + me.stat('far')), pierce: (me.stat('pierce') | 0) + (fly.pierce ?? 0) + (power >= 1 ? 3 : 0), size: (fly.size ?? 1) * (me.combo === 2 ? 1.3 : 1) + power * 1.1, r: power >= 1 ? 2.2 : 0, speed: fly.v, soft: true, path, as });
+      w.sound(fly.sound, me); return;
     }
-    const heavy = [1, 5, 8].includes(me.weapon); if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; w.sound(heavy ? 'swingHammer' : 'swingSword', me, { pitch: (me.weapon === 4 ? 1.35 : 1) - me.combo * 0.08 }); if (power >= 1) { w.deed('full'); const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, 'shadow'); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow' }); w.shake(0.6); } }
+    const heavy = [1, 5, 8, 11, 13].includes(me.weapon); if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; w.sound(heavy ? 'swingHammer' : 'swingSword', me, { pitch: (me.weapon === 4 ? 1.35 : 1) - me.combo * 0.08 }); if (power >= 1) { w.deed('full'); const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, 'shadow'); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow' }); w.shake(0.6); } }
     const r = s.reach * reach * (1 + (power >= 1 ? 0.7 : 0)), arc = power >= 1 ? -1 : s.arc;
     for (const f of w.foes.near(me.x, me.z, r + 2.5)) {
       if (me.struck.has(f)) continue;
@@ -50,12 +50,12 @@ export function createPowers(w) {
     const me = w.me, target = w.target(me, o.far + 4), twin = o.sort === 'spell' && me.has('twin') && !o.lob ? 1 : 0, n = (o.n ?? 1) + twin, from = { x: me.x - Math.sin(me.yaw) * 0.6, y: me.y + 1.05, z: me.z - Math.cos(me.yaw) * 0.6 };
     const at = target ? mid(target) : null, yaw = at ? Math.atan2(from.x - at.x, from.z - at.z) : w.camYaw(), flat = at ? Math.hypot(at.x - from.x, at.z - from.z) : 0, up = at ? Math.atan2(at.y - from.y, Math.max(1, flat)) : 0, all = o.home ? w.foes.near(me.x, me.z, o.far).filter((f) => f.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)) : [];
     const wide = o.spread ?? (n > 1 ? 0.18 * (n - 1) : 0), shots = Array.from({ length: n }, (_, i) => { const a = yaw + (n > 1 ? (i / (n - 1) - 0.5) * wide : 0); return { a: round(a), aim: o.home || (o.seek && target) ? (all.length && o.home ? all[i % all.length] : target)?.id : undefined, half: twin && i === n - 1 }; });
-    const v = o.speed ?? (o.fast ? 46 : 24), d = { k: 'shots', p: spot(from), up: round(up), v, el: o.el, look: o.look, size: round(o.size ?? 1), far: round(o.far), list: shots.map((s) => [s.a, s.aim ?? 0]), lob: o.lob ? round(at ? flat : o.far * 0.6) : 0, r: o.r ?? 0 };
-    launch(d, { ...o, shots }); w.cast(d);
+    const v = o.speed ?? (o.fast ? 46 : 24), d = { k: 'shots', p: spot(from), up: round(up), v, el: o.el, look: o.look, size: round(o.size ?? 1), far: round(o.far), list: shots.map((s) => [s.a, s.aim ?? 0]), lob: o.lob ? round(at ? flat : o.far * 0.6) : 0, r: o.r ?? 0, ...(o.back && o.look === 'rang' && { back: 1 }) };
+    launch(d, { ...o, shots }, w.me); w.cast(d);
   }
-  function launch(d, mine) {
+  function launch(d, mine, who) { // who: whoever sent it off, for what comes back to them
     d.list.forEach(([a, aim], i) => {
-      const s = { x: d.p[0], y: d.p[1], z: d.p[2], a, v: d.v, el: d.el, far: d.far, gone: 0, aim, r: d.r, size: d.size, model: effects.flying.make(d.look, d.el, d.size), hit: new Set(), mine: mine ? { ...mine, dmg: mine.dmg * (mine.shots[i].half ? 0.5 : 1) } : null, pierce: mine?.pierce ?? 0, spin: d.look === 'blade' || d.look === 'rock' || d.look === 'flask' };
+      const s = { x: d.p[0], y: d.p[1], z: d.p[2], a, v: d.v, el: d.el, far: d.far, gone: 0, aim, r: d.r, size: d.size, look: d.look, model: effects.flying.make(d.look, d.el, d.size), hit: new Set(), mine: mine ? { ...mine, dmg: mine.dmg * (mine.shots[i].half ? 0.5 : 1) } : null, pierce: mine?.pierce ?? 0, spin: d.look === 'blade' || d.look === 'rock' || d.look === 'flask', back: d.back ? who : null };
       if (d.lob) { const t = Math.max(0.35, d.lob / 17); s.vy = 9 * t + ((mine ? 0 : 0) - 0.6) / t; s.vx = -Math.sin(a) * (d.lob / t); s.vz = -Math.cos(a) * (d.lob / t); s.lob = true; }
       else { s.vx = -Math.sin(a) * Math.cos(d.up) * d.v; s.vz = -Math.cos(a) * Math.cos(d.up) * d.v; s.vy = Math.sin(d.up) * d.v; }
       flying.push(s);
@@ -132,7 +132,7 @@ export function createPowers(w) {
 
   /** What somebody else did. */
   function see(d, from) {
-    if (d.k === 'shots') launch(d, null);
+    if (d.k === 'shots') launch(d, null, w.friend(from));
     else if (d.k === 'ring') { effects.ring({ x: d.at[0], y: d.at[1], z: d.at[2] }, d.r, d.el); w.sound(d.s ?? VOICE[d.el] ?? 'magic', { x: d.at[0], y: d.at[1], z: d.at[2] }); }
     else if (d.k === 'fan') { fan(d); w.sound(VOICE[d.el] ?? 'magic', { x: d.p[0], y: d.p[1], z: d.p[2] }); }
     else if (d.k === 'arc') arcs(d);
@@ -147,15 +147,20 @@ export function createPowers(w) {
     for (let i = later.length - 1; i >= 0; i--) if ((later[i].time -= dt) <= 0) { const [l] = later.splice(i, 1); l.run(); }
     for (let i = flying.length - 1; i >= 0; i--) {
       const s = flying[i]; let done = false; s.gone += (s.lob ? 0 : s.v) * dt; s.age = (s.age ?? 0) + dt;
+      if (s.home) { // on its way back to the hand that threw it
+        const dx = s.back.x - s.x, dy = s.back.y + 1 - s.y, dz = s.back.z - s.z, l = Math.hypot(dx, dy, dz) || 1; if (l < 0.9 || s.age > 5) { if (s.mine) w.sound('catch', s.back); effects.flying.drop(s.model); flying.splice(i, 1); continue; }
+        const k = 1 - Math.exp(-9 * dt), v = s.v * 1.15; s.vx += ((dx / l) * v - s.vx) * k; s.vy += ((dy / l) * v - s.vy) * k; s.vz += ((dz / l) * v - s.vz) * k;
+      } else if (s.back && s.gone > s.far * 0.6) { const k = Math.exp(-5 * dt); s.vx *= k; s.vy *= k; s.vz *= k; } // it slows down before it turns
       if (s.lob) s.vy -= 18 * dt;
       else if (s.aim) { const f = w.foes.get(s.aim); if (f && f.hp > 0) { const p = mid(f), dx = p.x - s.x, dy = p.y - s.y, dz = p.z - s.z, l = Math.hypot(dx, dy, dz) || 1, k = 1 - Math.exp(-7 * dt); s.vx += ((dx / l) * s.v - s.vx) * k; s.vy += ((dy / l) * s.v - s.vy) * k; s.vz += ((dz / l) * s.v - s.vz) * k; } }
       const steps = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy, s.vz) * dt) / 0.5));
       for (let j = 0; j < steps && !done; j++) {
         s.x += (s.vx * dt) / steps; s.y += (s.vy * dt) / steps; s.z += (s.vz * dt) / steps;
         for (const f of w.foes.near(s.x, s.z, 3)) { if (s.hit.has(f) || f.hp <= 0) continue; const p = mid(f); if (Math.hypot(s.x - f.x, s.z - f.z) > f.r + 0.25 * s.size || s.y < f.y - 0.3 || s.y > f.y + f.tall + 0.4) continue; s.hit.add(f); if (s.mine && !s.r) { strike(f, s.mine.dmg * (s.mine.soft ? w.me.base.scale : 1), s.mine.sort, { fx: s.mine.fx, drain: s.mine.drain, el: s.el, path: s.mine.path, as: s.mine.as, from: { x: s.x - s.vx * 0.1, z: s.z - s.vz * 0.1 } }); w.sound(s.el === 'force' ? 'hitPebble' : 'hitMagic', f); } else effects.hit(p, s.el); if (s.r || s.pierce-- <= 0) { done = true; break; } }
-        if (!done && (zone.solid(s.x, s.y, s.z, 0.08) || s.gone > s.far || s.age > 5)) done = true;
+        if (!done && !s.home && (zone.solid(s.x, s.y, s.z, 0.08) || s.gone > s.far || s.age > 5)) done = true;
       }
-      s.model.position.set(s.x, s.y, s.z); if (s.spin) s.model.rotation.set(s.age * -11, s.a, 0); else s.model.rotation.set(Math.asin(Math.max(-1, Math.min(1, s.vy / (Math.hypot(s.vx, s.vy, s.vz) || 1)))), Math.atan2(-s.vx, -s.vz), 0, 'YXZ');
+      if (done && s.back && !s.home && !s.r) { done = false; s.home = true; s.hit.clear(); s.pierce = 99; s.vx *= -0.2; s.vy *= -0.2; s.vz *= -0.2; }
+      s.model.position.set(s.x, s.y, s.z); if (s.look === 'rang') s.model.rotation.set(0.12, s.age * 22, 0.1); else if (s.spin) s.model.rotation.set(s.age * -11, s.a, 0); else s.model.rotation.set(Math.asin(Math.max(-1, Math.min(1, s.vy / (Math.hypot(s.vx, s.vy, s.vz) || 1)))), Math.atan2(-s.vx, -s.vz), 0, 'YXZ');
       effects.trail(s, s.el, s.size);
       if (done) { if (s.r) { const at = { x: s.x, y: ground(s.x, s.z, s.y), z: s.z }; if (Math.abs(at.y - s.y) > 2) at.y = s.y; effects.ring(at, s.r, s.el); w.sound(s.el === 'fire' ? 'boom' : VOICE[s.el] ?? 'boom', at, { gain: 0.8 }); if (s.mine) { burstAt(at, s.r, s.mine.dmg * (s.mine.soft ? w.me.base.scale : 1), s.mine.sort, s.el, s.mine.fx, { path: s.mine.path, as: s.mine.as }); w.shake(0.35); } } else effects.hit(s, s.el, 0.7); effects.flying.drop(s.model); flying.splice(i, 1); }
     }

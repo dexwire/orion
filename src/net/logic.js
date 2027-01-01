@@ -123,7 +123,7 @@ function slain(ctx, account, { id, kind, level, at, first }) {
 const QUIET = { gather: (z) => !!findById(z), steal: (z) => /^(d\d+)?l\d+$/.test(z), spy: (z) => /^(p\d+|d\d+r\d+)$/.test(z), trial: (z) => !!PATHS.get(z) };
 
 /** Goes up when the page has to know whether the database has been published again. */
-export const RULES = 2;
+export const RULES = 3;
 const ACTS = {
   version() { no(`Rules ${RULES}`); },
   // ---------------------------------------------------------------- Who you are

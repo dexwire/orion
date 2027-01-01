@@ -9,7 +9,7 @@ const OF = { steel: 'blade', force: 'blunt', stone: 'blunt', rage: 'blunt', fire
 /** What kind an attack is, by its element and by how it is made: melee, ranged, spell or pet. */
 export const hitOf = (el, sort) => { const kind = OF[el] ?? 'blunt'; return sort === 'ranged' && (kind === 'blade' || kind === 'blunt') ? 'shot' : kind; };
 /** The same for blows with a weapon, by its number in arms.js. A staff strikes with the magic of its owner. */
-export const hitWith = (weapon, el) => ['blade', 'blunt', 'shot', null, 'blunt', 'blunt', 'shot', 'blade', 'blunt'][weapon] ?? hitOf(el, 'spell');
+export const hitWith = (weapon, el) => ['blade', 'blunt', 'shot', null, 'blunt', 'blunt', 'shot', 'blade', 'blunt', 'shot', 'shot', 'blunt', 'blunt', 'blade'][weapon] ?? hitOf(el, 'spell');
 
 // What foes are made of: [weak against, strong against]
 const STUFF = {

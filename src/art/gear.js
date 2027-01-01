@@ -1,7 +1,7 @@
 // What heroes carry and conjure: the magic dome, lightning, slingshot bands, and the light a weapon leaves behind.
 import * as THREE from 'three';
 import { asLight, flat } from './post.js';
-import { Kit, ball, pointing, rod } from './kit.js';
+import { Kit, ball, cone, pointing, rod } from './kit.js';
 import { random } from './noise.js';
 
 /** Where a wing bends, from the shoulder. */
@@ -126,25 +126,55 @@ export function createFireRing() {
   return new THREE.Mesh(new THREE.CylinderGeometry(1.08, 0.94, 1, 72, 1, true).translate(0, 0.5, 0), material);
 }
 
-// The bands and pouch of the slingshot, stretched between the fork and wherever the pouch is.
+// The bands and pouch of the slingshot, stretched between the fork and wherever the pouch is. A bow has a string instead, with an arrow on it while it is drawn.
 export function createBands(fork) {
+  const bow = fork.bow, ends = [-1, 1].map((s) => (bow ? [0, fork.y, s * fork.z] : [s * fork.x, 0, fork.z]));
   const group = new THREE.Group();
-  const band = new THREE.MeshStandardMaterial({ color: '#c9604a', roughness: 0.7 });
-  const bands = [-1, 1].map(() => new THREE.Mesh(rod(0.013, 0.013, 1, 6), band));
-  const pouch = new Kit().add(ball(12, 8), '#6b4329', { scale: [0.055, 0.045, 0.03] }).add(ball(10, 8), '#b9b2a4', { at: [0, 0, -0.03], scale: 0.036 }).build();
+  const band = new THREE.MeshStandardMaterial({ color: bow ? '#efe6d0' : '#c9604a', roughness: 0.7 });
+  const bands = [-1, 1].map(() => new THREE.Mesh(rod(bow ? 0.005 : 0.013, bow ? 0.005 : 0.013, 1, 6), band));
+  const pouch = bow ? arrowKit().build() : new Kit().add(ball(12, 8), '#6b4329', { scale: [0.055, 0.045, 0.03] }).add(ball(10, 8), '#b9b2a4', { at: [0, 0, -0.03], scale: 0.036 }).build();
   group.add(...bands, pouch);
   const tip = new THREE.Vector3();
   return {
     group,
-    stretch(weapon, to) {
-      pouch.position.copy(to);
+    /** nock: where the arrow rests on the bow, or nothing if there is none on the string. */
+    stretch(weapon, to, nock) {
+      pouch.position.copy(to); if (bow) { pouch.visible = !!nock; if (nock) pouch.quaternion.setFromUnitVectors(AHEAD, tip.copy(nock).sub(to).normalize()); }
       bands.forEach((mesh, i) => {
-        tip.set(i ? fork.x : -fork.x, 0, fork.z).applyEuler(weapon.rotation).add(weapon.position);
+        tip.set(...ends[i]).applyEuler(weapon.rotation).add(weapon.position);
         mesh.position.copy(tip).add(to).multiplyScalar(0.5);
         tip.sub(to);
         mesh.scale.y = Math.max(0.01, tip.length());
         mesh.quaternion.setFromUnitVectors(UP, tip.normalize());
       });
+    },
+  };
+}
+
+const TAU = Math.PI * 2, AHEAD = new THREE.Vector3(0, 0, -1);
+/** An arrow that points ahead, held by its end. */
+export const arrowKit = () => { const k = new Kit().add(rod(0.008, 0.008, 0.7, 6), '#c8a878', { at: [0, 0, -0.35], rot: [Math.PI / 2, 0, 0] }).add(cone(0.022, 0.09, 6), '#dfe8f4', { at: [0, 0, -0.73], rot: [-Math.PI / 2, 0, 0], finish: 'metal' }); for (let i = 0; i < 3; i++) k.add(new THREE.BoxGeometry(0.002, 0.05, 0.12), i ? '#f0ece0' : '#c8402c', { at: [Math.sin((i * TAU) / 3) * 0.026, Math.cos((i * TAU) / 3) * 0.026, -0.08], rot: [0, 0, (-i * TAU) / 3], finish: 'cloth' }); return k; };
+/** What hangs from a weapon: a ball on a chain. It falls, swings, lies on the ground and is flung outwards by a blow. It lives in the world, so that it follows every step and turn. */
+export function createChain(root, { ball: make, link, links, long, r, from }) {
+  const group = new THREE.Group(), weight = make().build(), chain = Array.from({ length: links }, () => link().build()); group.add(weight, ...chain); group.matrixAutoUpdate = false; root.add(group);
+  const at = new THREE.Vector3(), was = new THREE.Vector3(), tip = new THREE.Vector3(), out = new THREE.Vector3(), v = new THREE.Vector3(), mid = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), base = new THREE.Vector3(); let fresh = true;
+  return {
+    /** Where a trail of light begins and ends. */
+    ends: () => ({ base: tip.clone().lerp(at, 0.35), tip: at.clone() }),
+    /** flung: how hard it is thrown outwards, 0 to 1. */
+    update(weapon, dt, flung) {
+      root.updateWorldMatrix(true, false); weapon.updateWorldMatrix(true, false); tip.set(0, 0, from).applyMatrix4(weapon.matrixWorld); base.set(0, 0, 0).applyMatrix4(weapon.matrixWorld); weapon.getWorldScale(size); const s = size.x, L = long * s, floor = base.setFromMatrixPosition(root.matrixWorld).y + r * s * 0.8;
+      out.set(0, 0, from - 1).applyMatrix4(weapon.matrixWorld).sub(tip).normalize();
+      if (fresh || at.distanceTo(tip) > L * 4) { at.copy(tip).addScaledVector(AHEAD, 0.02).y -= L; was.copy(at); fresh = false; }
+      for (let n = Math.min(6, Math.ceil(dt * 120)), i = 0; i < n; i++) {
+        const h = dt / n; v.copy(at).sub(was).multiplyScalar(Math.exp(-(flung > 0 ? 9 : 2.2) * h)); was.copy(at); at.add(v); at.y -= 20 * s * h * h * (1 - flung * 0.8);
+        if (flung > 0) at.addScaledVector(mid.copy(tip).addScaledVector(out, L).sub(at), Math.min(1, flung * 22 * h)); // it follows the blow, a little late
+        mid.copy(at).sub(tip); const d = mid.length(); if (d > L) at.copy(tip).addScaledVector(mid, L / d); if (at.y < floor) { at.y = floor; was.lerp(at, 0.25); }
+      }
+      group.matrix.copy(root.matrixWorld).invert(); group.matrixWorldNeedsUpdate = true;
+      const d = Math.max(0.001, at.distanceTo(tip)), sag = Math.sqrt(Math.max(0, L * L - d * d)) * 0.45; out.copy(at).sub(tip).divideScalar(d); turn.setFromUnitVectors(UP, mid.copy(out).negate());
+      weight.position.copy(at); weight.scale.setScalar(s); weight.quaternion.copy(turn);
+      chain.forEach((l, i) => { const t = (i + 0.5) / links; l.position.copy(tip).lerp(at, t * (1 - (r * s * 0.6) / d)); l.position.y = Math.max(floor - r * s * 0.7, l.position.y - sag * 4 * t * (1 - t)); l.scale.setScalar(s); l.quaternion.copy(turn); if (i % 2) l.rotateY(Math.PI / 2); });
     },
   };
 }
@@ -180,7 +210,7 @@ export function createStreak(color) {
  * A ribbon of light along the path of a blade. edge: where it starts and ends along the weapon (local z).
  * It hangs in the world while the hero moves on, so it follows the true path of every swing.
  */
-export function createRibbon(color, edge, weapon, root) {
+export function createRibbon(color, edge, weapon, root, ends) { // ends: gives both by itself, for what is not along the weapon
   const FRAMES = 13, FINE = 5;
   const count = (FRAMES - 1) * FINE + 1;
   const life = 0.19; // seconds
@@ -225,7 +255,7 @@ export function createRibbon(color, edge, weapon, root) {
       while (path.length && (path.at(-1).age > life || path.length >= FRAMES)) path.pop();
       if (on) {
         root.updateWorldMatrix(true, true);
-        path.unshift({ base: weapon.localToWorld(new THREE.Vector3(0, 0, edge[0])), tip: weapon.localToWorld(new THREE.Vector3(0, 0, edge[1])), age: 0 });
+        path.unshift(ends ? { ...ends(), age: 0 } : { base: weapon.localToWorld(new THREE.Vector3(0, 0, edge[0])), tip: weapon.localToWorld(new THREE.Vector3(0, 0, edge[1])), age: 0 });
       }
       // A hero who wakes up elsewhere leaves no ribbon across the map.
       if (path.length > 1 && path[0].tip.distanceTo(path[1].tip) > 4) path.length = 0;

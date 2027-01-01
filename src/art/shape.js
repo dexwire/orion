@@ -72,6 +72,11 @@ const bash = { ...swipe, windup: 0.13, recover: 0.2, reach: 1.55, lunge: 5, push
 const knife = { shot: 'blade', windup: 0.09, active: 0.08, recover: 0.09, hurts: 1, lunge: 0 };
 const thrust = { ...swipe, windup: 0.14, active: 0.12, recover: 0.2, reach: 2.75, arc: 0.82, lunge: 3, push: 1.4 };
 const pan = { ...swipe, windup: 0.16, recover: 0.2, reach: 1.75, push: 1.6 };
+const bow = { shot: 'arrow', windup: 0.34, active: 0.08, recover: 0.22, hurts: 1, lunge: 0 };
+const crossbow = { shot: 'bolt', windup: 0.1, active: 0.08, recover: 1.2, hurts: 1, lunge: -2 };
+const chain = { ...swipe, windup: 0.3, active: 0.24, recover: 0.3, reach: 2.9, arc: -0.05, lunge: 2, push: 2.2 };
+const rang = { shot: 'rang', windup: 0.16, active: 0.1, recover: 0.55, hurts: 1, lunge: 0 };
+const axe = { ...swipe, windup: 0.24, active: 0.18, recover: 0.26, reach: 2, arc: 0.1, lunge: 4.5, push: 0.9 };
 export const COMBOS = [
   // Blinx spins and hits everything around him.
   [swipe, { ...swipe, hurts: 2 }, { ...swipe, windup: 0.12, active: 0.3, recover: 0.28, reach: 2.1, arc: -1, hurts: 3, lunge: 6, push: 2 }],
@@ -91,6 +96,16 @@ export const COMBOS = [
   [thrust, { ...thrust, hurts: 2 }, { ...swipe, windup: 0.2, active: 0.28, recover: 0.3, reach: 2.9, arc: -1, hurts: 3, lunge: 2, push: 3 }],
   // Whatever is at hand, swung like a hammer, only sooner.
   [pan, { ...pan, hurts: 2 }, { ...pan, windup: 0.32, recover: 0.36, reach: 2.5, arc: -0.2, hurts: 3, lunge: 5, push: 3 }],
+  // Bow: drawn, and let go. The third time it is drawn all the way.
+  [bow, bow, { ...bow, windup: 0.54, recover: 0.3 }],
+  // Crossbow: off at once, and then it has to be loaded again.
+  [crossbow, crossbow, { ...crossbow, windup: 0.3, recover: 1.3 }],
+  // Ball and chain: two wide sweeps, and once all around.
+  [chain, { ...chain, hurts: 2 }, { ...chain, windup: 0.4, active: 0.34, recover: 0.4, reach: 3.5, arc: -1, hurts: 3, push: 4 }],
+  // Boomerang: gone for a moment, and back in the hand for the next throw.
+  [rang, rang, { ...rang, windup: 0.3, recover: 0.6 }],
+  // Great axe: two deep cuts, and one from above.
+  [axe, { ...axe, hurts: 2 }, { ...axe, windup: 0.42, active: 0.14, recover: 0.42, reach: 2.6, arc: -0.1, hurts: 3, lunge: 5, push: 2 }],
 ];
 
 /** Timing of the blow someone is striking. Foes bring their own in stats. */

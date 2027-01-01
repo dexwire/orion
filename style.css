@@ -193,7 +193,8 @@ button.main:disabled, .card button:disabled { background: var(--line); }
 .choice svg { width: 1.7rem; height: 1.7rem; color: var(--ink); }
 .choice strong { font: 600 1.15rem/1 var(--display); }
 .choice small, .node small { color: inherit; font-weight: 700; }
-.choice small { font-weight: 400; }
+.choice small { font-weight: 400; } .choice small.gives { font-weight: 700; color: var(--good, #9fe08a); } .choice.on small.gives { color: inherit; }
+.detail .gives b { color: var(--good, #9fe08a); } .opener .gives { margin: 0; } .lock.gift { font-weight: 700; }
 .choice:hover:not(:disabled), .node:hover:not(:disabled) { background: color-mix(in oklab, var(--press) 84%, #fff); }
 .latest .choice { padding: 1.1rem 0.5rem; }
 .latest .choice svg { width: 4.2rem; height: 4.2rem; }

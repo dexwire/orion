@@ -2,6 +2,7 @@
 import { ARMS, dress, givenBy, inHand } from './arms.js';
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
 import { NODES, wayTo } from './tree.js';
+import { GIFTS } from './gifts.js';
 import { OPEN } from './open.js';
 import { MOVES, statLine, works } from './moves.js';
 import { LOOKS, UNDYED, wornAs } from './goods.js';
@@ -85,6 +86,7 @@ export function derive(hero) {
     if (d.key === 'con') s.hp += n * n * 0.07; // the more of it one knows, the more each one adds. This is how heroes become giants
     if (d.key === 'mag' && n) { s.mp += 20; s.mregen += 1.6; }
   }
+  for (const id of nodesOf(hero)) if (GIFTS[id]) add(GIFTS[id]); // every choice on the way gives a little
   for (const id of hero.owned) {
     const m = MOVES.get(id);
     if (!m) continue;
