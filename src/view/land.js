@@ -7,6 +7,8 @@ import { asLight } from '../art/post.js';
 import { windmillSails } from '../art/props.js';
 import { grounded } from '../art/surface.js';
 import { createFrame, createLava, createProps, createWater, still } from './frame.js';
+import { BASE, KINDS, likeOf } from '../world/biomes.js';
+import { caveMaker } from './cave.js';
 
 const tone = (hex) => new THREE.Color(hex);
 const GROUND = {
@@ -16,10 +18,13 @@ const GROUND = {
   rock: tone('#857d70'), coldRock: tone('#74808e'), ember: tone('#ff6a1c'), shore: tone('#b8d8e8'),
 };
 
+for (const k of Object.values(KINDS)) for (const key of ['ground', 'rock']) if (k[key]) k[`${key}s`] = k[key].map(tone);
+const STRANGE = Object.keys(KINDS).filter((k) => !BASE.includes(k));
+
 /** Works out the colour of the ground and what grows there, once for every metre. */
 function surveyGround(land) {
-  const { size, biomes, trodden } = land;
-  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, v.r > 25 ? 10 : v.r > 15 ? 8 : 6]);
+  const { size, biomes, lands, trodden } = land, strange = STRANGE.filter((k) => land.kinds.includes(k));
+  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, v.r > 15 ? 8 : 6]);
   const colors = new Float32Array(n * n * 3), kinds = new Float32Array(n * n * 8); // for kinds, see GROUNDS in surface.js
   const crag = new Float32Array(n * n); // how much bare cliff there is
   const cover = { grass: new Float32Array(n * n), fern: new Float32Array(n * n), flower: new Float32Array(n * n) };
@@ -27,17 +32,19 @@ function surveyGround(land) {
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const x = i - half, z = j - half, k = j * n + i;
-      const { forest, swamp, snow, desert, canyon, volcano, meadow } = biomes(x, z);
+      const { forest, swamp, snow, desert, canyon, volcano, meadow } = biomes(x, z), own = strange.length ? lands(x, z) : null;
       const patch = noise(x * 0.17 + 40, z * 0.17 + 40), fine = noise(x * 0.6 + 90, z * 0.6 + 90);
       const slope = Math.hypot(land.height(x + 1, z) - land.height(x - 1, z), land.height(x, z + 1) - land.height(x, z - 1)) / 2;
       c.setRGB(0, 0, 0);
       for (const [w, [a, b], v] of [[meadow, GROUND.meadow, patch], [forest, GROUND.forest, patch * 0.6 + fine * 0.5], [swamp, GROUND.swamp, patch * 0.7 + fine * 0.4], [canyon, GROUND.canyon, patch * 0.6 + fine * 0.35], [snow, GROUND.snow, patch * 0.5 + 0.4], [volcano, GROUND.volcano, fine], [desert, GROUND.desert, 0.35 + patch * 0.4 + 0.22 * Math.sin((x * 0.7 + z * 1.6) + patch * 9)]]) {
         if (w > 0) c.add(d.copy(a).lerp(b, Math.min(1, v)).multiplyScalar(w));
       }
+      if (own) for (const k of strange) if (own[k] > 0) { d.copy(KINDS[k].grounds[0]).lerp(KINDS[k].grounds[1], Math.min(1, patch * 0.65 + fine * 0.45)); const v = own[k]; const [a, b] = GROUND[KINDS[k].like]; c.r += (d.r - (a.r + b.r) / 2) * v; c.g += (d.g - (a.g + b.g) / 2) * v; c.b += (d.b - (a.b + b.b) / 2) * v; c.r = Math.max(0, c.r); c.g = Math.max(0, c.g); c.b = Math.max(0, c.b); }
       // Bare rock where it is steep
       const steep = smooth(0.75, 1.15, slope + (fine - 0.5) * 0.3); crag[k] = smooth(0.95, 1.5, slope) * smooth(land.rim + 17, land.rim + 11, Math.hypot(x, z));
       c.lerp(d.copy(GROUND.rock).lerp(GROUND.coldRock, snow).lerp(GROUND.volcano[0], volcano).lerp(GROUND.redRock, desert).multiplyScalar(0.82 + fine * 0.3), steep * 0.92);
       if (canyon > 0.02) c.lerp(d.copy(GROUND.clay[1]).lerp(GROUND.clay[2], patch).multiplyScalar(0.85 + fine * 0.3), steep * canyon);
+      if (own?.shard > 0.02) c.lerp(d.copy(KINDS.shard.rocks[0]).lerp(KINDS.shard.rocks[1], patch).multiplyScalar(0.85 + fine * 0.3), steep * own.shard);
       // Trodden paths, cobbled in the town, with a square around the well and one in the middle of each village
       const r = Math.hypot(x - land.town.x, z - land.town.z), out = Math.hypot(x, z);
       const square = smooth(15, 12.5, r + (fine - 0.5) * 3), town = smooth(41, 38, r);
@@ -61,7 +68,6 @@ function surveyGround(land) {
       }
       if (oasis > 0) c.lerp(GROUND.meadow[0], oasis * 0.85);
       for (const p of land.pools) heat = Math.max(heat, smooth(p.r + 2.6, p.r, Math.hypot(x - p.x, z - p.z)));
-      if (x > -24 && x < 20 && z > 118 && z < 152) for (const p of land.stream) heat = Math.max(heat, smooth(3.4, 1.4, Math.hypot(x - p.x, z - p.z)));
       c.lerp(GROUND.ember, heat * 0.55);
       c.lerp(GROUND.shore, icy);
       c.lerp(GROUND.mud, Math.max(wet * 0.8, pool * 0.6));
@@ -81,6 +87,8 @@ function surveyGround(land) {
       cover.flower[k] = (meadow * smooth(0.5, 0.75, noise(x * 0.1 + 7, z * 0.1 + 7)) + forest * 0.1 + oasis * 0.3) * (1 - bare);
     }
   }
+  // The ground in front of a cave stays smooth, however steep the hill above it is
+  for (const { cave, x, z } of land.dungeons) for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const a = Math.round(x) + i, b = Math.round(z) + j, q = cave.caves.sample(a, b); if (q.d < 1 && q.inside <= 0.01) { const k = (b + half) * n + a + half; crag[k] = 0; cover.grass[k] *= 0.3; cover.fern[k] = 0; } }
   return { colors, kinds, cover, crag, n, half };
 }
 
@@ -99,7 +107,7 @@ function relief(x, y, z) {
   return ledge * 0.6 + lump * 1.5 + fine * 0.3 - smooth(0.78, 1, cleft) * 0.9 - 1.15; // mostly cut into the slope, so that nobody who walks along it is inside the rock
 }
 /** Steep ground is made of real rock: the same slope, cut finer, with stone that stands out from it. It joins the ground around it without a seam. */
-function cliffs(land, { colors, kinds, crag, n, half }, pi, pj, size, out) {
+function cliffs(land, { colors, kinds, crag, n, half }, pi, pj, size, out, isOpening) {
   let any = false; for (let j = pj; j <= pj + size && !any; j++) for (let i = pi; i <= pi + size; i++) if (crag[j * n + i]) { any = true; break; } if (!any) return;
   const side = size * CUT + 4, slot = (gi, gj) => (gj - pj * CUT + 1) * side + gi - pi * CUT + 1, spots = new Array(side * side), m = new THREE.Vector3(), a = [], b = [];
   /** The value of a list between four spots of the ground. */
@@ -124,13 +132,24 @@ function cliffs(land, { colors, kinds, crag, n, half }, pi, pj, size, out) {
     for (let e = 0; e < 4; e++) { first.push(blend(kinds, 8, i, j, u, v, e) * (1 - much)); const w = blend(kinds, 8, i, j, u, v, 4 + e); second.push(e ? w * (1 - much) : mix(w, 1, much)); } return id;
   };
   for (let j = pj; j < pj + size; j++) for (let i = pi; i < pi + size; i++) {
-    const k = j * n + i; if (i >= land.size || j >= land.size || !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1])) continue;
+    const k = j * n + i; if (i >= land.size || j >= land.size || !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1]) || isOpening(i - half, j - half)) continue;
     for (let v = 0; v < CUT; v++) for (let u = 0; u < CUT; u++) { const x = i * CUT + u, z = j * CUT + v, p = point(x, z), q = point(x, z + 1), r = point(x + 1, z), s = point(x + 1, z + 1); index.push(p, q, r, q, s, r); }
   }
 }
 
+/** True for the squares that hang in front of the opening of a cave. They are left out, and the rocks around it hide the edges. */
+function openings(land) {
+  const out = new Set();
+  for (const { cave, x, z } of land.dungeons) for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
+    const a = Math.floor(x) + i, b = Math.floor(z) + j, corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => cave.caves.sample(a + u, b + v));
+    if (corners.some((c) => c.d < 0.8) && corners.some((c) => c.roofed) && corners.some((c) => c.d < 90 && c.inside <= 0)) out.add(a * 1000 + b);
+  }
+  return (x, z) => out.has(x * 1000 + z);
+}
+
 // The ground is cut into patches, so each view only draws the ones it can see.
 function createGround(land, { colors, kinds, crag, n, half }) {
+  const isOpening = openings(land);
   const group = new THREE.Group();
   const material = grounded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
   const PATCH = 32;
@@ -146,14 +165,14 @@ function createGround(land, { colors, kinds, crag, n, half }) {
           normals.push(normal.x, normal.y, normal.z);
           tints.push(colors[k * 3], colors[k * 3 + 1], colors[k * 3 + 2]);
           for (let e = 0; e < 4; e++) { first.push(kinds[k * 8 + e]); second.push(kinds[k * 8 + 4 + e]); }
-          if (i < PATCH && j < PATCH && !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1])) {
+          if (i < PATCH && j < PATCH && !(crag[k] || crag[k + 1] || crag[k + n] || crag[k + n + 1]) && !isOpening(x, z)) {
             // Cut along the same diagonal as land.height.
             const a = j * (PATCH + 1) + i, b = a + PATCH + 1;
             index.push(a, b, a + 1, b, b + 1, a + 1);
           }
         }
       }
-      cliffs(land, { colors, kinds, crag, n, half }, pi, pj, PATCH, { positions, normals, tints, first, second, index });
+      cliffs(land, { colors, kinds, crag, n, half }, pi, pj, PATCH, { positions, normals, tints, first, second, index }, isOpening);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
@@ -273,7 +292,7 @@ function createPlants(land, { cover, n, half }, wind) {
     const free = !land.near(x, z).some((c) => (c.r ?? 0) > 1.2 && Math.hypot(x - c.x, z - c.z) < c.r);
     return free ? kind.cover[Math.round(z + half) * n + Math.round(x + half)] : 0;
   };
-  for (let cx = -half; cx < half; cx += CELL) for (let cz = -half; cz < half; cz += CELL) plantCell(cx, cz, onHills, land.height);
+  for (let cx = -half; cx < half; cx += CELL) for (let cz = -half; cz < half; cz += CELL) plantCell(cx, cz, onHills, land.ground);
   return {
     group,
     show({ x, y, z }) {
@@ -383,59 +402,71 @@ function createSmoke(crater) {
 }
 
 
-/** What one sees through a gateway before walking through: the dark of a dungeon with a hint of its light, or the day outside. */
-export function createPortal(exit, time, color = '#7a5cff', wide = 2.75, day = false) {
-  const mesh = new THREE.Mesh(new THREE.CircleGeometry(wide, 40), new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uColor: { value: new THREE.Color(color) } }, side: THREE.DoubleSide, transparent: true,
-    vertexShader: 'varying vec2 vAt; varying float vFar; void main() { vAt = uv * 2.0 - 1.0; vec4 at = modelViewMatrix * vec4(position, 1.0); vFar = -at.z; gl_Position = projectionMatrix * at; }',
-    fragmentShader: `varying vec2 vAt; varying float vFar; uniform float uTime; uniform vec3 uColor;
-      void main() {
-        float r = length(vAt * vec2(1.0, 0.9) + vec2(0.0, ${day ? '0.1' : '0.25'}));
-        ${day ? 'vec3 c = uColor * mix(1.25, 0.55, smoothstep(0.0, 1.0, r)); gl_FragColor = vec4(c, smoothstep(1.05, 0.55, r));' : 'float breath = 0.85 + 0.15 * sin(uTime * 0.9); gl_FragColor = vec4(mix(uColor, vec3(0.5), 0.45) * 0.05 * breath * smoothstep(0.75, 0.0, r), smoothstep(85.0, 45.0, vFar));'}
-      }`,
-  }));
-  mesh.position.set(exit.x, exit.y + wide * 0.86, exit.z);
-  mesh.rotation.y = exit.yaw + Math.PI;
-  mesh.userData.own = true;
-  return mesh;
-}
-
-export const DEEP_COLORS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#a878ff', crypt: '#b8a0ff' };
+const NEAR = 100, FAR = 190; // metres from the opening where a cave is made ready, and where it is forgotten again
 
 export function createLandView(renderer, land) {
-  const { biomes } = land;
+  const { biomes, lands } = land;
   const frame = createFrame(renderer, {
+    sky: land.sky,
     moodAt(x, y, z) {
-      const share = biomes(x, z), high = smooth(14, 34, y - land.height(x, z));
-      if (high) { for (const name in share) share[name] *= 1 - high; share.sky = high; }
-      const low = 1 - high;
-      return { share, snowing: share.snow * low, burning: share.volcano * low, leaves: share.forest * low, dust: (share.desert + share.canyon * 0.4) * low };
+      const cave = land.within(x, y, z), c = cave?.caves.sample(x, z), under = cave ? smooth(-1, 8, c.inside) : 0, high = cave ? 0 : smooth(14, 34, y - land.height(x, z)), open = (1 - under) * (1 - high), share = lands(x, z), b = biomes(x, z);
+      for (const name in share) share[name] *= open;
+      if (high) share.sky = high;
+      if (cave) { const own = cave.caves.shares(x, z)[cave.look]; share[cave.look] = own * under; share.tunnel = (1 - own) * under; }
+      return { share, under, snowing: b.snow * open + (cave?.look === 'icecave' ? under * 0.12 : 0), burning: b.volcano * open + (cave?.look === 'magma' ? under * 0.7 : 0), leaves: b.forest * open + (lands(x, z).blossom ?? 0) * open, dust: (b.desert + b.canyon * 0.4) * open };
     },
   });
   const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), things = createProps(land.props), hills = new THREE.Group();
   const smokes = land.pools.filter((p) => p.r > 8).map(createSmoke);
-  hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools, stream: land.stream }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh), ...land.exits.map((e) => createPortal(e, time, DEEP_COLORS[e.kind])));
+  hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh));
   still(hills);
   scene.add(hills);
-  for (const s of land.sites) if (s.biome === 'swamp') scene.add(createMist(land, s, time));
+  for (const s of land.sites) if (likeOf(s.biome) === 'swamp') hills.add(createMist(land, s, time));
   const mills = land.props.filter((p) => p.kind === 'windmill').map((mill) => {
     const sails = windmillSails().build(), axle = new THREE.Group();
     axle.position.set(mill.x, mill.y, mill.z);
     axle.rotation.y = mill.yaw;
     sails.position.set(0, 7.6, -2.7);
     axle.add(sails);
-    scene.add(axle);
+    hills.add(axle);
     return sails;
   });
+  // The closest fires or crystals light up whoever stands by them. They are always here, so that nothing has to be worked out anew on the way into a cave.
+  const lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 12, 1.6));
+  scene.add(...lamps);
+  // From afar an opening is only dark
+  const gloom = new THREE.MeshBasicMaterial({ color: '#0c0a10', side: THREE.BackSide }), round = new THREE.BoxGeometry(6.4, 4.9, 4.4), veils = new Map(land.dungeons.map(({ cave, cave: { mouth: m } }) => { const v = new THREE.Mesh(round, gloom); v.position.set(m.x + m.dx, m.y + 1.85, m.z + m.dz); v.rotation.y = Math.atan2(m.dx, m.dz); scene.add(v); return [cave, v]; }));
+  const caves = new Map(); let work = null, warm = false;
+  const begin = (cave) => { work = { cave, steps: caveMaker(cave, survey, time) }; }, toMouth = (cave, x, z) => Math.hypot(cave.mouth.x - x, cave.mouth.z - z);
+  const finish = (part) => { caves.set(part.zone, part); part.group.visible = false; scene.add(part.group); };
+  /** Makes the caves that somebody comes close to, a little in every picture, long before they get there. */
+  function dig({ x, y, z }, dt) {
+    const inside = land.within(x, y, z);
+    for (const [cave, part] of caves) if (cave !== inside && toMouth(cave, x, z) > FAR) { scene.remove(part.group); part.dispose(); caves.delete(cave); }
+    if (inside && !caves.has(inside)) { if (work?.cave !== inside) begin(inside); let step; do step = work.steps.next(); while (!step.done); finish(step.value); work = null; } // somebody who was put there
+    if (!work) { const next = land.dungeons.map((d) => d.cave).filter((c) => !caves.has(c) && toMouth(c, x, z) < NEAR).sort((a, b) => toMouth(a, x, z) - toMouth(b, x, z))[0]; if (!next) return; begin(next); }
+    const until = performance.now() + (toMouth(work.cave, x, z) < 30 ? 14 : 4); let step; do step = work.steps.next(); while (!step.done && performance.now() < until);
+    if (step.done) { finish(step.value); work = null; }
+  }
   return {
     ...frame, survey,
     update(seconds) { time.value = seconds; for (const s of mills) s.rotation.z = seconds * 0.55; for (const s of smokes) s.update(seconds); },
     prepare(camera, focus, dt, pixels) {
-      frame.prepare(camera, focus, dt, pixels);
-      plants.show(camera.position);
-      things.show(camera.position, frame.mood.far);
+      const { x, y, z } = focus, cave = land.within(x, y, z), inside = cave ? cave.caves.sample(x, z).inside : 0;
+      dig(focus, dt); frame.prepare(camera, focus, dt, pixels);
+      // Only what can be seen is drawn: a cave from within or in front of its opening, and the hills from everywhere but deep down.
+      hills.visible = !cave || inside < 27;
+      for (const [zone, v] of veils) v.visible = zone !== cave && !caves.get(zone)?.group.visible;
+      for (const [zone, part] of caves) {
+        const { mouth: m } = zone, seen = zone === cave || (!cave && toMouth(zone, x, z) < 60 && (camera.position.x - m.x) * m.dx + (camera.position.z - m.z) * m.dz < 9);
+        if (!part.warm) { part.group.visible = true; part.warm = true; renderer.compile(scene, camera); } // its materials get ready before they are needed
+        part.group.visible = seen; if (seen) part.show(camera, frame.mood.far, dt);
+      }
+      const part = caves.get(cave), close = part ? part.lights.filter((l) => Math.abs(l.x - x) < 20 && Math.abs(l.z - z) < 20).map((l) => ({ l, far: Math.hypot(l.x - x, l.y - y - 1, l.z - z) })).sort((a, b) => a.far - b.far) : [];
+      lamps.forEach((lamp, i) => { const at = close[i]; lamp.intensity = at ? 9 * at.l.power * smooth(at.l.reach * 1.5, 1, at.far) * smooth(0, 8, inside) : 0; if (at) { lamp.position.set(at.l.x, at.l.y, at.l.z); lamp.color.copy(at.l.color); } });
+      if (hills.visible) { plants.show(camera.position); things.show(camera.position, frame.mood.far); }
     },
     setGrass(share) { plants.setShare(share); },
-    dispose() { things.dispose(); frame.dispose(); },
+    dispose() { for (const part of caves.values()) part.dispose(); round.dispose(); gloom.dispose(); things.dispose(); frame.dispose(); },
   };
 }

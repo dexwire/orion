@@ -3,13 +3,11 @@
 <canvas></canvas>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
 <script type="module">
-// Looks at one spot of a world or a dungeon: ?seed=&at=x,y,z&to=x,y,z, or &kind=crystal for a dungeon, or &top for all of it from above.
+// Looks at one spot of a world: ?seed=&at=x,y,z&to=x,y,z. Use shot(at, to, true) to see all of it without haze.
 import * as THREE from 'three';
 import { createPost } from '../src/art/post.js';
 import { createLand } from '../src/world/land.js';
-import { createDungeon } from '../src/world/dungeon.js';
 import { createLandView } from '../src/view/land.js';
-import { createCaveView } from '../src/view/cave.js';
 window.onerror = (m) => { window.failed = String(m); };
 window.addEventListener('unhandledrejection', (e) => { window.failed = String(e.reason?.stack ?? e.reason); });
 const q = new URLSearchParams(location.search), canvas = document.querySelector('canvas');
@@ -17,9 +15,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true);
 renderer.setSize(innerWidth, innerHeight, false);
 const post = createPost(renderer); post.resize(innerWidth, innerHeight, 1);
-const t0 = performance.now(), kind = q.get('kind'), seed = q.get('seed') ?? 'alpha';
-const zone = kind ? createDungeon(seed, { id: 'd0', kind, level: Number(q.get('level') ?? 2), name: kind, out: {} }) : createLand(seed);
-const t1 = performance.now(), view = kind ? createCaveView(renderer, zone) : createLandView(renderer, zone);
+const t0 = performance.now(), seed = q.get('seed') ?? 'alpha';
+const zone = createLand(seed);
+const t1 = performance.now(), view = createLandView(renderer, zone);
 window.zone = zone; window.took = [t1 - t0, performance.now() - t1];
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 900);
 window.shot = (at, to, far) => {

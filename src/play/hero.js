@@ -203,7 +203,7 @@ export class Me {
       if (this.flying && input.pressed('jump') && this.lastTap < 0.3) this.flying = this.gliding = false; if (input.pressed('jump')) this.lastTap = 0; this.lastTap = (this.lastTap ?? 9) + dt;
     }
     if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); this.airJumps = 0; }
-    const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * slow, high = zone.kind === 'cave' ? 12 : TUNE.ceiling;
+    const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
     const top = this.gliding ? (this.flying ? TUNE.flySpeed * (this.has('swift') ? 1.3 : 1) : TUNE.glideSpeed) : this.grounded ? TUNE.run : TUNE.airSpeed, goal = (this.gliding && !this.flying ? Math.max(0.55, mag) : mag) * top * pace;
     const gx = this.gliding && !this.flying ? -Math.sin(this.yaw) * goal : (mag > 0 ? dir.x / Math.max(mag, 0.001) : 0) * goal, gz = this.gliding && !this.flying ? -Math.cos(this.yaw) * goal : (mag > 0 ? dir.z / Math.max(mag, 0.001) : 0) * goal, grip = this.grounded ? 14 : 5;
     this.vx = damp(this.vx, gx, grip, dt); this.vz = damp(this.vz, gz, grip, dt);
@@ -243,12 +243,12 @@ export class Me {
   }
   /** The ground is solid from the side too. In the air, a gentle slope lifts the hero, and a steep one stops them, so that they slide along it. ax, az: where they were. */
   meetHill(zone, ax, az) {
-    const h = zone.height(this.x, this.z); if (h <= this.y) return;
-    const e = 0.4, gx = (zone.height(this.x + e, this.z) - zone.height(this.x - e, this.z)) / (2 * e), gz = (zone.height(this.x, this.z + e) - zone.height(this.x, this.z - e)) / (2 * e), m = Math.hypot(gx, gz);
+    const y = this.y + 0.3, h = zone.height(this.x, this.z, y); if (h <= this.y) return;
+    const e = 0.4, gx = (zone.height(this.x + e, this.z, y) - zone.height(this.x - e, this.z, y)) / (2 * e), gz = (zone.height(this.x, this.z + e, y) - zone.height(this.x, this.z - e, y)) / (2 * e), m = Math.hypot(gx, gz);
     if (m < 1.3) { this.y = h; return; }
     const ux = gx / m, uz = gz / m, back = (h - this.y) / m + 0.02, into = this.vx * ux + this.vz * uz; this.x -= ux * back; this.z -= uz * back;
     if (into > 0) { this.vx -= ux * into; this.vz -= uz * into; }
-    if (zone.height(this.x, this.z) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az), this.y + 0.3)); }
+    if (zone.height(this.x, this.z, y) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az, y), this.y + 0.3)); }
   }
   /** On the way through the air to somewhere far, in an arc. */
   riding(dt) {

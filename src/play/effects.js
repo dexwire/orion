@@ -159,7 +159,7 @@ function createPictures(scene, land) {
   const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(), turn = new THREE.Quaternion();
   const lay = (object, { x, y, z }) => {
     const floor = land.floor(x, z, y + 0.4), below = 0, e = 0.5;
-    const height = (px, pz) => land.height(px, pz);
+    const height = (px, pz) => land.height(px, pz, y + 0.4);
     normal.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
     object.position.set(x, Math.max(floor, y - 0.6 > floor ? y : floor) + 0.05, z);
     object.quaternion.setFromUnitVectors(up, normal);
@@ -225,7 +225,7 @@ function createPictures(scene, land) {
       for (let i = 0; i < p.count; i++) {
         p.setY(i, 0);
         normal.fromBufferAttribute(p, i).applyMatrix4(object.matrixWorld);
-        p.setY(i, Math.max(-0.4, Math.min(0.4, land.height(normal.x, normal.z) + 0.04 - normal.y)));
+        p.setY(i, Math.max(-0.4, Math.min(0.4, land.height(normal.x, normal.z, normal.y + 0.4) + 0.04 - normal.y)));
       }
       p.needsUpdate = true;
       start(object, { life: 4, show: (o, t) => { o.material.opacity = Math.min(1, (1 - t) * 2.2) * 0.85; } });
@@ -275,7 +275,7 @@ function createCircles(scene, zone) {
   };
   const lay = (mesh, x, z, y, r) => {
     const p = mesh.geometry.attributes.position, from = geometry.attributes.position;
-    for (let i = 0; i < p.count; i++) { const g = zone.height(x + from.getX(i) * r, z + from.getZ(i) * r); p.setY(i, Math.abs(g - y) < 1.4 ? (g - y) + 0.06 : 0.06); }
+    for (let i = 0; i < p.count; i++) { const g = zone.height(x + from.getX(i) * r, z + from.getZ(i) * r, y + 0.4); p.setY(i, Math.abs(g - y) < 1.4 ? (g - y) + 0.06 : 0.06); }
     p.needsUpdate = true; mesh.position.set(x, y, z); mesh.scale.set(r, 1, r); Object.assign(mesh.userData, { x, z, r });
   };
   return {

@@ -1,10 +1,9 @@
-// Draws a dungeon: one skin of rock for walls, floors and ceilings, lit by the crystals and fires in it.
+// Draws a dungeon in the ground: one skin of rock for walls, floors and ceilings, lit by the crystals and fires in it. It is made in small steps while somebody walks towards it.
 import * as THREE from 'three';
 import { CRYSTAL_COLORS, LILY_COLORS } from '../art/shape.js';
 import { noise, smooth } from '../art/noise.js';
 import { rocky } from '../art/surface.js';
-import { createFrame, createLava, createProps, createWater, still } from './frame.js';
-import { DEEP_COLORS, createPortal } from './land.js';
+import { createLava, createWater, propsMaker, still } from './frame.js';
 
 /** Everything in the caves that shines: { x, y, z, color, reach, power }. */
 function caveLights(land) {
@@ -47,8 +46,11 @@ const ROCK = {
   desert: new THREE.Color('#c4965c'), forest: new THREE.Color('#5a6a3c'), snow: new THREE.Color('#c8d8ea'), volcano: new THREE.Color('#3f2c28'), kobold: new THREE.Color('#a87e50'), dust: new THREE.Color('#8a7466'),
 };
 const CELL = 0.7;
+export const DEEP_COLORS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#a878ff', crypt: '#b8a0ff' };
 
-function createCaveRock(land, lights) {
+/** survey: the colours of the hills, so that the floor of the opening matches the ground in front of it. */
+function* createCaveRock(land, lights, survey) {
+  const { mouth } = land, sunny = (x, z) => smooth(13, 0, Math.hypot(x - mouth.x, z - mouth.z)) ** 2 * 0.16;
   const { caves } = land;
   const { x0, x1, z0, z1 } = caves.box;
   const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL);
@@ -57,6 +59,7 @@ function createCaveRock(land, lights) {
   const column = (i, j) => (i < 0 || j < 0 ? 0 : columns[j * nx + i]);
   let low = Infinity, high = -Infinity;
   for (let j = 0; j < nz; j++) {
+    if (j % 8 === 0) yield;
     for (let i = 0; i < nx; i++) {
       const c = caves.sample(x0 + i * CELL, z0 + j * CELL);
       if (c.d > 2) continue;
@@ -73,6 +76,7 @@ function createCaveRock(land, lights) {
   const bottom = new Int32Array(kept.length).fill(ny), top = new Int32Array(kept.length).fill(-1);
   // Above 0 is rock. Rough walls, but an even floor, because heroes walk on the exact height of the cave.
   for (let o = 1; o < kept.length; o++) {
+    if (o % 120 === 0) yield;
     const { i, j, c } = kept[o], x = x0 + i * CELL, z = z0 + j * CELL;
     for (let k = 0; k < ny; k++) {
       const y = low + k * CELL;
@@ -93,6 +97,7 @@ function createCaveRock(land, lights) {
   /** The cells of a column that the skin can pass through. near: the columns around the cell. */
   const span = (near) => [Math.max(0, Math.min(...near.map((c) => bottom[c])) - 1), Math.min(ny - 2, Math.max(...near.map((c) => top[c])))];
   for (let q = 1; q < kept.length; q++) {
+    if (q % 500 === 0) yield;
     const { i, j } = kept[q], near = [q, column(i + 1, j), column(i, j + 1), column(i + 1, j + 1)], [from, to] = span(near);
     for (let k = from; k <= to; k++) {
       const o = q * ny + k;
@@ -115,10 +120,14 @@ function createCaveRock(land, lights) {
       positions.push(x0 + (i + sx / n) * CELL, low + (k + sy / n) * CELL, z0 + (j + sz / n) * CELL);
     }
   }
-  const quad = (a, b, c, d) => { if (a >= 0 && b >= 0 && c >= 0 && d >= 0) index.push(a, b, c, a, c, d); };
+  const cut = new Uint8Array(positions.length / 3); // outside of the opening. The floor runs on a bit under the grass
+  for (let i = 0; i < cut.length; i++) { const c = caves.sample(positions[i * 3], positions[i * 3 + 2]); cut[i] = c.inside < (positions[i * 3 + 1] < c.floor + 0.35 ? -2.6 : -1.1) ? 1 : 0; }
+  yield;
+  const quad = (a, b, c, d) => { if (!(cut[a] || cut[b] || cut[c] || cut[d]) && a >= 0 && b >= 0 && c >= 0 && d >= 0) index.push(a, b, c, a, c, d); };
   // Cut into pieces, so each view only draws the ones it can see
   const PIECE = 48, pieces = new Map();
   for (let q = 1; q < kept.length; q++) {
+    if (q % 600 === 0) yield;
     const { i, j } = kept[q], [right, ahead, left, behind, both] = [column(i + 1, j), column(i, j + 1), column(i - 1, j), column(i, j - 1), column(i - 1, j - 1)].map((c) => c * ny);
     const [from, to] = span([q, right / ny, ahead / ny]);
     const piece = `${Math.floor((i * CELL) / PIECE)},${Math.floor((j * CELL) / PIECE)}`;
@@ -155,6 +164,7 @@ function createCaveRock(land, lights) {
   }
   const close = (x, z) => squares.get(Math.floor(x / SQUARE) * 1000 + Math.floor(z / SQUARE)) ?? [];
   for (let i = 0; i < positions.length; i += 3) {
+    if (i % 900 === 0) yield;
     const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
     const [ax, ay, az] = [normals[i], normals[i + 1], normals[i + 2]];
     const share = caves.shares(x, z);
@@ -163,9 +173,12 @@ function createCaveRock(land, lights) {
     c.copy(ROCK.tunnel[0]).lerp(ROCK.tunnel[1], tone);
     for (const room of caves.kinds) if (share[room] > 0) c.lerp(d.copy(ROCK[room][0]).lerp(ROCK[room][1], tone), share[room]);
     if (ay > 0.7) c.lerp(ROCK.dust, 0.35 * patch + 0.15); // a trodden floor
+    const from = Math.hypot(x - mouth.x, z - mouth.z); // what grows around the opening, and the ground in front of it
+    if (from < 16 && ROCK[land.trim]) c.lerp(ROCK[land.trim], smooth(15, 3, from) * (land.trim === 'snow' ? (ay > 0.5 ? 0.9 : 0.35) * (0.5 + patch * 0.8) : ay > 0.5 ? 0.95 : 0.6));
+    if (from < 14 && ay > 0.5) { const { inside } = caves.sample(x, z); if (inside < 5) c.lerp(d.fromArray(survey.colors, (Math.round(z + survey.half) * survey.n + Math.round(x + survey.half)) * 3), smooth(5, 0.5, inside)); }
     c.toArray(colors, i);
     // The light of every crystal and fire close by
-    d.setRGB(0.03, 0.03, 0.04);
+    d.setRGB(0.03, 0.03, 0.04); const day = sunny(x, z); d.r += day; d.g += day; d.b += day * 1.05;
     for (const l of close(x, z)) {
       const vx = l.x - x, vy = l.y - y, vz = l.z - z;
       const far = Math.hypot(vx, vy, vz);
@@ -187,7 +200,7 @@ function createCaveRock(land, lights) {
     rocky(material);
   const group = new THREE.Group(), at = new THREE.Vector3();
   for (const index of pieces.values()) {
-    if (!index.length) continue;
+    if (!index.length) continue; yield;
     const part = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(g.attributes)) part.setAttribute(name, attribute); // shared by all
     part.setIndex(index);
@@ -219,38 +232,18 @@ function createSeal(gate, time, color) {
   return mesh;
 }
 
-export function createCaveView(renderer, zone) {
-  const color = DEEP_COLORS[zone.look], frame = createFrame(renderer, { first: zone.look, deep: true, moodAt: () => ({ share: { [zone.look]: 1 }, snowing: zone.look === 'icecave' ? 0.12 : 0, burning: zone.look === 'magma' ? 0.7 : 0, leaves: 0, dust: 0 }) });
-  const { scene, time } = frame, { caves } = zone, lights = caveLights(zone), things = createProps(zone.props), rock = new THREE.Group();
-  for (const e of zone.exits) lights.push({ x: e.x - Math.sin(e.yaw), y: e.y + 2, z: e.z - Math.cos(e.yaw), color: new THREE.Color('#e8f0ff'), reach: 9, power: 1.2 });
-  rock.add(createCaveRock(zone, lights), things.group);
-  const pour = (l) => ({ ...l, top: caves.sample(l.x, l.z).ceil });
-  if (caves.lakes.length) rock.add(createLava({ pools: caves.lakes.map((l) => ({ ...l, r: l.r - 0.7 })), falls: caves.lakes.filter((l) => l.fall).map(pour) }, time));
-  if (caves.ponds.length) rock.add(createWater(caves.ponds.map(pour), time, true));
-  for (const e of zone.exits) rock.add(createPortal({ ...e, y: e.y - 0.1 }, time, '#e6efff', 2.2, true));
-  still(rock);
-  scene.add(rock);
-  const seal = zone.gate && createSeal(zone.gate, time, color);
-  if (seal) scene.add(seal);
-  // The closest fires or crystals light up whoever stands by them.
-  const lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 12, 1.6));
-  scene.add(...lamps);
+/** Everything there is to see in one dungeon, as part of the scene of its land. Comes in small steps. */
+export function* caveMaker(zone, survey, time) {
+  const { caves } = zone, lights = caveLights(zone), group = new THREE.Group(); yield;
+  const rock = yield* createCaveRock(zone, lights, survey), things = yield* propsMaker(zone.props), pour = (l) => ({ ...l, top: caves.sample(l.x, l.z).ceil });
+  group.add(rock, things.group);
+  if (caves.lakes.length) group.add(createLava({ pools: caves.lakes.map((l) => ({ ...l, r: l.r - 0.7 })), falls: caves.lakes.filter((l) => l.fall).map(pour) }, time)); yield;
+  if (caves.ponds.length) group.add(createWater(caves.ponds.map(pour), time, true));
+  const seal = zone.gate && createSeal(zone.gate, time, DEEP_COLORS[zone.look]); if (seal) group.add(seal);
+  still(group); yield;
   return {
-    ...frame,
-    update(seconds) { time.value = seconds; },
-    prepare(camera, focus, dt, pixels) {
-      const { x, y, z } = focus;
-      frame.prepare(camera, focus, dt, pixels);
-      const close = lights.filter((l) => Math.abs(l.x - x) < 20 && Math.abs(l.z - z) < 20).map((l) => ({ l, far: Math.hypot(l.x - x, l.y - y - 1, l.z - z) })).sort((a, b) => a.far - b.far);
-      lamps.forEach((lamp, i) => {
-        const at = close[i];
-        lamp.intensity = at ? 9 * at.l.power * smooth(at.l.reach * 1.5, 1, at.far) : 0;
-        if (at) { lamp.position.set(at.l.x, at.l.y, at.l.z); lamp.color.copy(at.l.color); }
-      });
-      things.show(camera.position, frame.mood.far);
-      if (seal?.visible && zone.gate.wall.off) { const u = seal.material.uniforms.uShare; u.value = Math.max(0, u.value - dt); seal.visible = u.value > 0; }
-    },
-    setGrass() {},
-    dispose() { things.dispose(); frame.dispose(); },
+    zone, group, lights,
+    show(camera, far, dt) { things.show(camera.position, far); if (seal?.visible && zone.gate.wall.off) { const u = seal.material.uniforms.uShare; u.value = Math.max(0, u.value - dt); seal.visible = u.value > 0; } },
+    dispose() { things.dispose(); group.traverse((o) => { if (o.isMesh && !o.isBatchedMesh) { o.geometry.dispose(); o.material.dispose?.(); } }); },
   };
 }

@@ -425,8 +425,6 @@ body:has(.panel.game:not([hidden])) #toasts { left: 50%; translate: -50%; justif
 #toasts .item b { display: block; color: var(--rare); font: 600 1.35rem/1.1 var(--display); }
 #toasts .out { opacity: 0; }
 @keyframes in { from { transform: translateX(-1rem); opacity: 0; } }
-#shade { position: fixed; z-index: 7; inset: 0; background: #060808; opacity: 0; pointer-events: none; transition: opacity 0.4s ease-out; }
-#shade.on { opacity: 1; transition: opacity 0.17s ease-in; }
 #loading { position: fixed; z-index: 8; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4rem; background: radial-gradient(circle at 50% 45%, #22302a, #0f1613 70%); }
 #loading p { font: 600 clamp(2.4rem, 6vw, 4rem)/1 var(--display); text-align: center; }
 #loading i { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 5px solid var(--well); border-top-color: var(--gold); animation: turn 0.9s linear infinite; }
