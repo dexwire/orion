@@ -61,7 +61,7 @@ export const BODY = {
     { eproof: 0.25, shotproof: 0.1 },
     { do: 'buff', time: 5, cool: 60, el: 'time', fresh: true, blocks: 2, self: { quick: 0.8, speed: 0.6, cool: 0.5 } }],
   'dex.stealth': [
-    { back: 0.25 },
+    { back: 0.25, sneak: true },
     { timid: true, speed: 0.03 },
     { do: 'buff', time: 4, cool: 13, el: 'shadow', hide: true, self: { back: 0.5 } },
     { do: 'buff', time: 9, cool: 26, el: 'shadow', hide: true, self: { back: 0.7, speed: 0.25 } },
@@ -106,8 +106,8 @@ export const BODY = {
     { calm: 2, regen: 0.3 },
     { do: 'nova', dmg: 24, r: 11, cool: 60, el: 'gold', fx: { root: 7, soft: 7 } }],
   'dex.thieving': [
-    { gold: 0.15, loot: 0.15 },
-    { loot: 0.25 },
+    { gold: 0.15, loot: 0.15, sneak: true, pockets: true },
+    { loot: 0.25, goods: true },
     { sight: true, chests: true },
     { chests: true, gold: 0.1, say: 'Chests hold a third more gold.' },
     { do: 'buff', time: 3, cool: 11, el: 'steel', free: true, self: { speed: 0.4, dodge: 0.25 } },

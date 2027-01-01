@@ -323,7 +323,7 @@ const ACTS = {
   },
   /** Takes back something that was stolen. */
   loot(ctx, { id, level }) {
-    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); id = text(id, 12); if (!/^(d\d+)?l\d+$/.test(id)) no('There is nothing here.');
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); id = text(id, 12); if (!/^(d\d+)?l\d+$/.test(id)) no('There is nothing here.'); if (!derive(hero).goods) no('You have not learned to do that.');
     const { mine: had, now } = takenBy(ctx, hero, actor.world); if (!isBack(had, id, ctx.now)) no('Somebody has been here already. It was you.');
     had[id] = now; hero.stolen = (hero.stolen ?? 0) + 1; for (const j of jobsOf(hero)) if (j.kind === 'steal' && j.zone === id && j.world === actor.world) j.have = j.need;
     save(ctx, row, hero); reward(ctx, row.account, actor.zone, { xp: 3, gold: Math.round((14 + num(level, 1, TOP) * 5) * (0.8 + ctx.random() * 0.4)), finds: ctx.random() < 0.4 ? [findOf(ctx.random())] : undefined });
@@ -331,7 +331,7 @@ const ACTS = {
   /** Picks the pocket of a foe that has not noticed. */
   pocket(ctx, { id }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), f = ctx.db.foes.get(`${actor.zone}/${text(id, 24)}`), key = `f${text(id, 24)}`;
-    if (!f || f.dead) no('There is nobody there.'); const { mine: had, now } = takenBy(ctx, hero, actor.world);
+    if (!f || f.dead) no('There is nobody there.'); if (!derive(hero).pockets) no('You have not learned to do that.'); const { mine: had, now } = takenBy(ctx, hero, actor.world);
     if (had[key] > now - AGAIN.pocket) no('There is nothing left in that pocket.');
     had[key] = now; tally(hero, actor.world, 'pocket'); save(ctx, row, hero);
     reward(ctx, row.account, actor.zone, { xp: 1, gold: Math.round((4 + f.level * 2) * (0.7 + ctx.random() * 0.6)), finds: ctx.random() < 0.15 * (1 + (derive(hero).loot ?? 0)) ? [findOf(ctx.random())] : undefined });

@@ -25,7 +25,7 @@ export class Me {
   }
   /** Takes over what the server knows about the hero. */
   become(hero) {
-    const fresh = !this.hero; this.hero = hero; this.base = derive(hero); const most = this.most ?? 0; this.weapon = this.base.weapon;
+    const fresh = !this.hero; this.hero = hero; this.base = derive(hero); const most = this.most ?? 0; this.weapon = this.base.weapon; if (!this.base.sneak) this.sneak = false;
     if (fresh) { this.hp = this.stat('hp'); this.mp = this.base.mp; } else { if (this.hp > 0) this.hp += Math.max(0, this.stat('hp') - most); this.mp = Math.min(this.base.mp, this.mp + Math.max(0, this.base.mp - (this.mostMp ?? 0))); }
     this.most = this.stat('hp'); this.hp = Math.min(this.hp, this.most); this.mostMp = this.base.mp;
     this.potions ??= this.base.potions; this.potions = Math.max(this.potions, Math.min(this.potions + Math.max(0, this.base.potions - (this.mostPotions ?? this.base.potions)), this.base.potions)); this.mostPotions = this.base.potions;
@@ -171,7 +171,7 @@ export class Me {
     if (input.pressed('jump')) this.jumpT = 0;
     if (!this.busy()) {
       if (this.jumpT < TUNE.early) this.jump();
-      if (input.pressed('sneak')) { this.sneak = !this.sneak && this.grounded && !this.buffs.some((b) => b.mount); w.sound('pickup', this, { pitch: 0.6, gain: 0.25 }); }
+      if (input.pressed('sneak') && !this.has('sneak')) w.say('You have not learned to sneak. Sneaker in Stealth and Light Touch in Thieving teach it.'); else if (input.pressed('sneak')) { this.sneak = !this.sneak && this.grounded && !this.buffs.some((b) => b.mount); w.sound('pickup', this, { pitch: 0.6, gain: 0.25 }); }
       if (input.pressed('dash')) this.startDash(dir);
       if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && ARMS[this.weapon].far) this.attack();
       for (let i = 0; i < 5; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
