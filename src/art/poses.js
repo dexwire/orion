@@ -17,9 +17,9 @@ const swing = (base, windup, middle, end, extra = {}) => ({ windup: pose(base, w
 const blinx = pose({}, { x: 0.27, y: 0.8, z: -0.16, pitch: 2.35, yaw: 0.35, roll: 0, two: 0, lx: -0.31, ly: 0.63, lz: -0.05, rx: 0.02, rz: 0.03, fx: -0.02, fz: -0.03 });
 const blinxReady = pose(blinx, { x: 0.13, y: 0.78, z: -0.3, pitch: 0.85, yaw: 0.3, two: 1, dip: 0.07, hy: -0.35, cy: -0.1, cp: -0.12, ny: 0.35, np: 0.06, rx: 0.06, rz: 0.17, fx: -0.05, fz: -0.16 });
 const BLINX = {
-  idle: blinx,
+  idle: pose(blinx, { x: 0.32, y: 0.7, z: -0.12, pitch: 0.28, yaw: -0.05 }), // beside the leg, pointing ahead and not over the arm
   ready: blinxReady,
-  run: pose(blinx, { x: 0.33, y: 0.68, z: 0.08, pitch: 0.3, yaw: -2.75, roll: SIDE, lx: -0.28, ly: 0.8, lz: -0.2, dip: 0.05, hp: -0.16, cp: -0.14, np: 0.2, rx: 0, rz: 0, fx: 0, fz: 0 }),
+  run: pose(blinx, { x: 0.33, y: 0.8, z: -0.14, pitch: 0.55, yaw: -0.15, lx: -0.28, ly: 0.8, lz: -0.2, dip: 0.05, hp: -0.16, cp: -0.14, np: 0.2, rx: 0, rz: 0, fx: 0, fz: 0 }),
   air: pose(blinx, { x: 0.36, y: 0.95, z: -0.05, pitch: 1.1, yaw: -0.9, lx: -0.42, ly: 1.05, lz: -0.05, cp: -0.12, ry: 0.16, rz: -0.12, fy: 0.05, fz: 0.16 }),
   dash: pose(blinxReady, { x: 0.05, y: 0.9, z: -0.46, pitch: 0.02, yaw: 0.0, roll: SIDE, dip: 0.16, hp: -0.5, hy: -0.25, cy: 0.1, cp: -0.35, ny: 0.1, np: 0.75, ry: 0.12, rz: 0.36, fy: 0.05, fz: 0.12 }),
   // Low and wide, the blade held out flat while everything turns
@@ -49,7 +49,7 @@ const sledgeReady = pose(sledge, { x: 0.2, y: 0.88, z: -0.32, pitch: 0.95, yaw: 
 const SLEDGE = {
   idle: sledge,
   ready: sledgeReady,
-  run: pose(sledge, { x: 0.29, y: 0.96, z: -0.2, lx: -0.36, ly: 0.9, lz: -0.2, dip: 0.05, hp: -0.12, cp: -0.12, np: 0.2, rx: 0, rz: 0, fx: 0, fz: 0 }),
+  run: pose(sledge, { x: 0.24, y: 0.86, z: -0.26, pitch: 0.85, yaw: 0.75, two: 1, dip: 0.05, hp: -0.12, cp: -0.12, np: 0.2, rx: 0, rz: 0, fx: 0, fz: 0 }),
   air: pose(sledge, { x: 0.36, y: 1.1, z: -0.2, pitch: 1.6, yaw: -0.5, lx: -0.5, ly: 1.15, lz: -0.1, ry: 0.14, rz: -0.08, fy: 0.05, fz: 0.14 }),
   fly: pose(sledge, { x: 0.12, y: 0.86, z: -0.34, pitch: -1.1, yaw: 0.05, two: 1, np: 0.5, ry: -0.05, rz: 0.2, fy: -0.05, fz: 0.22 }),
   // Lifts the hammer to the clouds, then brings the lightning down
@@ -217,5 +217,11 @@ const CHAIN = {
   swings: BLINX.swings.map((s) => ({ ...s, windup: { ...s.windup, two: 0, lx: -0.34, ly: 0.95, lz: -0.2 }, middle: { ...s.middle, two: 0, lx: -0.38, ly: 0.9, lz: 0 }, end: { ...s.end, two: 0, lx: -0.36, ly: 0.9, lz: 0.1 } })),
 };
 const RANG = { idle: pose(easy, { pitch: -0.3 }), ready: poised, run: pose(FISTS.run, { pitch: 0.5 }), air: pose(FISTS.air, { pitch: 0.9 }), swings: [toss(0.02, { x: 0.4, y: 1.16, roll: -SIDE }), toss(-0.14, { x: 0.42, y: 1.04, roll: -SIDE }), toss(-0.1, { x: 0.38, y: 1.24, z: 0.2, dip: 0.16, roll: -SIDE })] };
+/** Whatever was at hand, in one hand: beside the leg, and up in front of the shoulder on the run. */
+const HANDY = { ...SLEDGE,
+  idle: pose(sledge, { x: 0.35, y: 0.74, z: -0.16, pitch: 0.3, yaw: -0.1, lx: -0.34, ly: 0.72 }),
+  run: pose(SLEDGE.run, { x: 0.36, y: 0.86, z: -0.2, pitch: 0.75, yaw: -0.2, two: 0, lx: -0.34, ly: 0.86, lz: -0.16 }),
+  air: pose(SLEDGE.air, { pitch: 1.1, yaw: -0.3 }),
+};
 /** By the number of the weapon in rules/arms.js: whose body the pose was made for, and the pose. */
-export const ARM_POSES = [[0, BLINX], [1, SLEDGE], [2, GIMPERS], [3, MUDDLETOP], [0, FISTS], [0, SHIELD], [0, KNIVES], [0, SPEAR], [1, SLEDGE], [0, BOW], [0, CROSS], [0, CHAIN], [0, RANG], [1, SLEDGE]];
+export const ARM_POSES = [[0, BLINX], [1, SLEDGE], [2, GIMPERS], [3, MUDDLETOP], [0, FISTS], [0, SHIELD], [0, KNIVES], [0, SPEAR], [1, HANDY], [0, BOW], [0, CROSS], [0, CHAIN], [0, RANG], [1, SLEDGE]];
