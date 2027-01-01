@@ -16,7 +16,7 @@ import { WRIST } from './gear.js';
 
 /** The golem is built of stones, so it keeps the body and the head it has. */
 const GOLEM = { id: 'golem', name: 'Golem', tones: ['#7f6e60', '#5a6a7a', '#a8644a', '#6a7a5a', '#8a8494'], own: ['ears', 'hair', 'beard'], usual: { horns: 'none', ears: 'none', tail: 'none', hair: 'none', beard: 'none' } };
-const ORDER = 'human elf dwarf gnome goblin orc troll kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull elephant goat owl raven treefolk mushroom golem warforged'.split(' ');
+const ORDER = 'human elf dwarf gnome goblin orc troll kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull elephant goat owl raven deer croc tortle treefolk mushroom slime golem gargoyle warforged scarecrow mummy skeleton genie'.split(' ');
 const EVERY = [...Object.entries(SPECIES).map(([id, s]) => ({ id, name: s.name, tones: s.tones, own: s.cap ? ['hair'] : [], cap: s.cap, tuft: s.tuft, grain: s.grain, usual: { horns: s.horns ?? 'none', ears: s.ears ?? 'none', tail: s.tail ?? 'none', hair: s.cap ? 'none' : s.hair ?? 'none', beard: s.beard ?? 'none' } })), GOLEM];
 /** Every creature one can be: { id, name, tones, own }. own: the parts that cannot be changed on it. Devilkin can no longer be chosen, but whoever is one stays one. */
 export const CREATURES = ORDER.map((id) => EVERY.find((c) => c.id === id));
@@ -30,7 +30,7 @@ export const COLORS = ['#c8402c', '#e07a2c', '#e8b83c', '#8aa83c', '#3f8a4a', '#
 export const EYES = ['#5a7a4a', '#4a9ac4', '#6a4a2a', '#ffc23c', '#e0582c', '#b04ad0', '#3fc8a0', '#d8d8e8'];
 
 /** Feathers for birds and for people, fur for the furry, leaves for what grows, brass for what was built, and bare skin for the rest. */
-export const usualWings = (kind) => (['owl', 'raven', 'human', 'elf', 'dwarf', 'gnome'].includes(kind) ? 'feather' : ['treefolk', 'mushroom'].includes(kind) ? 'leaf' : kind === 'warforged' ? 'brass' : SPECIES[kind]?.grain === 'hair' ? 'fur' : 'bat');
+export const usualWings = (kind) => (['owl', 'raven', 'human', 'elf', 'dwarf', 'gnome', 'genie', 'scarecrow'].includes(kind) ? 'feather' : ['treefolk', 'mushroom'].includes(kind) ? 'leaf' : kind === 'warforged' ? 'brass' : SPECIES[kind]?.grain === 'hair' ? 'fur' : 'bat');
 
 const wingsOf = (look) => (look.wings === 'usual' ? usualWings(look.kind) : look.wings);
 
@@ -212,7 +212,7 @@ export function createCharacter(some) {
   let wings = {};
   if (look.wings) {
     const [wing, wingTip] = WING[wingsOf(look)](look.wingColor ?? (['bat', 'fur'].includes(wingsOf(look)) ? look.skin : undefined)), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
-    wings = { wing, wingTip, wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth], wingScale: w };
+    wings = { wing, wingTip, wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth + (body.back ?? 0)], wingScale: w };
   }
   const rig = createRig(Math.max(0, ORDER.indexOf(look.kind)), look.cloth, {
     size: body.size * scale, clay, geometry, extras: extras.filter(Boolean), hatGeometry: body.hatGeometry, hatRigid: body.hatRigid, rigid, lids: body.lids, fit: body.fit, ...wings,

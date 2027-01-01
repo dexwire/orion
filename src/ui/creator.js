@@ -5,14 +5,14 @@ import { UNDYED } from '../rules/goods.js';
 import { esc } from './hud.js';
 import { icon } from './icons.js';
 
-const FACES = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', gnome: 'Gnome', goblin: 'Goblin', orc: 'Orc', troll: 'Trollkin', kobold: 'Lizardfolk', dragonkin: 'Dragonborn', lizard: 'Crocfolk', frog: 'Frogfolk', cat: 'Catfolk', wolf: 'Wolffolk', fox: 'Foxfolk', rabbit: 'Rabbitfolk', mouse: 'Mousefolk', bear: 'Bearfolk', bull: 'Minotaur', goat: 'Goatfolk', owl: 'Owlfolk', raven: 'Ravenfolk', mushroom: 'Mushroomfolk', golem: 'Gargoyle', elephant: 'Elephantfolk', treefolk: 'Treefolk', warforged: 'Construct' };
+const FACES = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', gnome: 'Gnome', goblin: 'Goblin', orc: 'Orc', troll: 'Trollkin', kobold: 'Snakefolk', dragonkin: 'Dragonborn', lizard: 'Lizardfolk', frog: 'Frogfolk', cat: 'Catfolk', wolf: 'Wolffolk', fox: 'Foxfolk', rabbit: 'Rabbitfolk', mouse: 'Mousefolk', bear: 'Bearfolk', bull: 'Minotaur', goat: 'Goatfolk', owl: 'Owlfolk', raven: 'Ravenfolk', mushroom: 'Mushroomfolk', golem: 'Giantkin', gargoyle: 'Gargoyle', deer: 'Deerfolk', croc: 'Crocfolk', tortle: 'Turtlefolk', slime: 'Slimefolk', scarecrow: 'Scarecrow', mummy: 'Mummy', skeleton: 'Skeleton', genie: 'Genie', elephant: 'Elephantfolk', treefolk: 'Treefolk', warforged: 'Construct' };
 export const faceOf = (kind) => icon(`r.${FACES[kind] ?? 'custom'}`);
 
 const SACK = { outfit: 'sack', cloth: UNDYED };
 const title = (s) => s.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
 export function randomLook(kind) {
-  const c = kind ? creatureById(kind) : pick(CREATURES), look = { kind: c.id, skin: Math.random() < 0.75 ? pick(c.tones) : pick(COLORS), cloth: pick(COLORS), hairColor: pick(COLORS), eye: Math.random() < 0.15 ? pick(EYES) : null, weapon: 4, stage: 0 };
+  const c = kind ? creatureById(kind) : pick(CREATURES), look = { kind: c.id, skin: Math.random() < 0.9 ? pick(c.tones) : pick(COLORS), cloth: pick(COLORS), hairColor: pick(COLORS), eye: Math.random() < 0.15 ? pick(EYES) : null, weapon: 4, stage: 0 };
   for (const part of Object.keys(PARTS)) look[part] = Math.random() < 0.5 && !c.own.includes(part) ? pick(PARTS[part]) : c.usual[part]; if (look.beard !== 'none' && Math.random() < 0.6) look.beard = c.usual.beard; return wholeLook(look);
 }
 /** done(look, name) is called at the end, or done(null) when they go back. known: only the look of someone who exists. */

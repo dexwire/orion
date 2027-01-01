@@ -43,6 +43,15 @@ export const SPECIES = {
   owl: { name: 'Owl', head: 'beak', hook: true, grain: 'hair', tones: ['#8a5f3e', '#e6e2da', '#5a6478', '#b8763c', '#4a3a3a'], pale: '#ead9bc', wear: 'robe', ears: 'none', tail: 'feathers', hair: 'plumes', eye: '#f0a02c', eyes: { x: 0.08, y: 0.03, z: -0.14, size: 0.047, turn: 0.24 }, feet: 'claw' },
   elephant: { name: 'Elephantine', head: 'trunk', tones: ['#8d8f9a', '#6f6a70', '#b8a79a', '#9a8cae', '#5f7480'], pale: '#b9a8a6', wear: 'vest', ears: 'elephant', tail: 'tuft', eye: '#8a5a2c', feet: 'stump' },
   treefolk: { name: 'Treefolk', head: 'tree', grain: 'bark', tones: ['#7a5a3e', '#a08a70', '#4f4038', '#8a6a5a', '#d8cfc0'], wear: 'straps', ears: 'none', horns: 'branches', hair: 'leaves', beard: 'long', tuft: '#5f8f34', eye: '#ffd86a', glow: true, feet: 'root' },
+  skeleton: { name: 'Skeleton', head: 'skull', grain: 'bone', tones: ['#e6d9bc', '#c4ad84', '#f2eee4', '#8a9a86', '#565060'], wear: 'straps', eye: '#7ae0ff', glow: true, feet: 'bones' },
+  mummy: { name: 'Mummy', head: 'wrapped', grain: 'wrap', tones: ['#d6c69e', '#b39d80', '#ece6d8', '#8fa38e', '#7c6a58'], wear: 'straps', eye: '#9aff8a', glow: true, feet: 'wrapped' },
+  scarecrow: { name: 'Scarecrow', head: 'burlap', grain: 'wrap', tones: ['#c49a5e', '#a8865e', '#d8c49a', '#8a7a4a', '#a8644a'], wear: 'coat', hair: 'straw', tuft: '#d8b04a', eye: '#2c2420', feet: 'stuffed' },
+  slime: { name: 'Slime', head: 'slime', grain: 'jelly', tones: ['#58c864', '#48a4e0', '#e070ac', '#e8b438', '#8c68e0'], wear: 'vest', eye: '#1a2a24', feet: 'puddle' },
+  genie: { name: 'Genie', head: 'round', tones: ['#4a86d8', '#7c58d0', '#38b09c', '#d8684a', '#d8a04a'], wear: 'vest', ears: 'pointed', hair: 'topknot', beard: 'goatee', eye: '#ffe08a', glow: true, nose: 1.2, jaw: 1.08, rings: true, feet: 'smoke' },
+  croc: { name: 'Crocfolk', head: 'muzzle', grain: 'scales', tones: ['#5f7a3e', '#3f5f4a', '#8a7a4a', '#4a5a6a', '#d8d8c0'], pale: '#e2d8a4', wear: 'straps', tail: 'croc', eye: '#f0c030', slit: true, snout: [0.27, 1.34, 0.72, 0.012], eyes: { x: 0.092, y: 0.1, z: -0.1, size: 0.04, turn: 0.42 }, feet: 'claw' },
+  tortle: { name: 'Tortle', head: 'turtle', grain: 'scales', tones: ['#7a9a52', '#4f8a7a', '#a89a5a', '#6a7a8a', '#b8785a'], pale: '#e8dca8', wear: 'straps', eye: '#5a3a1c', shell: '#6e5230', feet: 'claw' },
+  gargoyle: { name: 'Gargoyle', head: 'round', grain: 'stone', tones: ['#8a8d92', '#6a6e7c', '#a89880', '#5f7068', '#4c484e'], wear: 'straps', ears: 'long', horns: 'swept', tail: 'spade', eye: '#ff8a3c', glow: true, nose: 1.7, tusks: 0.8, jaw: 1.2, feet: 'claw' },
+  deer: { name: 'Deerfolk', head: 'muzzle', grain: 'hair', tones: ['#b4743f', '#8a5836', '#d8b084', '#efe6dc', '#5c4a42'], pale: '#f6ead8', wear: 'tunic', ears: 'cow', horns: 'antlers', tail: 'puff', eye: '#4a2c18', snout: [0.13, 0.66, 0.78, 0.02], dapple: true, feet: 'hoof' },
   warforged: { name: 'Warforged', head: 'metal', grain: 'steel', tones: ['#9a8c80', '#7f8fa4', '#a8683c', '#54585f', '#d8d2c4'], wear: 'straps', ears: 'gears', eye: '#ffb03c', glow: true, feet: 'metal' },
 };
 
@@ -89,10 +98,11 @@ function frameOf(p) {
 /** Everything sculpted: body and clothes. */
 function sculptBody(name, p, wear) {
   const f = frameOf(p), { S, E, W, lx, hips, middle } = f, { sh, sw, t, at, lt, h, leg: L, grain } = p;
-  const clay = new Clay(f.bones, 0.0172 * Math.max(0.92, Math.min(1.12, 0.6 + sh * 0.45)), 1);
-  const H = (x, y, z) => [x * h, middle + y * h, z * h], base = p.tones[0], pale = to(p.pale ?? base), dark = to('#2a1c1a'), moss = to('#5f8a34'), rust = to('#8a4a24'), blush = to('#d8604a'), sock = to(p.socks ?? base), furry = grain === 'hair', mixed = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`, light = mixed(base, '#fff2dc', 0.22), lip = mixed(base, '#b0483c', 0.34);
+  const clay = new Clay(f.bones, 0.0172 * Math.max(0.92, Math.min(1.12, 0.6 + sh * 0.45)), 1), bony = p.head === 'skull', legless = p.feet === 'smoke', soft = ['jelly', 'wrap'].includes(grain);
+  const H = (x, y, z) => [x * h, middle + y * h, z * h], base = p.tones[0], pale = to(p.pale ?? base), dark = to('#2a1c1a'), moss = to('#5f8a34'), white = to('#ffffff'), rust = to('#8a4a24'), blush = to('#d8604a'), sock = to(p.socks ?? base), furry = grain === 'hair', mixed = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`, light = mixed(base, '#fff2dc', 0.22), lip = mixed(base, '#b0483c', 0.34);
   const lum = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1;
-  const skin = clay.layer({ color: base, grain, blend: 0.055, paint(q, n, c) {
+  // A skeleton gets the body it once had as well, though only for its clothes to lie on
+  const skin = (bony ? new Clay(f.bones, clay.cell) : clay).layer({ color: p.head === 'wrapped' ? '#6b5845' : base, grain: p.head === 'wrapped' ? 'skin' : grain, blend: grain === 'jelly' ? 0.075 : 0.055, paint(q, n, c) {
     const y = (q.y - middle) / h, x = Math.abs(q.x) / h, z = q.z / h, up = q.y > f.neck + 0.02;
     if (p.pale) {
       // A pale front from the chin down, and a pale muzzle
@@ -102,6 +112,11 @@ function sculptBody(name, p, wear) {
       if (q.z > 0.16 && !up) pale(c, smooth(-0.35, -0.75, n.y) * 0.7);
     }
     if (grain === 'bark') { const v = noise(q.x * 38 + 50, q.y * 5 + 20, q.z * 38 + 50); dark(c, smooth(0.5, 0.68, v) * 0.62); pale(c, smooth(0.42, 0.3, v) * 0.1); moss(c, smooth(0.56, 0.72, noise(q.x * 7 + 30, q.y * 6, q.z * 7 + 30)) * smooth(-0.1, 0.7, n.y) * 0.8); }
+    if (grain === 'stone') { const v = noise(q.x * 21 + 50, q.y * 21 + 20, q.z * 21 + 50); dark(c, smooth(0.035, 0.0, Math.abs(v - 0.5)) * 0.5); moss(c, smooth(0.55, 0.72, noise(q.x * 8 + 30, q.y * 7, q.z * 8 + 30)) * smooth(0.1, 0.8, n.y) * 0.6); }
+    if (grain === 'jelly') { pale(c, smooth(0.5, -0.6, n.y) * 0.1); c.multiplyScalar(0.86 + 0.3 * smooth(0.3, 0.75, noise(q.x * 9 + 20, q.y * 9 + 20, q.z * 9 + 20))); const bub = noise(q.x * 34 + 70, q.y * 34 + 20, q.z * 34 + 50); white(c, smooth(0.84, 0.88, bub) * 0.3); white(c, smooth(0.22, 0.0, q.y) * 0.12); }
+    if (p.head === 'burlap') { const seam = Math.abs(q.x - 0.012), stitch = Math.sin(q.y * 210) > -0.2; if (!up && n.z < 0) { if (seam < 0.026 && seam > 0.004 && stitch && q.y > hips) dark(c, 0.62 * smooth(0.026, 0.02, seam)); else if (seam <= 0.004) dark(c, 0.5); } dark(c, smooth(0.55, 0.75, noise(q.x * 8 + 30, q.y * 8, q.z * 8 + 30)) * 0.25); }
+    if (p.dapple && !up && n.z > -0.3) pale(c, smooth(0.66, 0.74, noise(q.x * 22 + 40, q.y * 20 + 10, q.z * 22 + 40)) * 0.8);
+    if (legless) white(c, smooth(hips - 0.05, 0.05, q.y) * 0.55);
     if (p.head === 'trunk' && up && z < -0.17) dark(c, smooth(0.35, 0.95, Math.sin((q.y + q.z * 0.5) * 210)) * smooth(-0.02, -0.12, y) * 0.3);
     if (p.head === 'trunk') dark(c, smooth(0.62, 0.72, noise(q.x * 22 + 40, q.y * 30, q.z * 22 + 40)) * 0.16);
     if (p.head === 'metal') { dark(c, spots(q, 11, 0.55, 0.75) * 0.3); rust(c, spots(q, 19, 0.6, 0.74) * 0.5); }
@@ -111,7 +126,7 @@ function sculptBody(name, p, wear) {
     if (grain === 'scales' || p.head === 'frog') dark(c, spots(q, 17, 0.62, 0.76) * smooth(-0.2, 0.4, n.z) * 0.38);
     if (p.head === 'round' && up) {
       // Warm cheeks, nose and ears of a living face, and shade round the eyes
-      blush(c, smooth(0.07, 0.012, Math.hypot(x - 0.118, (y + 0.062) * 1.25)) * smooth(0, -0.4, n.z) * 0.34 + smooth(0.06, 0.02, Math.hypot(x, (y + 0.06) * 1.1, z + 0.235 + p.nose * 0.02)) * 0.3 * Math.min(1.5, p.nose));
+      if (grain === 'skin') blush(c, (legless ? 0.4 : 1) * smooth(0.07, 0.012, Math.hypot(x - 0.118, (y + 0.062) * 1.25)) * smooth(0, -0.4, n.z) * 0.34 + (legless ? 0.4 : 1) * smooth(0.06, 0.02, Math.hypot(x, (y + 0.06) * 1.1, z + 0.235 + p.nose * 0.02)) * 0.3 * Math.min(1.5, p.nose));
       pale(c, smooth(0.08, 0.17, y) * smooth(-0.1, -0.7, n.z) * 0.12);
     } else if (!up && grain === 'skin') {
       blush(c, smooth(W[1] + 0.02, W[1] - 0.06, q.y) * smooth(E[0], W[0], Math.abs(q.x)) * 0.14);
@@ -125,7 +140,7 @@ function sculptBody(name, p, wear) {
     .limb('chest', [[sw * 0.72, sh - 0.065, 0.022], [sw * 0.6, sh - deep * 0.42, 0.018], [0.088 * t, hips + deep * 0.3, 0.008]], [0.066 * tt, 0.062 * tt, 0.04 * tt], { mirror: true, blend: 0.07 })
     .blob('chest', [sw * 0.38, sh - 0.082, -0.066 * tt], [0.088 * tt, 0.06, 0.054], { mirror: true, blend: 0.06, color: light })
     .limb('chest', [[0.02, sh + 0.07, 0.022], [sw * 0.58, sh + 0.024, 0.012], [sw * 0.96, sh - 0.01, 0.01]], [0.05 * tt, 0.054 * tt, 0.05 * a1], { mirror: true, blend: 0.06 });
-  if (grain !== 'steel' && grain !== 'bark') { // a belly with muscles, and a line down the middle of the chest
+  if (!soft && grain !== 'steel' && grain !== 'bark') { // a belly with muscles, and a line down the middle of the chest
     for (const [q, d] of [[0.2, 0.029], [0.34, 0.031], [0.47, 0.033]]) skin.blob(q > 0.4 ? 'chest' : 'hips', [0.032, hips + deep * q, -0.104 * t - q * 0.016], [d, 0.029, 0.02], { mirror: true, blend: 0.016 });
     skin.limb('chest', [[0, sh - 0.045, -0.155], [0, sh - 0.13, -0.158]], [0.011, 0.009], { cut: true, blend: 0.03 });
   }
@@ -136,7 +151,9 @@ function sculptBody(name, p, wear) {
     .blob('armR', along(S, E, 0.52, 0.006), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.05 })
     .blob('foreR', along(E, W, 0.26, 0.028), [0.05 * a1, 0.056 * a1, 0.05 * a1], { mirror: true, blend: 0.045 });
   const legs = skin.shapes.length, x = lx + 0.014, k = mix(1, lt, 0.5);
-  skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx + 0.012, L * 0.54 + 0.04, -0.034], [lx + 0.012, L * 0.4 + 0.02, -0.02], [lx + 0.012, 0.09, 0.02]], [0.086, 0.088, 0.06, 0.054, 0.038].map((v) => v * l1), { mirror: true })
+  if (legless) skin.limb(['hips', 'hips', 'tail1', 'tail2', 'tail3', 'tail4'], [[0, hips, 0.004], [0.0, hips - 0.14, 0.01], [0.055, hips - 0.28, 0.02], [-0.03, hips - 0.4, 0.05], [-0.07, 0.09, 0.14], [0.05, 0.1, 0.27]], [0.15, 0.135, 0.1, 0.072, 0.045, 0.006], { per: 6 })
+    .limb(['hips', 'tail1', 'tail2', 'tail3'], [[0.11, hips - 0.06, -0.05], [0.03, hips - 0.2, -0.115], [-0.09, hips - 0.3, -0.04], [-0.1, hips - 0.37, 0.07]], [0.035, 0.034, 0.026, 0.004], { blend: 0.02, per: 6 }).limb(['hips', 'tail1', 'tail2', 'tail3'], [[-0.1, hips - 0.08, 0.06], [-0.02, hips - 0.21, 0.13], [0.1, hips - 0.3, 0.08], [0.11, hips - 0.38, -0.03]], [0.035, 0.032, 0.024, 0.004], { blend: 0.02, per: 6 });
+  else skin.limb(['hips', 'legR', 'legR', 'shinR', 'shinR'], [[lx * 0.72, hips + 0.01, 0], [lx, L * 0.88, 0], [lx + 0.012, L * 0.54 + 0.04, -0.034], [lx + 0.012, L * 0.4 + 0.02, -0.02], [lx + 0.012, 0.09, 0.02]], [0.086, 0.088, 0.06, 0.054, 0.038].map((v) => v * l1), { mirror: true })
     .blob('shinR', [lx + 0.016, L * 0.42 + 0.02, 0.012], [0.05 * l1, 0.07, 0.05 * l1], { mirror: true, blend: 0.04 });
   if (p.feet === 'paw') {
     skin.limb('footR', [[x, 0.08, 0.03], [x + 0.004, 0.064, -0.05], [x + 0.008, 0.05, -0.12]], [0.048 * k, 0.058 * k, 0.056 * k], { mirror: true });
@@ -150,7 +167,9 @@ function sculptBody(name, p, wear) {
   if (p.feet === 'stump') skin.limb('footR', [[x, 0.13, 0.02], [x + 0.002, 0.07, -0.005], [x + 0.002, 0.045, -0.035]], [0.062 * k, 0.078 * k, 0.082 * k], { mirror: true, blend: 0.04 });
   if (p.feet === 'root') for (const [dx, dz] of [[-0.085, -0.12], [-0.03, -0.2], [0.05, -0.185], [0.11, -0.09], [0.06, 0.13], [-0.06, 0.12]]) skin.limb('footR', [[x, 0.11, 0.015], [x + dx * 0.5, 0.05, dz * 0.45], [x + dx, 0.018, dz]], [0.046 * k, 0.038, 0.012], { mirror: true, blend: 0.025 });
   if (p.feet === 'metal') skin.limb('footR', [[x, 0.1, 0.03], [x, 0.062, 0.02], [x + 0.004, 0.05, -0.08], [x + 0.006, 0.042, -0.14]], [0.05, 0.056, 0.056, 0.048], { mirror: true, blend: 0.02, flat: 1 });
-  if (p.feet === 'boot') bareFoot(skin, x, k);
+  if (['boot', 'wrapped'].includes(p.feet)) bareFoot(skin, x, k);
+  if (p.feet === 'stuffed') skin.limb('footR', [[x, 0.1, 0.03], [x, 0.058, 0.025], [x + 0.004, 0.05, -0.08], [x + 0.008, 0.052, -0.155]], [0.05, 0.056, 0.055, 0.058], { mirror: true, blend: 0.03 });
+  if (p.feet === 'puddle') { skin.limb('footR', [[x, 0.12, 0.015], [x, 0.05, 0.0]], [0.06, 0.09], { mirror: true }).blob('footR', [x + 0.005, 0.022, -0.02], [0.118, 0.022, 0.14], { mirror: true, blend: 0.05 }); for (const [dx, dz, r] of [[0.09, -0.11, 0.03], [-0.07, -0.14, 0.024], [0.06, 0.12, 0.026]]) skin.blob('footR', [x + dx, 0.018, dz], [r, 0.018, r], { mirror: true, blend: 0.03 }); }
 
   // The head
   const head = skin.shapes.length, eye = eyeOf(p), fine = { blend: 0.02 * h };
@@ -184,8 +203,14 @@ function sculptBody(name, p, wear) {
       // Two round cheeks under the nose, and the chin
       .blob('head', H(0.036 * w, -0.062 - drop * 1.3, -0.182 - l), [0.044 * h * w, 0.036 * h, 0.046 * h], { mirror: true, blend: 0.018 * h, color: p.pale })
       .limb('head', [H(0, -0.1, -0.06), H(0, -0.112 - drop, -0.14 - l * 0.45), H(0, -0.106 - drop * 1.3, -0.166 - l * 0.9)], [0.085 * h, 0.054 * h * w, 0.032 * h * w], { blend: 0.022 * h, color: p.pale });
+    if (name === 'croc') skin.blob('head', H(eye.x, eye.y + 0.004, eye.z + 0.035), [0.058 * h, 0.056 * h, 0.07 * h], { mirror: true, blend: 0.03 * h, top: light });
     socket(1, MEEKEST.test(name) ? 0.8 : 0.62, MEEKEST.test(name) ? 0.05 : 0.24);
-    skin.limb('head', [H(0.04, 0.094, -0.168), H(0.098, 0.118, -0.14), H(0.15, 0.09, -0.07)], [0.014 * h, 0.02 * h, 0.012 * h], { mirror: true, blend: 0.035 * h, top: light });
+    if (name !== 'croc') skin.limb('head', [H(0.04, 0.094, -0.168), H(0.098, 0.118, -0.14), H(0.15, 0.09, -0.07)], [0.014 * h, 0.02 * h, 0.012 * h], { mirror: true, blend: 0.035 * h, top: light });
+    if (name === 'croc') {
+      skin.blob('head', H(0.032, 0.024 - drop, -0.2 - l), [0.026 * h, 0.02 * h, 0.026 * h], { mirror: true, blend: 0.03 * h });
+      for (let i = 0; i < 4; i++) skin.blob('head', H(0.018 + i * 0.008, 0.045 - i * 0.012, -0.2 - i * 0.055), [0.014 * h, 0.014 * h, 0.02 * h], { mirror: true, blend: 0.014 * h });
+      for (let i = 0; i < 9; i++) for (const q of [0.03, 0.085]) { const y = mix(sh + 0.03, hips - 0.02, i / 8), z = 0.118 + 0.018 * Math.sin((i / 8) * 3.1) - q * 0.25; skin.limb(y > hips + deep * 0.45 ? 'chest' : 'hips', [[q, y, z - 0.01], [q * 1.05, y + 0.008, z + 0.045 - q * 0.15]], [0.026, 0.006], { mirror: true, blend: 0.012, color: light }); }
+    }
     if (['bear', 'bull', 'mouse', 'rabbit'].includes(name)) skin.blob('head', H(0.13, -0.065, -0.05), [0.068 * h, 0.068 * h, 0.07 * h], { mirror: true, blend: 0.05 * h });
     else if (furry) for (const [y, z, r, out, fall] of [[-0.035, -0.02, 0.046, 0.075, 0.03], [-0.085, -0.03, 0.046, 0.075, 0.055], [-0.13, -0.045, 0.04, 0.05, 0.06]]) skin.limb('head', [H(0.13, y, z), H(0.175, y - fall * 0.4, z + 0.012), H(0.165 + out, y - fall, z + 0.045)], [r * h, r * 0.72 * h, 0.006 * h], { mirror: true, blend: 0.022 * h }); // tufts of fur
   } else if (p.head === 'frog') {
@@ -221,6 +246,22 @@ function sculptBody(name, p, wear) {
       .limb('head', [H(0.05, -0.055, -0.155), H(0.1, -0.03, -0.13), H(0.13, 0.0, -0.09)], [0.022 * h, 0.028 * h, 0.016 * h], { mirror: true, blend: 0.02 * h, color: light })
       .limb('head', [H(-0.072, -0.082, -0.18), H(0, -0.1, -0.2), H(0.072, -0.082, -0.18)], [0.005 * h, 0.013 * h, 0.005 * h], { cut: true, blend: 0.008 * h });
     skin.blob('chest', [-sw * 0.8, sh + 0.045, 0.03], [0.07, 0.036, 0.062], { blend: 0.02, color: '#6a8f3c' }).limb('foreR', [along(E, W, 0.3, 0.05), [mix(E[0], W[0], 0.2) + 0.075, mix(E[1], W[1], 0.3) + 0.04, 0.08]], [0.022, 0.005], { mirror: true, blend: 0.015 });
+  } else if (p.head === 'wrapped' || p.head === 'burlap') {
+    const sack = p.head === 'burlap';
+    skin.blob('head', H(0, 0.04, 0.014), [(sack ? 0.19 : 0.18) * h, 0.19 * h, 0.19 * h], { top: light }).blob('head', H(0, -0.08, -0.04), [(sack ? 0.15 : 0.128) * h, 0.11 * h, 0.135 * h], { top: light });
+    if (sack) { skin.limb('head', [H(0, 0.19, 0.03), H(0.02, 0.26, 0.05), H(0.06, 0.3, 0.09)], [0.09 * h, 0.05 * h, 0.03 * h]).blob('head', H(0, -0.01, -0.02), [0.19 * h, 0.05 * h, 0.17 * h], { blend: 0.05 * h }).limb('head', [H(0.03, 0.09, -0.17), H(0.1, 0.1, -0.16), H(0.16, 0.07, -0.1)], [0.01 * h, 0.014 * h, 0.006 * h], { mirror: true, blend: 0.03 * h }); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.3; skin.limb('head', [[Math.sin(a) * 0.11, f.neck + 0.1, 0.005 - Math.cos(a) * 0.11], [Math.sin(a) * 0.082, f.neck + 0.035, 0.005 - Math.cos(a) * 0.082], [Math.sin(a) * 0.12, f.neck - 0.005, 0.005 - Math.cos(a) * 0.12]], [0.016, 0.018, 0.01], { blend: 0.02 }); } }
+    else { skin.limb('head', [H(0, 0.02, -0.17), H(0, -0.045, -0.2)], [0.016 * h, 0.024 * h], { blend: 0.03 * h }).limb('head', [H(0.03, 0.075, -0.185), H(0.09, 0.09, -0.17), H(0.15, 0.06, -0.12)], [0.014 * h, 0.018 * h, 0.01 * h], { mirror: true, blend: 0.03 * h }); socket(1, 0.66, 0.1); }
+  } else if (p.head === 'slime') {
+    skin.blob('head', H(0, 0.02, 0.0), [0.2 * h, 0.19 * h, 0.2 * h]).blob('head', H(0, -0.07, -0.01), [0.205 * h, 0.13 * h, 0.2 * h]).limb('head', [H(0, 0.18, 0.02), H(0.01, 0.27, 0.03), H(0.05, 0.325, 0.06), H(0.1, 0.31, 0.08)], [0.09 * h, 0.048 * h, 0.03 * h, 0.02 * h]);
+    for (const [a, l, r] of [[0.5, 0.12, 0.03], [-0.85, 0.16, 0.034], [1.5, 0.15, 0.03], [-1.9, 0.11, 0.03], [2.5, 0.16, 0.034], [3.6, 0.13, 0.03]]) skin.limb('head', [H(Math.sin(a) * 0.17, -0.09, -Math.cos(a) * 0.17), H(Math.sin(a) * 0.18, -0.13 - l * 0.4, -Math.cos(a) * 0.18), H(Math.sin(a) * 0.17, -0.13 - l, -Math.cos(a) * 0.17)], [r * h, r * 0.7 * h, r * 0.9 * h], { blend: 0.04 * h });
+    skin.limb('foreR', [[E[0], E[1] - 0.02, 0.04], [E[0] + 0.005, E[1] - 0.13, 0.045]], [0.03, 0.021], { mirror: true }).limb('armR', [[S[0] + 0.05, S[1] - 0.03, 0.0], [S[0] + 0.07, S[1] - 0.14, -0.02]], [0.04, 0.02], { blend: 0.03 }).limb('foreR', [along(E, W, 0.5, 0), [mix(E[0], W[0], 0.5), mix(E[1], W[1], 0.5) - 0.13, 0.0]], [0.028, 0.018], { mirror: true });
+  } else if (p.head === 'turtle') {
+    skin.blob('head', H(0, 0.035, 0.015), [0.168 * h, 0.155 * h, 0.19 * h], { top: light }).limb('head', [H(0, 0.0, -0.08), H(0, -0.025, -0.17), H(0, -0.04, -0.225)], [0.125 * h, 0.098 * h, 0.07 * h], { blend: 0.06 * h, top: light })
+      .limb('head', [H(0, -0.09, -0.02), H(0, -0.11, -0.12), H(0, -0.105, -0.19)], [0.105 * h, 0.075 * h, 0.05 * h], { blend: 0.02 * h, color: p.pale })
+      .limb('head', [H(-0.075, -0.07, -0.215), H(0, -0.055, -0.285), H(0.075, -0.07, -0.215)], [0.014 * h, 0.026 * h, 0.014 * h], { blend: 0.02 * h, color: '#c8b070' })
+      .blob('head', H(0.022, -0.01, -0.298), [0.007 * h, 0.006 * h, 0.014 * h], { cut: true, mirror: true, blend: 0.005 * h });
+    socket(1, 0.66, 0.05); skin.limb('head', [H(0.045, 0.082, -0.165), H(0.1, 0.1, -0.14), H(0.15, 0.08, -0.07)], [0.016 * h, 0.022 * h, 0.012 * h], { mirror: true, blend: 0.03 * h, top: light });
+    for (const q of [0.1, 0.45, 0.8]) skin.limb('chest', Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return [Math.sin(a) * 0.078, mix(sh + 0.04, f.neck + 0.04, q) + Math.cos(a) * 0.01, 0.006 - Math.cos(a) * 0.08]; }), 0.014, { per: 1, blend: 0.012, color: light });
   } else if (p.head === 'metal') {
     skin.blob('head', H(0, 0.055, 0.008), [0.162 * h, 0.165 * h, 0.172 * h], { top: light }).limb('head', [H(0, -0.01, -0.1), H(0, -0.055, -0.115)], [0.1 * h, 0.088 * h], { blend: 0.03 * h })
       .blob('head', H(0, -0.11, -0.05), [0.112 * h, 0.078 * h, 0.115 * h], { blend: 0.012 * h, color: light });
@@ -238,6 +279,27 @@ function sculptBody(name, p, wear) {
   fist(clay, skin, 'handR', W, [0.7, -0.71], hand);
   skin.fine = [{ box: [-0.5, 0.5, f.neck + 0.045, 9, -0.9, 0.9], cell: 0.0112 * h }, ...[1, -1].map((s) => ({ box: [s > 0 ? W[0] - 0.02 : -9, s > 0 ? 9 : 0.02 - W[0], W[1] - 0.24, W[1] + 0.012, -0.24, 0.2], cell: 0.0098 }))];
 
+  const real = bony ? bonesOf(clay, f, p, H, eye) : skin;
+  if (p.head === 'wrapped') {
+    // Two turns of linen: one that covers nearly all, and one over it in bands. Both leave the eyes free.
+    const away = (q, y, z) => Math.min(0.03 * h - Math.abs(y - middle - eye.y * h + Math.abs(q) * 0.06), 0.02 - z, 0.15 * h - Math.abs(q)), lean = (q, y, z) => (Math.abs(q) > S[0] - 0.02 && y > hips * 0.6 && y < sh + 0.1 ? Math.hypot(q - Math.sign(q) * S[0], y - S[1]) * 1.25 + z * 0.3 : y + q * (y > f.neck ? 0.22 : y < L ? -0.35 : 0.42) + z * 0.18), worn = (q, n, c) => { dark(c, smooth(0.5, 0.75, noise(q.x * 9 + 30, q.y * 9, q.z * 9 + 30)) * 0.28); };
+    const band = (q, y, z, w) => { const u = lean(q, y, z) / w + noise(q * 5 + 20, y * 5, z * 5 + 20) * 0.5; return Math.abs(u - Math.floor(u) - 0.5) * w; };
+    clay.layer({ color: mixed(base, '#4a3a28', 0.2), grain: 'wrap', blend: 0.03, edge: 0.004, cell: 0.0128, paint: worn, inside: (q, y, z) => Math.max(away(q, y, z), (noise(q * 11 + 60, y * 11 + 9, z * 11 + 60) - 0.7) * 0.12) }).over(skin, 0.007);
+    const top = clay.layer({ color: base, grain: 'wrap', blend: 0.03, edge: 0.004, cell: 0.0118, paint: (q, n, c) => { worn(q, n, c); dark(c, smooth(0.013, 0.019, band(q.x, q.y, q.z, 0.064)) * 0.3); }, inside: (q, y, z) => Math.max(away(q, y, z) + 0.008, band(q, y, z, 0.064) - 0.021, Math.abs(q) > W[0] - 0.03 ? W[1] - 0.005 - y : -1) }).over(skin, 0.0165);
+    void top; const loose = clay.layer({ color: base, grain: 'wrap', blend: 0.01, cell: 0.0118, paint: worn });
+    loose.limb('head', [H(0.12, 0.02, 0.15), H(0.17, -0.03, 0.22), H(0.16, -0.14, 0.25), H(0.2, -0.24, 0.27)], [0.024, 0.026, 0.024, 0.018], { flat: 0.4 }).limb('foreR', [along(E, W, 0.5, 0.06), [mix(E[0], W[0], 0.5) + 0.02, mix(E[1], W[1], 0.5) - 0.09, 0.09], [mix(E[0], W[0], 0.5) + 0.0, mix(E[1], W[1], 0.5) - 0.2, 0.08]], [0.02, 0.024, 0.016], { flat: 0.4, mirror: true });
+  }
+  if (p.head === 'burlap') {
+    // Straw that comes out wherever there is an end
+    const straw = clay.layer({ color: '#d2a83e', top: '#f0d070', grain: 'straw', blend: 0.004, cell: 0.0105 }), rand = (i) => noise(i * 3.3 + 5, 7.7, 2.2), sheaf = (bone, [cx, cy, cz], n, r, out, fall, o = {}) => { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rand(i) * 0.7, l = 0.7 + rand(i + 40) * 0.6; straw.limb(bone, [[cx + Math.sin(a) * r, cy, cz - Math.cos(a) * r], [cx + Math.sin(a) * (r + out * l * 0.6), cy + fall * l * 0.4, cz - Math.cos(a) * (r + out * l * 0.6)], [cx + Math.sin(a) * (r + out * l), cy + fall * l, cz - Math.cos(a) * (r + out * l)]], [0.012, 0.011, 0.003], { per: 2, ...o }); } };
+    sheaf('head', [0, f.neck + 0.01, 0.005], 20, 0.07, 0.075, -0.05); sheaf('foreR', [W[0] - 0.012, W[1] + 0.02, W[2]], 13, 0.036, 0.045, -0.045, { mirror: true }); sheaf('shinR', [x - 0.002, 0.15, 0.015], 13, 0.05, 0.05, -0.06, { mirror: true });
+    const rope = clay.layer({ color: '#7a5c34', top: '#a8865a', grain: 'linen', blend: 0.004, cell: 0.0105 }), tie = (bone, [cx, cy, cz], r, o) => rope.limb(bone, Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [cx + Math.sin(a) * r, cy, cz - Math.cos(a) * r]; }), 0.012, { per: 1, ...o }); tie('head', [0, f.neck + 0.035, 0.005], 0.094); tie('foreR', [W[0] - 0.02, W[1] + 0.035, W[2] + 0.004], 0.052, { mirror: true }); tie('shinR', [x - 0.002, 0.17, 0.008], 0.062, { mirror: true });
+  }
+  if (p.shell) {
+    const mid = mix(hips, sh, 0.47), R = [0.262, 0.315, 0.19], plates = [[0, 0.66], [0, 0], [0, -0.66], [0.6, 0.38], [0.64, -0.24], [-0.6, 0.38], [-0.64, -0.24]], shell = clay.layer({ color: mixed(p.shell, '#1c120a', 0.45), grain: 'bone', blend: 0.02, paint: (q, n, c) => { dark(c, smooth(0.5, 0.75, noise(q.x * 14 + 30, q.y * 14, q.z * 14 + 30)) * 0.3); } }), on = (u, v) => Math.sqrt(Math.max(0, 1 - u * u - v * v));
+    shell.blob('chest', [0, mid, 0.075], R); for (const [u, v] of plates) { const z = on(u, v); for (const [k2, lift, shade] of [[1, 0.0, 0], [0.62, 0.014, 0.18]]) shell.blob('chest', [u * R[0] * 0.98, mid + v * R[1] * 0.98, 0.075 + z * R[2] + lift - 0.012], [0.082 * k2, 0.098 * k2, 0.03], { rot: [-v * 0.75, u * 0.85, 0], blend: 0.008, color: mixed(p.shell, '#e0b870', shade), top: mixed(p.shell, '#e0b870', shade + 0.15) }); }
+    shell.limb('chest', Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return [Math.sin(a) * (R[0] + 0.006), mid + Math.cos(a) * (R[1] + 0.006), 0.085]; }), 0.03, { per: 1, color: mixed(p.shell, '#e8cf90', 0.45), blend: 0.012 }).blob('chest', [0, mid, -0.06], [0.3, 0.4, 0.14], { cut: true, blend: 0.01 });
+  }
   if (p.feet === 'hoof') { // two toes, wider at the bottom, and flat where they stand
     const hoof = clay.layer({ color: '#2c211d', top: '#5f4a3c', grain: 'skin', blend: 0.008, cell: 0.0105, inside: (q, y) => 0.006 - y });
     for (const d of [-1, 1]) hoof.limb('footR', [[x + d * 0.019, 0.088, -0.014], [x + d * 0.026, 0.045, -0.042], [x + d * 0.031, 0.012, -0.066]], [0.035, 0.041, 0.047], { mirror: true });
@@ -251,14 +313,42 @@ function sculptBody(name, p, wear) {
       .blob('shinR', [lx + 0.014, L * 0.5 + 0.03, -0.072], [0.05, 0.062, 0.034], { mirror: true }).limb('shinR', [[x, 0.2, 0.01], [x, 0.135, 0.018]], [0.066, 0.066], { mirror: true })
       .blob('footR', [x + 0.006, 0.044, -0.145], [0.058, 0.04, 0.05], { mirror: true });
   }
-  const frame = { ...f, sh, sw, t: t * 0.93, L, a1, l1, tt, k, x, furry, feet: p.feet }, skins = clay.layers.length;
+  const bulky = p.head === 'wrapped', frame = { ...f, sh, sw, puff: bulky ? 0.016 : 0, t: t * (bulky ? 1.0 : 0.93), L, a1, l1: l1 * (bulky ? 1.08 : 1), tt, k, x, furry, feet: p.feet, legless }, skins = clay.layers.length;
   clothe(clay, skin, frame, wear);
-  return { ...f, clay, skin, H, eye, frame, skins };
+  return { ...f, clay, skin: real, form: skin, H, eye, frame, skins };
+}
+/** The bones of a body, for a skeleton: every one of them where it belongs, a little thicker than life. */
+function bonesOf(clay, { S, E, W, lx, hips, neck }, { sh, h, leg: L, tones }, H, eye) {
+  const deep = sh - hips, age = to('#5a3f22'), dark = to('#1c120c'), base = tones[0], pale = `#${new THREE.Color(base).lerp(new THREE.Color('#fffaf0'), 0.35).getHexString()}`, M = { mirror: true }, half = (y) => (y > hips + deep * 0.42 ? 'chest' : 'hips');
+  const b = clay.layer({ color: base, grain: 'bone', blend: 0.014, cell: 0.0115, paint: (q, n, c) => { age(c, smooth(0.5, 0.78, noise(q.x * 15 + 30, q.y * 15, q.z * 15 + 30)) * 0.45 + smooth(0.2, -0.9, n.y) * 0.14); if (q.y > neck + 0.06) { const r = Math.hypot(Math.abs(q.x) - eye.x * h, q.y - H(0, eye.y, 0)[1]) / h; dark(c, smooth(0.058, 0.036, r) * smooth(-0.06, -0.1, q.z / h) * 0.9); } } });
+  // Spine, ribs, breastbone, shoulder blades and pelvis
+  for (let i = 0; i < 12; i++) { const y = mix(hips - 0.01, neck + 0.05, i / 11), z = 0.045 - Math.sin((i / 11) * Math.PI) * -0.02, r = i < 5 ? 0.036 : i > 8 ? 0.027 : 0.03, bone = i > 10 ? 'head' : half(y); b.blob(bone, [0, y, z], [r * 1.15, 0.021, r], { blend: 0.01 }).limb(bone, [[0, y, z + r * 0.7], [0, y - 0.018, z + r + 0.02]], [0.012, 0.007]); }
+  b.limb(['hips', 'chest', 'chest', 'head'], [[0, hips, 0.045], [0, mix(hips, sh, 0.5), 0.063], [0, sh, 0.055], [0, neck + 0.07, 0.03]], [0.021, 0.019, 0.018, 0.02]);
+  for (let i = 0; i < 7; i++) { const rx = [0.105, 0.145, 0.17, 0.182, 0.182, 0.17, 0.145][i], rz = [0.082, 0.105, 0.122, 0.13, 0.13, 0.12, 0.1][i], y = sh + 0.02 - i * 0.042, end = i < 5 ? 0.16 : 0.5 + (i - 5) * 0.35, pts = []; for (let k = 0; k <= 7; k++) { const a = mix(2.95, end, k / 7), fore = (Math.cos(a) + 1) / 2; pts.push([Math.sin(a) * rx, y - fore * 0.055 + (i > 3 ? fore ** 4 * 0.05 : 0), 0.0 - Math.cos(a) * rz]); } b.limb('chest', pts, pts.map((_, k) => 0.0155 - Math.abs(k - 3) * 0.0006), M); }
+  b.limb('chest', [[0, sh - 0.015, -0.088], [0, sh - 0.1, -0.125], [0, sh - 0.205, -0.138]], [0.026, 0.021, 0.014], { flat: 0.7, color: pale }).limb('chest', [[0.012, sh - 0.01, -0.088], [S[0] * 0.5, sh + 0.025, -0.072], [S[0] - 0.012, sh + 0.03, 0.005]], [0.02, 0.016, 0.022], { ...M, color: pale });
+  b.blob('chest', [0.135, sh - 0.075, 0.105], [0.062, 0.088, 0.014], { ...M, rot: [0.1, 0.35, 0.16] }).limb('chest', [[0.07, sh - 0.03, 0.12], [S[0] - 0.02, sh + 0.02, 0.06]], [0.013, 0.018], M);
+  b.limb('hips', [[0.02, hips + 0.02, 0.07], [0.11, hips + 0.075, 0.05], [0.142, hips + 0.045, -0.02], [0.1, hips - 0.03, -0.06], [0.03, hips - 0.055, -0.07]], [0.03, 0.03, 0.028, 0.024, 0.022], { ...M, blend: 0.03 }).blob('hips', [0.085, hips + 0.02, 0.03], [0.05, 0.055, 0.022], { ...M, rot: [0.2, 0.5, 0], blend: 0.03 }).blob('hips', [0, hips - 0.005, 0.07], [0.042, 0.06, 0.024], { blend: 0.02 }).limb('hips', [[lx, L - 0.01, -0.01], [0.055, hips - 0.095, -0.01], [0.03, hips - 0.055, -0.066]], [0.032, 0.02, 0.02], M);
+  const between = (a, c, k, dx = 0, dz = 0) => [mix(a[0], c[0], k) + dx, mix(a[1], c[1], k), mix(a[2], c[2], k) + dz], knee = [lx + 0.012, L * 0.5 + 0.045, -0.035], ankle = [lx + 0.012, 0.09, 0.02];
+  // Arms and legs: shafts with knobs at their ends
+  b.blob('armR', S, 0.05, { ...M, color: pale }).limb('armR', [S, between(S, E, 0.3), between(S, E, 0.7), E], [0.036, 0.027, 0.026, 0.036], M).blob('armR', [E[0] - 0.02, E[1] - 0.012, E[2]], [0.026, 0.028, 0.03], { ...M, color: pale }).blob('foreR', [E[0] + 0.016, E[1] + 0.006, E[2] + 0.008], [0.03, 0.03, 0.034], { ...M, color: pale });
+  for (const [k, r] of [[1, 0.0185], [-1, 0.0165]]) b.limb('foreR', [between(E, W, 0.02, 0.012 * k, 0.008 * k), between(E, W, 0.5, 0.019 * k, 0.016 * k), between(E, W, 0.98, 0.015 * k, 0.006 * k)], [r * 1.2, r, r * 1.3], M);
+  b.blob('foreR', W, [0.034, 0.026, 0.03], { ...M, color: pale });
+  b.blob('legR', [lx - 0.006, L + 0.005, 0], 0.048, { ...M, color: pale }).limb('legR', [[lx + 0.03, L - 0.02, 0], between([lx + 0.03, L, 0], knee, 0.35), between([lx + 0.01, L, 0], knee, 0.72), knee], [0.04, 0.031, 0.028, 0.038], M);
+  for (const q of [-0.022, 0.022]) b.blob('legR', [knee[0] + q, knee[1] + 0.004, knee[2] + 0.006], [0.028, 0.034, 0.036], { ...M, color: pale }); b.blob('shinR', [knee[0], knee[1] - 0.004, knee[2] - 0.042], [0.026, 0.03, 0.016], { ...M, color: pale });
+  b.limb('shinR', [[knee[0], knee[1] - 0.045, knee[2] + 0.004], between(knee, ankle, 0.5, 0, -0.01), ankle], [0.04, 0.0245, 0.032], M).limb('shinR', [[knee[0] + 0.034, knee[1] - 0.05, knee[2] + 0.012], between(knee, ankle, 0.5, 0.034, 0.008), [ankle[0] + 0.028, ankle[1] - 0.006, ankle[2] + 0.004]], [0.017, 0.0125, 0.02], M);
+  const fx = ankle[0]; b.limb('footR', [[fx, 0.07, 0.025], [fx, 0.032, 0.06]], [0.034, 0.03], M).blob('footR', [fx, 0.058, -0.02], [0.04, 0.026, 0.04], M); for (const [dx, far] of [[-0.03, -0.17], [-0.006, -0.18], [0.018, -0.172], [0.042, -0.155]]) b.limb('footR', [[fx + dx * 0.5, 0.05, -0.03], [fx + dx, 0.036, -0.1], [fx + dx * 1.15, 0.018, far]], [0.016, 0.0135, 0.0165], { ...M, blend: 0.008 });
+  // The skull
+  b.blob('head', H(0, 0.065, 0.018), [0.176 * h, 0.165 * h, 0.188 * h], { top: pale }).blob('head', H(0, 0.02, -0.1), [0.135 * h, 0.085 * h, 0.085 * h], { blend: 0.05 * h }).limb('head', [H(0.0, 0.07, -0.178), H(0.075, 0.078, -0.172), H(0.135, 0.05, -0.12)], [0.02 * h, 0.024 * h, 0.016 * h], { ...M, blend: 0.03 * h, color: pale })
+    .limb('head', [H(0.045, -0.045, -0.172), H(0.105, -0.032, -0.142), H(0.15, -0.012, -0.05)], [0.026 * h, 0.028 * h, 0.016 * h], { ...M, blend: 0.025 * h, color: pale }).blob('head', H(0, -0.065, -0.135), [0.076 * h, 0.045 * h, 0.066 * h], { blend: 0.03 * h })
+    .blob('head', H(eye.x, eye.y + 0.002, eye.z - 0.045), [0.05 * h, 0.046 * h, 0.066 * h], { ...M, cut: true, blend: 0.014 * h, rot: [0, -0.25, 0.25] }).blob('head', H(0.014, -0.032, -0.212), [0.013 * h, 0.026 * h, 0.03 * h], { ...M, cut: true, blend: 0.008 * h, rot: [0, 0, 0.35] }).blob('head', H(0.168, 0.02, -0.08), [0.02 * h, 0.05 * h, 0.05 * h], { ...M, cut: true, blend: 0.03 * h })
+    .limb('head', [H(0.13, -0.02, 0.0), H(0.122, -0.11, -0.02), H(0.088, -0.165, -0.09), H(0.03, -0.178, -0.165), H(0, -0.178, -0.172)], [0.026, 0.03, 0.03, 0.034, 0.034].map((v) => v * h), { ...M, blend: 0.02 * h, color: pale });
+  fist(clay, b, 'handR', W, [0.7, -0.71], 0.053); b.fine = [1, -1].map((s) => ({ box: [s > 0 ? W[0] - 0.02 : -9, s > 0 ? 9 : 0.02 - W[0], W[1] - 0.24, W[1] + 0.012, -0.24, 0.2], cell: 0.0098 }));
+  return b;
 }
 /** The corners and middle of a mouth that smiles a little, from left to right. */
 const MOUTH = [[-0.07, -0.108, -0.176], [-0.036, -0.121, -0.198], [0, -0.124, -0.205], [0.036, -0.121, -0.198], [0.07, -0.108, -0.176]];
 /** Where the eyes are, in sizes of the head. They lie in the face, not on it. */
-const eyeOf = (p) => p.eyes ?? { round: { x: 0.077, y: 0.008, z: -0.143, size: 0.043, turn: 0.2 }, muzzle: { x: 0.084, y: 0.044, z: -0.133, size: 0.042, turn: 0.36 }, frog: { x: 0.115, y: 0.118, z: -0.088, size: 0.055, turn: 0.3 }, beak: { x: 0.086, y: 0.035, z: -0.13, size: 0.043, turn: 0.42 }, bull: { x: 0.11, y: 0.038, z: -0.112, size: 0.036, turn: 0.6 }, trunk: { x: 0.108, y: 0.03, z: -0.122, size: 0.034, turn: 0.55 }, tree: { x: 0.07, y: 0.02, z: -0.13, size: 0.036, turn: 0.2 }, metal: { x: 0.068, y: 0.02, z: -0.14, size: 0.036, turn: 0.16 } }[p.head];
+const eyeOf = (p) => p.eyes ?? { round: { x: 0.077, y: 0.008, z: -0.143, size: 0.043, turn: 0.2 }, muzzle: { x: 0.084, y: 0.044, z: -0.133, size: 0.042, turn: 0.36 }, frog: { x: 0.115, y: 0.118, z: -0.088, size: 0.055, turn: 0.3 }, beak: { x: 0.086, y: 0.035, z: -0.13, size: 0.043, turn: 0.42 }, bull: { x: 0.11, y: 0.038, z: -0.112, size: 0.036, turn: 0.6 }, trunk: { x: 0.108, y: 0.03, z: -0.122, size: 0.034, turn: 0.55 }, tree: { x: 0.07, y: 0.02, z: -0.13, size: 0.036, turn: 0.2 }, metal: { x: 0.068, y: 0.02, z: -0.14, size: 0.036, turn: 0.16 }, skull: { x: 0.074, y: 0.014, z: -0.13, size: 0.036, turn: 0.2 }, wrapped: { x: 0.072, y: 0.015, z: -0.143, size: 0.038, turn: 0.2 }, burlap: { x: 0.08, y: 0.022, z: -0.156, size: 0.034, turn: 0.35 }, slime: { x: 0.078, y: -0.005, z: -0.164, size: 0.042, turn: 0.32 }, turtle: { x: 0.1, y: 0.038, z: -0.118, size: 0.037, turn: 0.62 } }[p.head];
 
 // ---------------------------------------------------------------- Parts for everyone
 
@@ -327,6 +417,7 @@ const PIECES = {
     puff: { grain: 'hair', shape: (l) => l.blob('tail1', [0, 0.02, 0.17], [0.075, 0.075, 0.07]).blob('tail1', [0, 0.05, 0.2], [0.045, 0.045, 0.04]) },
     mouse: { grain: 'skin', color: '#d89a88', shape: (l) => l.limb(T6, [[0, 0.0, 0.1], [0, -0.05, 0.22], [0, -0.11, 0.4], [0, -0.1, 0.6], [0, -0.02, 0.8], [0, 0.1, 0.96]], [0.026, 0.023, 0.02, 0.017, 0.013, 0.004]) },
     spade: { grain: 'skin', shape: (l) => l.limb(T6, [[0, 0.02, 0.08], [0, -0.03, 0.2], [0, -0.1, 0.36], [0, -0.1, 0.56], [0, 0.0, 0.74], [0, 0.1, 0.8]], [0.042, 0.034, 0.028, 0.023, 0.019, 0.016]).limb('tail4', [[0, 0.09, 0.8], [0, 0.16, 0.83], [0, 0.23, 0.87]], [0.062, 0.05, 0.004], { flat: 0.35, blend: 0.02 }) },
+    croc: { grain: 'scales', shape: (l) => { l.limb(T6, [[0, 0.03, 0.05], [0, -0.02, 0.18], [0, -0.075, 0.36], [0, -0.1, 0.56], [0, -0.06, 0.78], [0, 0.02, 1.0]], [0.135, 0.115, 0.088, 0.064, 0.04, 0.01]); for (let i = 0; i < 9; i++) { const z = 0.14 + i * 0.09, y = [-0.01, -0.03, -0.055, -0.08, -0.095, -0.098, -0.085, -0.06, -0.02][i], r = 0.118 - i * 0.011, b = `tail${Math.min(4, 1 + Math.floor(i * 0.5))}`; for (const s of i < 5 ? [1, -1] : [0]) l.limb(b, [[s * r * 0.45, y + r * 0.72, z], [s * r * 0.55, y + r * 1.12 + 0.022, z + 0.03]], [0.03 - i * 0.0016, 0.005], { blend: 0.012, color: '#a8a088' }); } } },
     tuft: { grain: 'hair', shape: (l) => l.limb(T6, [[0, 0.04, 0.09], [0, -0.03, 0.17], [0, -0.13, 0.27], [0, -0.23, 0.36], [0, -0.32, 0.42], [0, -0.4, 0.44]], [0.03, 0.024, 0.02, 0.018, 0.018, 0.016]).limb('tail4', [[0, -0.36, 0.43], [0, -0.43, 0.45], [0, -0.51, 0.45]], [0.03, 0.048, 0.006], { color: '#4a3a34' }) },
     feathers: { grain: 'hair', shape: (l) => { for (const [x, d] of [[0, 0.03], [0.07, 0.015], [-0.07, 0.015], [0.13, -0.01], [-0.13, -0.01]]) l.limb(['tail1', 'tail1', 'tail2'], [[x * 0.3, 0.0 + d, 0.12], [x * 0.8, -0.09 + d, 0.27], [x * 1.25, -0.2 + d, 0.44]], [0.036, 0.052, 0.02], { flat: 0.4, blend: 0.012 }); } },
   },
@@ -341,6 +432,7 @@ const PIECES = {
     plumes: (l) => { for (const s of [1, -1]) for (const [x, y, z, up, out, back, r] of [[0.07, 0.125, -0.165, 0.27, 0.16, -0.05, 0.034], [0.1, 0.12, -0.14, 0.235, 0.2, 0.0, 0.032], [0.05, 0.15, -0.145, 0.265, 0.105, 0.0, 0.03]]) l.limb('head', [[s * x * 0.45, y - 0.045, z - 0.012], [s * x, y + 0.02, z + 0.01], [s * (x + out) * 0.55, mix(y, up, 0.72), z + 0.05], [s * out, up, back]], [0.014, r, r * 0.85, 0.004], { blend: 0.012, flat: 0.8 }); for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.04; l.limb('head', [[x, 0.19, -0.08], [x * 1.25, 0.232 - Math.abs(x) * 0.35, 0.05], [x * 1.5, 0.15 - Math.abs(x) * 0.3, 0.2]], [0.03, 0.036, 0.005], { blend: 0.014 }); } },
     shag: (l) => { for (const [x, d] of [[0, 0], [0.045, 1], [-0.045, 1], [0.09, 2], [-0.09, 2]]) { lock(l, [x * 0.8, 0.225 - d * 0.008, -0.03], [x * 1.15, 0.2 - d * 0.014, -0.16], [x * 1.3 + 0.008, 0.115 - d * 0.012 + Math.abs(x) * 0.2, -0.19 + d * 0.006], 0.046, 0.9); lock(l, [x, 0.215, 0.02], [x * 1.3, 0.2, 0.15], [x * 1.4, 0.08, 0.215], 0.056, 1); lock(l, [x, 0.1, 0.16], [x * 1.4, -0.03, 0.225], [x * 1.4, -0.16, 0.2], 0.056, 1); } },
     leaves: { grain: 'hair', shape: (l) => { for (let i = 0; i < 46; i++) { const q = (i + 0.5) / 46, y = mix(0.235, 0.02, q ** 1.25), a = i * 2.4, front = -Math.cos(a), r = Math.sqrt(Math.max(0, 0.042 - (y - 0.035) ** 2)); if (front < -0.35 && y < 0.15) continue; const [x, z] = [Math.sin(a), front], out = 0.085 + noise(i * 2.7 + 5, 3, 3) * 0.05; l.limb('head', [[x * r * 0.92, y, z * r * 0.92 + 0.015], [x * (r + out * 0.55), y + 0.035, z * (r + out * 0.55) + 0.02], [x * (r + out), y + 0.005 - q * 0.05, z * (r + out) + 0.025]], [0.018, 0.042, 0.004], { blend: 0.006, flat: 0.45, per: 3 }); } } },
+    straw: { grain: 'straw', shape: (l) => { for (let i = 0; i < 34; i++) { const a = i * 2.4, front = -Math.cos(a), q = i / 34, y = mix(0.16, 0.06, q), r = 0.172, w = noise(i * 2.3 + 4, 5, 5); if (front < -0.55 && y < 0.13) continue; l.limb('head', [[Math.sin(a) * r * 0.9, y, front * r * 0.9 + 0.015], [Math.sin(a) * (r + 0.05), y - 0.02, front * (r + 0.05) + 0.02], [Math.sin(a) * (r + 0.07 + w * 0.05), y - 0.12 - w * 0.08, front * (r + 0.07 + w * 0.05) + 0.02]], [0.014, 0.015, 0.004], { blend: 0.003, per: 2 }); } } },
     crest: (l) => { for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.045; l.limb('head', [[x, 0.17, -0.05], [x * 1.4, 0.25 - Math.abs(x) * 0.4, 0.09], [x * 1.9, 0.27 - Math.abs(x), 0.25 - Math.abs(x) * 0.6]], [0.035, 0.036, 0.004], { blend: 0.014 }); } },
   },
   beard: {
@@ -408,8 +500,8 @@ export function addHead(kit, group, name, { at, h, color }) {
 }
 
 /** What eyes are like: iris is how much of the eye it covers, pupil how wide it opens, or the shape of it. People have whites in their eyes, and most animals show next to none. */
-const MEEKEST = /rabbit|mouse/, PEOPLE = { iris: 0.64, pupil: 0.3, white: '#f3ece0' }, BEAST = { iris: 0.9, pupil: 0.38, white: '#3a2a22' }, MEEK = { iris: 0.96, pupil: 0.58, white: '#2a1c18' }, SLIT = { iris: 0.96, pupil: [0.15, 0.74], white: '#3a2a18' }, BAR = { iris: 0.94, pupil: [0.6, 0.27], white: '#3a2a1c' };
-const GAZES = { goblin: { ...PEOPLE, iris: 0.72, white: '#efe6b8' }, troll: { ...PEOPLE, iris: 0.68, white: '#e6dcb4' }, orc: { ...PEOPLE, white: '#ece0bc' }, mushroom: { iris: 1, pupil: 0.86, white: '#1c1412' }, rabbit: MEEK, mouse: MEEK, bear: MEEK, elephant: { iris: 0.8, pupil: 0.4, white: '#d8cabc' }, bull: { iris: 0.84, pupil: 0.42, white: '#cdbca8' }, goat: BAR, frog: BAR, raven: MEEK, owl: { iris: 0.97, pupil: 0.46, white: '#1c1410' } };
+const MEEKEST = /rabbit|mouse|deer/, PEOPLE = { iris: 0.64, pupil: 0.3, white: '#f3ece0' }, BEAST = { iris: 0.9, pupil: 0.38, white: '#3a2a22' }, MEEK = { iris: 0.96, pupil: 0.58, white: '#2a1c18' }, SLIT = { iris: 0.96, pupil: [0.15, 0.74], white: '#3a2a18' }, BAR = { iris: 0.94, pupil: [0.6, 0.27], white: '#3a2a1c' };
+const GAZES = { goblin: { ...PEOPLE, iris: 0.72, white: '#efe6b8' }, troll: { ...PEOPLE, iris: 0.68, white: '#e6dcb4' }, orc: { ...PEOPLE, white: '#ece0bc' }, mushroom: { iris: 1, pupil: 0.86, white: '#1c1412' }, rabbit: MEEK, mouse: MEEK, bear: MEEK, elephant: { iris: 0.8, pupil: 0.4, white: '#d8cabc' }, bull: { iris: 0.84, pupil: 0.42, white: '#cdbca8' }, goat: BAR, frog: BAR, raven: MEEK, deer: MEEK, slime: { iris: 1, pupil: 0.9, white: '#14201c' }, tortle: { iris: 0.86, pupil: 0.42, white: '#d8d0b0' }, genie: { ...PEOPLE, iris: 0.7 }, gargoyle: { iris: 0.94, pupil: 0.2, white: '#1c1210' }, mummy: { iris: 0.8, pupil: 0.24, white: '#14100c' }, owl: { iris: 0.97, pupil: 0.46, white: '#1c1410' } };
 const gazeOf = (name, p) => GAZES[name] ?? (p.slit ? SLIT : p.head === 'round' ? PEOPLE : BEAST);
 /** Eyes: the ball, a dark rim round the iris, which is lighter below, the pupil, a glint and a line of lashes. */
 function gaze(kit, { x, y, z, size, turn }, { iris: color, how, glowing = false, lash = '#2a1a16', open = 0.74, tilt = 0 }) {
@@ -429,17 +521,18 @@ export const wornBy = (kind, outfit) => (OUTFITS[outfit] ? outfit : SPECIES[kind
 
 /** What one of the SPECIES is made of, the same form as a hero has in heroes.js. look: { skin, eye } colours and the names of parts. */
 export function critter(name, look = {}) {
-  const wear = wornBy(name, look.outfit), { p, clay, skin, lx, hips, middle, neck, eye: e0, frame, skins } = bodyFor(name, wear), { h, sh, t, sw } = p, color = look.skin ?? p.tones[0], tint = new THREE.Color(color), deep = `#${tint.clone().multiplyScalar(0.5).getHexString()}`, eye = look.eye ?? p.eye, up = (v) => middle + v * h;
+  const wear = wornBy(name, look.outfit), { p, clay, skin, form, lx, hips, middle, neck, eye: e0, frame, skins } = bodyFor(name, wear), { h, sh, t, sw } = p, color = look.skin ?? p.tones[0], tint = new THREE.Color(color), deep = `#${tint.clone().multiplyScalar(0.5).getHexString()}`, eye = look.eye ?? p.eye, up = (v) => middle + v * h;
   const head = new Kit(), on = (x, y, lift = 0) => Clay.onto(skin, [x * h, up(y), -0.9], [0, 0, 1], lift);
   const lidColor = `#${tint.clone().lerp(new THREE.Color('#fff'), 0.08).getHexString()}`;
   const sight = { x: e0.x * h, y: up(e0.y), z: e0.z * h, size: e0.size * h, turn: e0.turn }, furry = p.grain === 'hair', how = gazeOf(name, p);
-  let hat = { y: middle + 0.12 * h - neck, z: 0.02, size: 0.2 * h };
+  let hat = { y: middle + 0.12 * h - neck, z: 0.02, size: 0.2 * h }, hatRigid;
   if (p.head === 'round') {
     gaze(head, sight, { iris: eye, how, glowing: p.glow, open: p.tusks ? 0.54 : p.cap ? 0.74 : 0.6, tilt: p.tusks ? -0.16 : 0.04 });
     const j = p.jaw, m = MOUTH.map(([x, y]) => on(x * 0.98 * j, y, -0.0015)); head.add(limb(m, [0.0015, 0.0035, 0.004, 0.0035, 0.0015].map((v) => v * h * j), 7), '#4a1c18');
     const brow = look.hairColor && p.hair !== 'none' ? look.hairColor : deep;
     const low = p.tusks ? 0.022 : 0; head.add(limb([on(0.034, 0.088 - low, 0.003), on(0.065, 0.107 - low * 0.6, 0.004), on(0.1, 0.112, 0.003), on(0.145, 0.088, 0.002)], [0.007 * h, 0.0125 * h * p.jaw, 0.011 * h, 0.002 * h], 8), brow, { mirror: true, finish: 'hair', scale: 1 });
     if (p.tusks) head.add(limb([on(0.066, -0.128, -0.016), [0.078 * h, up(-0.1), on(0.07, -0.12)[2] - 0.02], [0.082 * h, up(-0.055 - (1 - p.tusks) * 0.1), on(0.07, -0.12)[2] - 0.016]], [0.015 * h, 0.013 * h, 0.002], 9), BONE, { mirror: true, finish: 'gloss' });
+    if (p.rings) { const [x0, y0] = look.ears === 'none' ? [0.196, -0.03] : [0.215, -0.045]; head.add(ring(0.034 * h, 0.007 * h), BRASS, { at: [x0 * h, up(y0 - 0.03), 0.03 * h], rot: [0, 0.5, 0], finish: 'metal', mirror: true }); }
     if (p.cap) {
       const c = look.hairColor ?? '#c8402c', top = `#${new THREE.Color(c).lerp(new THREE.Color('#ffd0a0'), 0.25).getHexString()}`;
       head.add(lathe([[0.1, 0.05], [0.2, 0.03], [0.32, 0.015], [0.345, 0.045], [0.34, 0.085], [0.318, 0.14], [0.27, 0.205], [0.2, 0.255], [0.12, 0.288], [0, 0.302]], 36), c, { at: [0, up(0.03), 0.015], scale: h, top, finish: 'gloss' });
@@ -460,7 +553,8 @@ export function critter(name, look = {}) {
     const m0 = -0.091 - drop * 1.25;
     head.add(limb([Clay.onto(skin, [0, up(m0 + 0.004), -0.9], [0, 0, 1], 0.001), side(m0 - 0.006, -0.19 - l), side(m0 - 0.006, -0.15 - l * 0.6), side(m0, -0.13 - l * 0.2), side(m0 + 0.022, -0.1)], [0.003, 0.0036, 0.004, 0.004, 0.001].map((v) => v * h), 6), '#3a1816', { mirror: true });
     if (p.teeth) head.add(box(), '#fffaf0', { at: [0.0105 * h, up(m0 - 0.022), tip + 0.022 * h], scale: [0.019 * h, 0.034 * h, 0.008 * h], mirror: true });
-    else if (!p.ring && name !== 'goat') for (const [z, s] of [[-0.15 - l * 0.85, 0.038], [-0.14 - l * 0.35, 0.026]]) { const [x, y] = side(m0, z); head.add(cone(0.0095 * h, s * h, 7), BONE, { at: [x - 0.003, y - s * h * 0.35, z * h], rot: [Math.PI, 0, 0], mirror: true }); }
+    else if (name === 'croc') { for (let i = 0; i < 8; i++) { const z = -0.12 - l * 0.12 - i * (l * 0.95 + 0.02) / 8, [x, y] = side(m0 - 0.002, z), down = i % 2, s = (down ? 0.034 : 0.026) * (1 + 0.3 * Math.sin(i * 2.1)); head.add(cone(0.0085 * h, s * h, 7), BONE, { at: [x - 0.001, y + (down ? -1 : 1) * s * h * 0.36, z * h], rot: [down ? Math.PI : 0, 0, 0], finish: 'gloss', mirror: true }); } }
+    else if (!p.ring && !['goat', 'deer'].includes(name)) for (const [z, s] of [[-0.15 - l * 0.85, 0.038], [-0.14 - l * 0.35, 0.026]]) { const [x, y] = side(m0, z); head.add(cone(0.0095 * h, s * h, 7), BONE, { at: [x - 0.003, y - s * h * 0.35, z * h], rot: [Math.PI, 0, 0], mirror: true }); }
     if (p.whiskers) for (const [y, a] of [[0.012, 0.2], [0, 0], [-0.012, -0.22]]) { const [x, , z] = side(-0.06 - drop + y, -0.15 - l * 0.6); head.add(limb([[x - 0.004, up(-0.06 - drop + y), z], [x + 0.08 * h, up(-0.06 - drop + y * 1.5 + a * 0.12), z - 0.005], [x + 0.17 * h, up(-0.075 - drop + y * 2 + a * 0.22), z + 0.03]], [0.0022, 0.0018, 0.0008], 5), '#fff6ea', { mirror: true }); }
     if (p.grain === 'scales') for (let i = 0; i < 5; i++) { const a = i * 0.36; head.add(cone(0.022 * h, (0.1 - i * 0.01) * h, 6), deep, { at: [0, up(0.025 + Math.cos(a) * 0.185), Math.sin(a) * 0.2 * h], rot: [a + 0.35, 0, 0], top: color }); }
   } else if (p.head === 'frog') {
@@ -480,6 +574,29 @@ export function critter(name, look = {}) {
     const g = (q, y, z) => [q * h, up(y), z * h]; head.add(limb([g(0.083, -0.1, -0.168), g(0.089, -0.115, -0.187)], [0.0305 * h, 0.03 * h], 14), BRASS, { mirror: true, finish: 'metal' });
   } else if (p.head === 'tree') {
     gaze(head, sight, { iris: eye, how: { iris: 0.8, pupil: 0.3, white: '#20160e' }, glowing: true, open: 0.7, tilt: -0.12, lash: null });
+  } else if (p.head === 'skull') {
+    for (const [d, s, c, finish] of [[-0.012, 0.03, '#0c0806', 'matte'], [0.006, 0.0165, eye, 'glow'], [0.013, 0.008, '#ffffff', 'glow']]) head.add(ball(14, 10), c, { at: [(e0.x + Math.sin(e0.turn) * d) * h, up(e0.y), (e0.z - Math.cos(e0.turn) * d) * h], scale: s * h, finish, mirror: true });
+    for (const [y, r, n, tall] of [[-0.113, 0.074, 9, 0.026], [-0.14, 0.072, 9, 0.023]]) for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * 2.1; head.add(ball(8, 6), '#f6eed8', { at: [Math.sin(a) * r * h, up(y), (-0.122 - Math.cos(a) * r) * h], rot: [0, -a, 0], scale: [0.0105 * h, tall * 0.62 * h, 0.008 * h], finish: 'gloss', mirror: false }); }
+    head.add(ball(16, 10), '#120c08', { at: [0, up(-0.125), -0.1 * h], scale: [0.072 * h, 0.03 * h, 0.07 * h] });
+  } else if (p.head === 'wrapped') {
+    gaze(head, sight, { iris: eye, how, glowing: true, open: 0.62, tilt: -0.1, lash: null });
+  } else if (p.head === 'burlap') {
+    const put = (x, y, lift = 0.004) => on(x, y, lift), [bx, by, bz] = put(e0.x, e0.y, 0.006), line = (pts, r, c = '#2a1c14') => head.add(limb(pts, pts.map(() => r * h), 6), c);
+    head.add(rod(0.037 * h, 0.04 * h, 0.016, 20), eye, { at: [bx, by, bz], rot: [Math.PI / 2, 0, -0.35], finish: 'gloss', mirror: true }).add(ring(0.031 * h, 0.006 * h), `#${new THREE.Color(eye).lerp(new THREE.Color('#fff'), 0.28).getHexString()}`, { at: [bx - 0.002, by, bz - 0.009], rot: [0, -0.35, 0], finish: 'gloss', mirror: true });
+    for (const a of [0.78, -0.78]) head.add(rod(0.0035 * h, 0.0035 * h, 0.034 * h, 6), '#e8d8a8', { at: [bx - 0.004, by, bz - 0.011], rot: [0, -0.35, a], mirror: true });
+    const grin = [-0.1, -0.06, -0.02, 0.02, 0.06, 0.1].map((q) => put(q, -0.125 + Math.abs(q) ** 2 * 4.2, 0.002)); line(grin, 0.006); for (const q of [-0.085, -0.05, -0.017, 0.017, 0.05, 0.085]) { const y = -0.125 + q * q * 4.2; line([put(q - 0.004, y + 0.022, 0.004), put(q + 0.004, y - 0.022, 0.004)], 0.0045); }
+    line([put(-0.006, 0.14, 0.002), put(0.0, 0.09, 0.002), put(0.008, 0.05, 0.002)], 0.0035); for (const y of [0.075, 0.105, 0.135]) line([put(-0.016, y + 0.003, 0.003), put(0.018, y - 0.003, 0.003)], 0.0035);
+    head.add(limb([put(0, -0.01, -0.01), put(0, -0.03, 0.02), put(0, -0.045, 0.035)], [0.026 * h, 0.02 * h, 0.006 * h], 4), '#b85a2c');
+    const straw = '#c89a3c', top = '#f0d070', cap = new Kit(); cap.add(lathe([[0.0, 0.33], [0.035, 0.32], [0.085, 0.2], [0.15, 0.085], [0.185, 0.03], [0.27, 0.012], [0.37, -0.03], [0.375, -0.022], [0.27, 0.024], [0.19, 0.045]].reverse(), 30), straw, { at: [0, up(0.125), 0.03 * h], rot: [0.12, 0, 0.04], scale: h, top, finish: 'hair' }).add(ring(0.176 * h, 0.014 * h), '#7a2f24', { at: [0, up(0.185), 0.037 * h], rot: [Math.PI / 2 + 0.12, 0, 0], finish: 'cloth' });
+    for (let i = 0; i < 9; i++) { const a = i * 0.7; cap.add(limb([[Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34], [Math.sin(a) * 0.4, -0.02, Math.cos(a) * 0.4], [Math.sin(a + 0.08) * 0.45, -0.05, Math.cos(a + 0.08) * 0.45]], [0.007, 0.006, 0.002], 5), top, { at: [0, up(0.11), 0.03 * h], scale: h }); }
+    hatRigid = { head: cap };
+  } else if (p.head === 'slime') {
+    gaze(head, sight, { iris: eye, how, lash: null });
+    const m = [-0.075, -0.04, 0, 0.04, 0.075].map((q) => on(q, -0.095 + q * q * 5.5, 0.001)); head.add(limb(m, [0.003, 0.008, 0.011, 0.008, 0.003].map((v) => v * h), 8), '#16302a'); head.add(ball(10, 8), '#ffffff', { at: on(0.07, 0.15, 0.001), scale: [0.03 * h, 0.018 * h, 0.006 * h], rot: [-0.5, 0, -0.5], finish: 'gloss' }).add(ball(8, 6), '#ffffff', { at: on(0.115, 0.1, 0.001), scale: [0.011 * h, 0.011 * h, 0.005 * h], finish: 'gloss' });
+  } else if (p.head === 'turtle') {
+    gaze(head, sight, { iris: eye, how, open: 0.66, tilt: 0.02 });
+    const side = (y, z) => Clay.onto(skin, [0.5, up(y), z * h], [-1, 0, 0], 0.0008);
+    head.add(limb([on(0, -0.083, 0.0006), side(-0.084, -0.235), side(-0.082, -0.18), side(-0.072, -0.12), side(-0.05, -0.07)], [0.003, 0.0038, 0.004, 0.0036, 0.001].map((v) => v * h), 6), '#2c2414', { mirror: true });
   } else if (p.head === 'metal') {
     const glass = (d, size, color, finish, flat = 0.4) => head.add(ball(18, 12), color, { at: [(e0.x + Math.sin(e0.turn) * d) * h, up(e0.y), (e0.z - Math.cos(e0.turn) * d) * h], rot: [0, -e0.turn, 0], scale: [size * h, size * h, size * flat * h], finish, mirror: true });
     glass(0.018, 0.036, '#3a1c0c', 'gloss'); glass(0.024, 0.027, eye, 'glow'); glass(0.032, 0.012, '#fff2cc', 'glow');
@@ -501,7 +618,7 @@ export function critter(name, look = {}) {
   addHead(head, 'ears', look.ears ?? p.ears, { at: [0, middle, 0], h, color });
   addHead(head, 'horns', look.horns ?? p.horns, { at: [0, middle, 0], h, color: look.hornColor ?? '#5a4a42' });
 
-  const { chest, hips: hipKit, arm } = trappings(wear, skin, frame), foot = new Kit();
+  const { chest, hips: hipKit, arm } = trappings(wear, form, frame), foot = new Kit();
   const x = lx + 0.014;
   if (p.head === 'metal') {
     const z = 0.165, y = sh - 0.14, pipe = (pts, r, c = '#a8682f') => chest.add(limb(pts, pts.map(() => r), 10), c, { finish: 'metal' });
@@ -513,9 +630,9 @@ export function critter(name, look = {}) {
     for (let i = 0; i < 7; i++) { const a = -2 + i * 0.67; chest.add(box(), '#2a1c14', { at: [gx + Math.sin(a) * 0.024, gy + Math.cos(a) * 0.024, gz - 0.0135], rot: [0, 0, -a], scale: [0.003, 0.007, 0.002] }); }
   }
   if (p.feet === 'claw') for (const [dx, dz] of [[-0.055, -0.205], [0.006, -0.242], [0.066, -0.195]]) foot.add(limb([[x + dx, 0.038, dz], [x + dx * 1.05, 0.034, dz - 0.03], [x + dx * 1.08, 0.012, dz - 0.056]], [0.018, 0.014, 0.003], 8), name === 'raven' ? '#2a2628' : BONE, { finish: 'gloss' });
-  const lids = closedLids(sight, lidColor), rigid = { head, chest, hips: hipKit, ...(arm ? { armR: arm } : {}), ...(p.feet === 'claw' ? { footR: foot } : {}) };
+  const lids = closedLids(sight, p.head === 'skull' ? '#0c0806' : lidColor), rigid = { head, chest, hips: hipKit, ...(arm ? { armR: arm } : {}), ...(p.feet === 'claw' ? { footR: foot } : {}) };
   return {
-    species: p, size: 1.02, clay, geometry: dressedOf(name, wear, clay, skins), grain: p.grain, rigid, lids, head: { at: [0, middle, 0], h }, hips: [0, hips, 0], girth: mix(1, t, 0.7),
+    species: p, size: 1.02, clay, geometry: dressedOf(name, wear, clay, skins), grain: p.grain, rigid, lids, hatRigid, back: p.shell ? 0.12 : 0, head: { at: [0, middle, 0], h }, hips: [0, hips, 0], girth: mix(1, t, 0.7),
     fit: { eyes: { ...sight, y: sight.y - neck, z: sight.z + 0.01 }, hat, neck: { y: sh + 0.045, r: 0.13 * mix(1, t, 0.6), front: -0.14 * mix(1, t, 0.6) } },
   };
 }
