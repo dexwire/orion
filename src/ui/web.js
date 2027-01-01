@@ -5,26 +5,27 @@ import { canLearn } from '../rules/hero.js';
 import { stick } from '../play/input.js';
 import { iconPath, moveLines } from './icons.js';
 
-const TAU = Math.PI * 2, RING = [0, 760, 1560, 2420, 3250], CLOSE = { root: 0.13, body: 0.17, disc: 0.26, group: 0.42, path: 0.62, ability: 0.95 }, LEAST = 0.05, MOST = 1.9;
+const TAU = Math.PI * 2, RING = [0, 700, 1420, 2250, 3150], FAR = 4150, CLOSE = { root: 0.15, body: 0.17, disc: 0.22, group: 0.34, path: 0.55, ability: 0.95 }, WIDE = 600, THIN = 0.3;
 const SIZE = { root: 250, body: 200, disc: 140, group: 105, path: 84, ability: 31 };
 
 /** Where everything stands: the paths share the circle evenly, and what leads to them is in the middle of what it opens. */
 function layout() {
   const all = [], paths = []; let turn = 0;
-  const count = (n) => (n.path ? 1 : n.children.reduce((s, c) => s + count(c), 0)), step = TAU / count(ROOT);
+  const opens = (n) => MOVES.has(n.path.abilities[0].id), count = (n) => (n.path ? (opens(n) ? 1 : THIN) : n.children.reduce((s, c) => s + count(c), 0)), step = TAU / count(ROOT), full = (RING[4] + 380) * step / WIDE;
   const add = (n) => { all.push(n); return n; }, at = (a, r) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r, a });
   function place(n, depth, up, hue) {
     const from = turn, own = add({ id: n.id, ref: n, kind: n.path ? 'path' : ['root', 'body', 'disc', 'group'][depth], name: n.name, hue: n.hue ?? hue, up }); own.r = SIZE[own.kind];
-    if (n.path) { turn++; Object.assign(own, at((from + 0.5) * step - Math.PI / 2, RING[4])); own.open = MOVES.has(n.path.abilities[0].id); paths.push(own); grow(own, n.path); } else {
+    if (n.path) { own.open = opens(n); const wide = own.open ? 1 : THIN; turn += wide; Object.assign(own, at((from + wide / 2) * step - Math.PI / 2, RING[4])); own.small = own.open ? 1 : 0.45; own.r *= own.small; paths.push(own); grow(own, n.path); } else {
       const kids = n.children.map((c) => place(c, depth + 1, own, n.hue ?? hue)); Object.assign(own, at(((from + turn) / 2) * step - Math.PI / 2, RING[depth])); own.open = kids.some((k) => k.open);
     }
     return own;
   }
+  /** One path: its first ability, the three that it opens, and a small fan of three after each. No line crosses another. */
   function grow(own, p) {
-    const A = p.abilities, a = own.a, side = (r, off) => { const c = Math.cos(a), s = Math.sin(a); return { x: c * r - s * off, y: s * r + c * off, a }; }, made = [];
-    const put = (n, r, off, up) => (made[n] = add({ id: A[n].id, ref: A[n], kind: 'ability', name: A[n].name, hue: p.hue, up, r: SIZE.ability * (A[n].mastery ? 1.5 : n ? 1 : 1.25), open: MOVES.has(A[n].id), in: own, ...side(r, off) }));
-    const root = put(0, RING[4] + 210, 0, own); p.branches.forEach((b, i) => { const off = (i - 1) * 104, first = put(b.first, RING[4] + 360, off, root); b.rest.forEach((n, k) => put(n, RING[4] + 500 + k * 132, off + (k === 1 ? 22 : -22) * (i === 1 ? 1 : i ? 1 : -1), k ? made[b.rest[k - 1]] : first)); for (const n of b.rest) made[n].up = first; });
-    put(A.length - 1, RING[4] + 930, 0, root);
+    const A = p.abilities, a = own.a, k = own.small, side = (r, off) => { const c = Math.cos(a), s = Math.sin(a); r = RING[4] + r * (k < 1 ? 0.62 : 1); off *= (k < 1 ? THIN : 1) * Math.min(1.15, full); return { x: c * r - s * off, y: s * r + c * off, a }; };
+    const put = (n, r, off, up) => add({ id: A[n].id, ref: A[n], kind: 'ability', name: A[n].name, hue: p.hue, up, r: SIZE.ability * k * (A[n].mastery ? 1.5 : n ? 1 : 1.25), open: MOVES.has(A[n].id), in: own, ...side(r, off) });
+    const root = put(0, 200, 0, own); p.branches.forEach((b, i) => { const off = (i - 1) * 200, first = put(b.first, 350, off, root); put(b.rest[0], 500, off - 52, first); put(b.rest[1], 620, off, first); put(b.rest[2], 500, off + 52, first); });
+    put(A.length - 1, 780, 0, root).far = true;
   }
   place(ROOT, 0, null, 85); for (const n of all) { n.path2d = null; } return all;
 }
@@ -36,16 +37,18 @@ export function createWeb({ input, onPick, onUse }) {
   let nodes = null, byId = null, hero = null, pick = null, over = null, found = null, dirty = true, w = 0, h = 0, dpr = 1, time = 0; const cam = { x: 0, y: 0, z: 0.13 }, to = { x: 0, y: 0, z: 0.13 }, shown = new Map(), flash = new Map(), colors = new Map(), fingers = new Map(); let pinch = 0, moved = 0, steered = false;
   const g = el.getContext('2d'), ready = () => { if (!nodes) { nodes = layout(); byId = new Map(nodes.map((n) => [n.id, n])); for (const n of nodes) n.lines = wrap(n.name); } };
   const tint = (hue) => { let c = colors.get(hue); if (!c) colors.set(hue, (c = { fill: `oklch(0.76 0.15 ${hue})`, ink: `oklch(0.88 0.09 ${hue})`, soft: `oklch(0.42 0.07 ${hue})`, dark: `oklch(0.29 0.035 ${hue})`, line: `oklch(0.52 0.08 ${hue})` })); return c; };
-  const state = (n) => (hero.owned.includes(n.id) ? 3 : n.open && canLearn(hero, n.ref) ? 2 : n.open ? 1 : 0), clamp = (z) => Math.max(LEAST, Math.min(MOST, z));
+  const state = (n) => (hero.owned.includes(n.id) ? 3 : n.open && canLearn(hero, n.ref) ? 2 : n.open ? 1 : 0), most = (x, y) => { const d = Math.hypot(x, y), at = [[0, 0.24], [700, 0.26], [1420, 0.36], [2250, 0.58], [2900, 1.1], [3200, 1.6]]; for (let i = 1; i < at.length; i++) if (d < at[i][0]) { const k = (d - at[i - 1][0]) / (at[i][0] - at[i - 1][0]); return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k; } return 1.6; };
+  /** Never so close, or so far out, that there is nothing to see. */
+  const keep = () => { const l = Math.hypot(to.x, to.y); if (l > FAR) { to.x *= FAR / l; to.y *= FAR / l; } to.z = Math.max(fit(), Math.min(most(to.x, to.y), to.z)); dirty = true; };
   const lit = (n) => (n.kind === 'ability' ? shown.get(n.id) === 3 : n.lit);
   const web = {
     el, get pick() { return pick; },
     /** The hero whose tree it is. */
     of(who) { ready(); hero = who; for (const n of nodes) if (n.kind === 'ability') { const s = state(n), was = shown.get(n.id); if (was !== undefined && was < 3 && s === 3) flash.set(n, 1); shown.set(n.id, s); } for (const n of nodes) n.lit = false; for (const n of nodes) if (n.kind === 'ability' && shown.get(n.id) === 3) for (let u = n.up; u; u = u.up) u.lit = true; dirty = true; },
-    look(id, fly = true, quiet = false) { ready(); const n = byId.get(id); if (!n) return; pick = n; dirty = true; if (fly) { Object.assign(to, { x: n.x, y: n.y, z: Math.max(CLOSE[n.kind] * scale(), n.kind === 'ability' ? Math.min(to.z, 1.3) : 0) }); if (n.kind !== 'ability' && n.kind !== 'root') { const out = { body: 520, disc: 560, group: 520, path: 480 }[n.kind]; to.x += Math.cos(n.a) * out; to.y += Math.sin(n.a) * out; } } if (!quiet) onPick(n); },
+    look(id, fly = true, quiet = false) { ready(); const n = byId.get(id); if (!n) return; pick = n; dirty = true; if (fly) { Object.assign(to, { x: n.x, y: n.y, z: Math.max(CLOSE[n.kind] * scale(), n.kind === 'ability' ? Math.min(to.z, 1.3) : 0) * (n.kind === 'ability' && n.in.small < 1 ? 1.35 : 1) }); if (n.kind !== 'ability' && n.kind !== 'root') { const out = { body: 520, disc: 560, group: 520, path: 480 }[n.kind]; to.x += Math.cos(n.a) * out; to.y += Math.sin(n.a) * out; } keep(); } if (!quiet) onPick(n); },
     /** Everything at once, or back to it. */
     whole() { Object.assign(to, { x: 0, y: 0, z: fit() }); dirty = true; }, get far() { return to.z > fit() * 1.25; },
-    zoom(by) { to.z = clamp(to.z * by); dirty = true; }, snap() { Object.assign(cam, to); },
+    zoom(by) { to.z *= by; keep(); }, snap() { Object.assign(cam, to); },
     /** Marks everything whose name or words hold the text. Gives how many there are. */
     find(text) { ready(); const q = text.trim().toLowerCase(); found = q.length < 2 ? null : nodes.filter((n) => n.name.toLowerCase().includes(q) || (n.kind === 'ability' && n.open && n.ref.text.toLowerCase().includes(q))); if (found) { const rank = (n) => (n.name.toLowerCase().startsWith(q) ? 0 : n.name.toLowerCase().includes(q) ? 1 : 2) + (n.open ? 0 : 3); found.sort((a, b) => rank(a) - rank(b)); found.n = -1; found.all = new Set(found); } dirty = true; return found?.length ?? null; },
     next() { if (!found?.length) return; found.n = (found.n + 1) % found.length; web.look(found[found.n].id); },
@@ -55,29 +58,31 @@ export function createWeb({ input, onPick, onUse }) {
       if (!el.isConnected) return; const r = el.getBoundingClientRect(), d = Math.min(2, devicePixelRatio); if (r.width !== w || r.height !== h || d !== dpr) { const first = !w; w = r.width; h = r.height; dpr = d; el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); dirty = true; if (first) web.snap(); } if (!w) return;
       const p = focused && input.device === 'gamepad' ? input.pad() : null; if (p) {
         const [lx, ly] = stick(p.axes[0], p.axes[1]), [rx, ry] = stick(p.axes[2], p.axes[3]), x = lx + rx, y = ly + ry, zoom = (p.buttons[7]?.value ?? 0) - (p.buttons[6]?.value ?? 0); if (zoom) web.zoom(Math.exp(zoom * dt * 1.9));
-        if (x || y) { to.x += (x * dt * 880) / cam.z; to.y += (y * dt * 880) / cam.z; const l = Math.hypot(to.x, to.y); if (l > 4400) { to.x *= 4400 / l; to.y *= 4400 / l; } steered = true; dirty = true; const n = nearest(cam.x, cam.y, 150); if (n && n !== pick) { pick = n; onPick(n); } }
+        if (x || y) { to.x += (x * dt * 880) / cam.z; to.y += (y * dt * 880) / cam.z; keep(); steered = true; const n = nearest(cam.x, cam.y, 150); if (n && n !== pick) { pick = n; onPick(n); } }
         for (const [k, dx, dy] of [['LEFT', -1, 0], ['RIGHT', 1, 0], ['UP', 0, -1], ['DOWN', 0, 1]]) if (input.pads.has(k)) { steered = false; web.hop(dx, dy); }
       } else steered = false;
       const k = 1 - Math.exp(-9 * dt); for (const q of ['x', 'y']) cam[q] += (to[q] - cam[q]) * k; cam.z *= (to.z / cam.z) ** k; if (Math.abs(to.x - cam.x) * cam.z > 0.15 || Math.abs(to.y - cam.y) * cam.z > 0.15 || Math.abs(to.z / cam.z - 1) > 0.001) dirty = true;
       time += dt; for (const [n, t] of flash) { dirty = true; if (t - dt * 1.2 <= 0) flash.delete(n); else flash.set(n, t - dt * 1.2); } if (dirty) { dirty = false; draw(); }
     },
   };
-  const fit = () => Math.min(w || 700, h || 500) / 8900, scale = () => Math.max(0.55, Math.min(1.1, Math.min(w || 700, h || 500) / 560));
+  const fit = () => Math.min(w || 700, h || 500) / 8300, scale = () => Math.max(0.55, Math.min(1.1, Math.min(w || 700, h || 500) / 560));
   function nearest(x, y, reach) { let best = null, much = reach / cam.z; for (const n of nodes) { const d = Math.hypot(n.x - x, n.y - y) - n.r; if (d < much) { much = d; best = n; } } return best; }
   const world = (e) => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left - w / 2) / cam.z + cam.x, (e.clientY - r.top - h / 2) / cam.z + cam.y]; };
-  const LOOK = { root: 0, body: 0, disc: 0, group: 0.085, path: 0.13, ability: 0.5 };
+  const taken = [], LOOK = { root: 0, body: 0, disc: 0, group: 0.085, path: 0.13, ability: 0.5 };
   function draw() {
     const z = cam.z, X = w / 2 - cam.x * z, Y = h / 2 - cam.y * z, inside = (n, more = 60) => { const x = n.x * z + X, y = n.y * z + Y, r = n.r * z + more; return x > -r && y > -r && x < w + r && y < h + r; }; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = 'round';
     const pale = (n) => found && !found.all.has(n);
     // what leads where
     for (const pass of [0, 1]) for (const n of nodes) {
       if (!n.up || +!!(lit(n) && (n.up.kind !== 'ability' || lit(n.up))) !== pass || (!inside(n, 400) && !inside(n.up, 400))) continue; const u = n.up, c = tint(n.hue), x0 = u.x * z + X, y0 = u.y * z + Y, x1 = n.x * z + X, y1 = n.y * z + Y; g.beginPath(); g.moveTo(x0, y0);
-      if (n.kind === 'ability') g.lineTo(x1, y1); else { const m = (Math.hypot(u.x, u.y) + Math.hypot(n.x, n.y)) / 2, a = u.kind === 'root' ? n.a : u.a; g.bezierCurveTo(Math.cos(a) * m * z + X, Math.sin(a) * m * z + Y, Math.cos(n.a) * m * z + X, Math.sin(n.a) * m * z + Y, x1, y1); }
-      g.strokeStyle = pass ? c.fill : n.open ? c.line : '#2f3d36'; g.globalAlpha = found ? 0.25 : 1; g.lineWidth = Math.max(pass ? 1.6 : 0.7, { body: 26, disc: 18, group: 13, path: 9, ability: 5 }[n.kind] * z * (pass ? 1.5 : 1)); g.stroke();
+      if (n.far) continue; if (n.kind === 'ability') g.lineTo(x1, y1); else { const m = (Math.hypot(u.x, u.y) + Math.hypot(n.x, n.y)) / 2, a = u.kind === 'root' ? n.a : u.a; g.bezierCurveTo(Math.cos(a) * m * z + X, Math.sin(a) * m * z + Y, Math.cos(n.a) * m * z + X, Math.sin(n.a) * m * z + Y, x1, y1); }
+      g.strokeStyle = pass ? c.fill : n.open ? c.line : '#2f3d36'; g.globalAlpha = found ? 0.25 : 1; g.lineWidth = Math.max(pass ? 1.6 : 0.7, Math.min(7, { body: 26, disc: 18, group: 13, path: 9, ability: 5 }[n.kind] * z * (pass ? 1.5 : 1))); g.stroke();
     }
+    for (const n of nodes) if (n.far && inside(n)) { const u = n.up, k = lit(n); g.beginPath(); g.setLineDash([3, 7]); g.moveTo(u.x * z + X, u.y * z + Y); g.globalAlpha = found ? 0.15 : 0.45; g.strokeStyle = k ? tint(n.hue).fill : '#3c4d44'; g.lineWidth = 1.5; if (z > 0.4) { const a0 = n.a, b = n.in.small < 1 ? 0.3 : 1, q = [RING[4] + 660 * (b < 1 ? 0.62 : 1), RING[4] + 780 * (b < 1 ? 0.62 : 1)]; g.beginPath(); g.moveTo(Math.cos(a0) * q[0] * z + X, Math.sin(a0) * q[0] * z + Y); g.lineTo(n.x * z + X, n.y * z + Y); g.stroke(); } g.setLineDash([]); g.globalAlpha = 1; }
     for (const n of nodes) if (inside(n)) dot(n, n.x * z + X, n.y * z + Y, z, pale(n)); g.globalAlpha = 1;
     // names, the big ones last
-    g.textAlign = 'center'; g.lineJoin = 'round'; for (let i = nodes.length - 1; i >= 0; i--) { const n = nodes[i]; if (z < LOOK[n.kind] && n !== pick && n !== over && !(found?.all.has(n) && z > 0.25)) continue; if (n.kind !== 'ability' && !n.open && z < 0.2 && n !== pick && n !== over) continue; if (!inside(n)) continue; name(n, n.x * z + X, n.y * z + Y, z, pale(n) && n !== pick && n !== over); }
+    taken.length = 0; g.textAlign = 'center'; g.lineJoin = 'round'; const order = []; for (let i = nodes.length - 1; i >= 0; i--) { const n = nodes[i]; if (z < LOOK[n.kind] && n !== pick && n !== over && !(found?.all.has(n) && z > 0.25)) continue; if (n.kind !== 'ability' && !n.open && z < 0.2 && n !== pick && n !== over) continue; if (n.kind === 'ability' && n.in.small < 1 && z < 1.15 && n !== pick && n !== over) continue; if (inside(n)) order.push(n); }
+    const first = (n) => (n === pick ? 0 : n === over ? 1 : found?.all.has(n) ? 2 : { root: 3, body: 4, disc: 5, group: 6, path: 7, ability: 8 }[n.kind]); order.sort((a, b) => first(a) - first(b)); for (const n of order) name(n, n.x * z + X, n.y * z + Y, z, pale(n) && n !== pick && n !== over);
     if (steered) { g.beginPath(); g.arc(w / 2, h / 2, 5, 0, TAU); g.fillStyle = '#ffffffb0'; g.fill(); }
   }
   function dot(n, x, y, z, pale) {
@@ -92,14 +97,20 @@ export function createWeb({ input, onPick, onUse }) {
   }
   function name(n, x, y, z, pale) {
     const big = n.kind !== 'ability', size = big ? Math.max({ root: 17, body: 20, disc: 16, group: 13, path: 13.5 }[n.kind], Math.min(30, n.r * z * 0.34)) : 13.5, r = Math.max(big ? 4 : 1.6, n.r * z), s = big ? 0 : shown.get(n.id), lines = big ? [n.id === 'start' ? 'Start' : n.name] : n.lines; g.globalAlpha = pale ? 0.2 : 1; g.font = big ? `600 ${size}px "Grenze Gotisch", "Alegreya Sans", serif` : `700 ${size}px "Alegreya Sans", sans-serif`; g.lineWidth = 4; g.strokeStyle = '#131b17'; g.fillStyle = big ? (n.open ? '#f1f4ec' : '#7d9186') : ['#7d9186', '#c4d0c6', '#f1f4ec', tint(n.hue).ink][s];
+    const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 2, box = [x - half, y + r, x + half, y + r + 4 + lines.length * size]; if (n !== pick && taken.some((q) => q[0] < box[2] && q[2] > box[0] && q[1] < box[3] && q[3] > box[1])) return; taken.push(box);
     lines.forEach((l, i) => { const b = y + r + size * 0.95 + 3 + i * size * 0.98; g.strokeText(l, x, b); g.fillText(l, x, b); });
   }
   // ---- Mouse and fingers
-  el.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = world(e), z = clamp(to.z * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0022)), k = to.z / z; to.x = x + (to.x - x) * k; to.y = y + (to.y - y) * k; to.z = z; dirty = true; }, { passive: false });
-  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) moved = 0; pinch = 0; });
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault(); const r = el.getBoundingClientRect(), sx = e.clientX - r.left - w / 2, sy = e.clientY - r.top - h / 2, d = e.deltaY * [1, 36, 400][e.deltaMode], x = to.x + sx / to.z, y = to.y + sy / to.z; // what is under the mouse stays under it
+    to.z *= Math.exp(-Math.max(-140, Math.min(140, d)) * 0.0022); keep(); to.x = x - sx / to.z; to.y = y - sy / to.z; keep();
+  }, { passive: false });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); if (e.isPrimary) fingers.clear(); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) moved = 0; pinch = 0; });
+  el.addEventListener('lostpointercapture', (e) => { fingers.delete(e.pointerId); pinch = 0; });
   el.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId); if (!f) { if (e.pointerType === 'mouse') { const n = nearest(...world(e), 8); if (n !== over) { over = n; el.style.cursor = n ? 'pointer' : ''; dirty = true; } } return; } const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-    if (moved > 5) { const k = 1 / fingers.size / cam.z; to.x -= dx * k; to.y -= dy * k; cam.x -= dx * k; cam.y -= dy * k; dirty = true; } if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { to.z = cam.z = clamp((cam.z * d) / pinch); dirty = true; } pinch = d; }
+    if (moved > 5) { if (fingers.size === 1 && e.pointerType === 'mouse' && !e.buttons) { fingers.clear(); return; } const k = 1 / fingers.size / cam.z; to.x -= dx * k; to.y -= dy * k; cam.x -= dx * k; cam.y -= dy * k; keep(); } if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { to.z = (to.z * d) / pinch; keep(); cam.z = to.z; } pinch = d; }
   });
   const up = (e) => { if (!fingers.delete(e.pointerId) || fingers.size || moved > 5 || e.type === 'pointercancel') return; const n = nearest(...world(e), e.pointerType === 'mouse' ? 8 : 22); if (!n) return; const again = n === pick; web.look(n.id, !again || n.kind !== 'ability'); if (again) onUse(n, 'click'); };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', () => { if (over) { over = null; dirty = true; } });
