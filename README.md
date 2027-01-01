@@ -12,6 +12,7 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 - **Dungeons.** Each dungeon has a lair that opens once its guards have fallen, with a boss and a chest inside.
 - **The town.** A smith, a trader, a hatter, a crier with bounties, and a steward who builds things for everyone in that world.
 - **The world.** The valley from Perimeter is the heart of every world, just as it was: seven regions, its villages, its caverns and the Sunken Tomb. Round it lies as much land again, made from the seed, with six more dungeons, three villages and ruins. Foes get stronger further away from town.
+- **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 966 abilities on one map and each can be read, learned or not. The codex has a page for each of the 24 foes, which fills in once you have beaten one.
 - **Friends.** Ask someone by their player name. Once they accept, you can visit their worlds through the Worldglass in town, even while they are away. Your hero, XP and gear come with you. Cleared dungeons and what was built stay in that world.
 - **Signing in** takes a player name and a recovery code. There is no email. Whoever loses the code cannot get the account back.
 - **Playing alone** needs no account and no connection. It is saved in the browser, apart from the shared worlds.

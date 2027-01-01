@@ -41,6 +41,11 @@ const LIVES = {
   icecave: ['frosthorn', 'rocky', 'hexer'], magma: ['cinderling', 'rocky', 'brute'], goldmine: ['ratling', 'raider', 'brute', 'rocky'], grotto: ['croaker', 'rocky', 'sporeling'], shrooms: ['sporeling', 'croaker', 'rocky'], crystal: ['hexer', 'gloomhoot', 'rocky'], crypt: ['restless', 'mourner', 'gloomhoot'],
 };
 const LAIR = { icecave: 'icelair', magma: 'firelair', goldmine: 'goldlair', grotto: 'grottolair', shrooms: 'shroomlair', crystal: 'crystallair', crypt: 'cryptlair' };
+/** Where a foe lives: { wild: biomes, caves: kinds of dungeon }. */
+export function homesOf(id) {
+  const wild = [], caves = []; for (const [b, list] of Object.entries(LIVES)) if (list.includes(id) || LAIR[b] === id) (LAIR[b] ? caves : wild).push(b);
+  return id === 'rockgiant' ? { wild: Object.keys(LIVES).filter((b) => !LAIR[b]), caves } : { wild, caves };
+}
 export const bossOf = (kind) => FOES[LAIR[kind]];
 
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

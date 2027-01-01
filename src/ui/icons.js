@@ -192,3 +192,5 @@ const LINES = {
 const drawn = (name, how) => { const l = LINES[how], path = PATHS[name] || PATHS['k.use']; if (!l) return icon(name); const mark = (x, y) => `<path transform="translate(${x} ${y}) scale(${l[0]})" d="${path}"/>`; return `<svg class="icon" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${how === 'wall' ? mark(-20, 170) + mark(148, 110) + mark(316, 170) : mark(l[1], l[2])}<path d="${l[3]}" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
 /** The icon of an ability: m is its move, or nothing for one that is always on. */
 export const moveIcon = (id, m) => (id === 'dive' ? icon('mag.storm') : drawn(id.split('.').slice(0, 2).join('.'), m?.do));
+/** The same as lines and places, for drawing on a canvas: [scale, x, y, line], or nothing. */
+export const moveLines = (m) => LINES[m?.do];

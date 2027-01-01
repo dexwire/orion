@@ -1,3 +1,4 @@
+import { GROUPS, TOTAL, pageOf } from '../src/ui/codex.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -59,10 +60,15 @@ test('a foe that falls gives XP to everyone who fought it, once', () => {
   const id = `${world}/land/p1.0`, foe = db.foes.get(id); assert.equal(foe.keeper, a.account); assert.equal(foe.level, 4); assert.ok(foe.hp > 46);
   b.go('steer', { list: [['p1.0', '[9,9,9]']] }); assert.equal(db.foes.get(id).state, '[1,0,1]');
   b.go('hit', { list: [['p1.0', 10]] }); a.go('hit', { list: [['p1.0', 3000]] }); a.go('hit', { list: [['p1.0', 3000]] });
-  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 5); assert.ok(h.gold > 25); }
+  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 5); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
   a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.ok(db.foes.get(id).dead > 0, 'it stays down for a while');
   clock.now += 6 * 60e3; for (const p of [a, b]) p.go('move', { s: '[0,0,0,0]', hp: 100, most: 100 });
   b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.equal(db.foes.get(id).dead, 0); assert.equal(db.foes.get(id).keeper, b.account);
+});
+
+test('the codex has a full page for every foe', () => {
+  assert.equal(GROUPS.flatMap((g) => g.list).length, TOTAL);
+  for (const f of GROUPS.flatMap((g) => g.list)) { const p = pageOf(f.id, 3); assert.ok(p.about && p.tip && p.homes.length && p.homes.every(Boolean) && p.first && p.attacks.length, f.id); assert.ok(!JSON.stringify(p.attacks).includes('undefined'), f.id); }
 });
 
 test('XP buys moves and abilities in order, and can be taken back', () => {

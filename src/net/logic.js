@@ -79,7 +79,7 @@ function reward(ctx, account, zone, gain, from) {
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   if (gain.item) pack(hero, gain.item);
   if (gain.foe) {
-    hero.kills++; hero.best = Math.max(hero.best, gain.level);
+    hero.kills++; (hero.slain ??= {})[gain.foe] = (hero.slain[gain.foe] ?? 0) + 1; hero.best = Math.max(hero.best, gain.level);
     const b = hero.bounty;
     if (b && b.have < b.need && b.world === actor.world && (b.kind === gain.foe || (b.kind === 'boss' && gain.boss && zone.endsWith(`/${b.zone}`)))) b.have++;
   }
