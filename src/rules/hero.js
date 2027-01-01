@@ -17,7 +17,7 @@ export function modern(hero) {
 }
 export const readHero = (text) => modern(JSON.parse(text));
 
-/** Nobody starts with a weapon, or with anything nicer to wear than an old sack. */
+/** Nobody starts with a weapon, or with anything nicer to wear than old shorts. */
 export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, bounty: null, kills: 0 });
 
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
@@ -113,3 +113,8 @@ export function itemLines(item) {
   return [...lines, ...statLine(item.stats)];
 }
 export const openPaths = (paths) => paths.filter(workable);
+
+/** Everyone starts out tiny, and grows with every bit of health they gain: 100 is where all begin. */
+export const growthOf = (health) => 0.66 + 0.84 * (1 - Math.exp(-Math.max(0, (health || 100) - 100) / 330));
+/** How a hero looks on a pedestal: as large as they are in the world. */
+export const sizedLook = (hero, look = hero.look) => ({ ...look, health: derive(hero).hp });

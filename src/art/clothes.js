@@ -5,8 +5,8 @@ import { mix, noise, smooth } from './noise.js';
 import { Clay } from './sculpt.js';
 import { pouch } from './heroes.js';
 
-/** Everything one can wear, and what it is called. The sack is what everyone starts with. */
-export const OUTFITS = { sack: 'Old sack', tunic: 'Tunic', vest: 'Open vest', straps: 'Furs and kilt', coat: 'Long coat', robe: 'Robe', plate: 'Breastplate', royal: 'Royal robe' };
+/** Everything one can wear, and what it is called. The shorts are what everyone starts with. */
+export const OUTFITS = { sack: 'Old shorts', tunic: 'Tunic', vest: 'Open vest', straps: 'Furs and kilt', coat: 'Long coat', robe: 'Robe', plate: 'Breastplate', royal: 'Royal robe' };
 
 const DARK = '#432a1c', BRASS = '#d9a441', IRON = '#9aa3b0';
 const to = (hex) => { const c = new THREE.Color(hex); return (out, k) => out.lerp(c, Math.min(1, Math.max(0, k))); }, dirt = to('#4a3420'), patch = to('#5f5a3c'), thread = to('#e4d3a4'), ink = to('#1c1820');
@@ -55,23 +55,23 @@ export function clothe(clay, skin, f, wear) {
   const collar = (o, r, dip, gap = 0, lift = 0, wide = 0.01) => { const l = clay.layer({ grain: 'cloth', color: cloth, blend: 0.02, cell: 0.0125, ...o }), pts = []; for (let i = 0; i <= 18; i++) { const a = mix(gap, Math.PI * 2 - gap, i / 18), front = (Math.cos(a) + 1) / 2; pts.push([Math.sin(a) * (throat + wide), sh + 0.07 + lift - front * dip - front ** 6 * dip * 0.6 + (1 - front) * 0.012, 0.012 - Math.cos(a) * (throat + wide + front ** 3 * dip * 0.5)]); } l.limb('chest', pts, pts.map(() => r), { per: 1 }); return l; };
   const bracer = (color = '#6b4329') => { const l = clay.layer({ color, top: mixed(color, '#c89a68', 0.3), grain: 'leather', blend: 0.01, edge: 0.008 }).limb('foreR', [along(E, W, 0.34, 0.032), along(E, W, 0.9, 0.008)], [0.06 * a1 + 0.004, 0.046 * a1 + 0.003], { mirror: true, flat: 1 }); cuffAt(trim(), E, W, 0.36, 0.061 * a1 + 0.002, 0.0095); cuffAt(trim(), E, W, 0.9, 0.046 * a1 + 0.002, 0.009); return l; };
   const belted = (y, r, color = '#4a2d1d') => clay.layer({ color, top: mixed(color, '#b88858', 0.28), grain: 'leather', blend: 0.01, edge: 0.008, cell: 0.0125 }).drape([[y + 0.034, r, r * 0.93], [y - 0.034, r + 0.004, r * 0.93 + 0.004]], { bones: () => [['hips', 1]], thick: 0.016, z: dz });
-  /** Old sacking with holes for the head and arms, held in by a bit of rope. Everyone starts in this, and it cannot be dyed. */
-  function sack() {
-    const sleeve = along(S, E, 0.34, 0), u = [E[0] - S[0], E[1] - S[1]], n = Math.hypot(...u), past = (q, y) => ((Math.abs(q) - sleeve[0]) * u[0] + (y - sleeve[1]) * u[1]) / n, torn = (q, y, z) => noise(q * 34 + 20, y * 34, z * 34 + 20) * 0.022;
-    const burlap = (q, nn, c) => {
-      const stain = smooth(0.52, 0.72, noise(q.x * 9 + 30, q.y * 7, q.z * 9 + 30)); dirt(c, stain * 0.32);
-      for (const [px, py, r, front] of [[-0.45, 0.68, 0.05, -1], [0.5, 0.2, 0.044, -1], [0.3, 0.55, 0.055, 1]]) { // patches, sewn on with big stitches
-        if (nn.z * front < 0.15) continue; const dx = q.x - px * sw, dy = q.y - mix(hips, sh, py), d = Math.max(Math.abs(dx * 0.96 + dy * 0.28), Math.abs(dy * 0.96 - dx * 0.28)) - r;
+  /** Plain old shorts, patched and frayed, held up by a bit of rope. Everyone starts in these, and they cannot be dyed. */
+  function shorts() {
+    const end = L * 0.56, ragged = (q, z) => noise(q * 40 + 20, 3, z * 40 + 20) * 0.026;
+    const worn = (q, nn, c) => {
+      dirt(c, smooth(0.52, 0.72, noise(q.x * 9 + 30, q.y * 7, q.z * 9 + 30)) * 0.3); dirt(c, smooth(end + 0.045, end, q.y) * 0.35);
+      for (const [px, py, r, front] of [[lx + 0.02, mix(end, hips, 0.5), 0.036, -1], [-lx, mix(end, hips, 0.62), 0.04, 1]]) { // patches, sewn on with big stitches
+        if (nn.z * front < 0.15) continue; const dx = q.x - px, dy = q.y - py, d = Math.max(Math.abs(dx * 0.96 + dy * 0.28), Math.abs(dy * 0.96 - dx * 0.28)) - r;
         if (d < 0) patch(c, 0.8); if (Math.abs(d + 0.008) < 0.0045 && Math.sin((Math.abs(dx) > Math.abs(dy) ? dy : dx) * 320) > -0.1) thread(c, 0.85); else if (Math.abs(d) < 0.005) dirt(c, 0.6);
       }
-    }, look = { color: '#86663f', top: '#a3835a', grain: 'linen', paint: burlap };
-    clay.layer({ ...look, blend: 0.06, edge: 0.01, inside: (q, y, z) => Math.max(bare(q, y, z, 0.05) + torn(q, y, z) * 0.5, waist - 0.05 - y, Math.abs(q) > S[0] * 0.8 ? past(q, y) + torn(q, y, z) : -1) }).over(skin, 0.03, bareOf(skin, true));
-    skirt([[waist, 0.166 * t + 0.016, 0.154 * t + 0.016], [hips - 0.05, 0.204 * t + 0.014, 0.196 * t + 0.014], [L * 0.5, 0.232 * t + 0.02, 0.226 * t + 0.022]], { folds: 6, deep: 0.026, border: 0, look, hem: (a) => 0.02 + 0.016 * Math.sin(a * 7 + 1) + 0.013 * Math.abs(Math.sin(a * 13 + 0.4)) });
-    const rope = clay.layer({ color: '#b89c68', top: '#d8c090', grain: 'linen', blend: 0.004, cell: 0.0098 }), R = 0.168 * t + 0.03, y0 = hips + 0.06, round = (k) => loop((a) => [Math.sin(a) * (R + Math.cos(a * 20 + k) * 0.008), y0 + Math.sin(a * 20 + k) * 0.009, 0.004 + dz - Math.cos(a) * (R * 0.94 + Math.cos(a * 20 + k) * 0.008)], 60);
-    for (const k of [0, Math.PI]) { const pts = round(k); rope.limb('hips', pts, pts.map(() => 0.0115), { per: 1 }); }
-    const fz = 0.004 + dz - R * 0.94 - 0.012; rope.blob('hips', [0.03, y0, fz], [0.024, 0.02, 0.018]).limb('hips', [[0.03, y0, fz - 0.004], [0.045, y0 - 0.07, fz - 0.02], [0.04, y0 - 0.15, fz - 0.03]], [0.012, 0.012, 0.017]).limb('hips', [[0.025, y0, fz - 0.004], [0.005, y0 - 0.05, fz - 0.018], [0.0, y0 - 0.1, fz - 0.024]], [0.011, 0.011, 0.016]);
+    };
+    clay.layer({ color: '#86663f', top: '#a3835a', grain: 'linen', paint: worn, blend: 0.035, edge: 0.01, inside: (q, y, z) => Math.max(y - waist + 0.004, end + ragged(q, z) - y) })
+      .blob('hips', [0, hips + 0.005, 0.004 + dz], [0.162 * t, 0.135, 0.152 * t]).limb(['hips', 'legR', 'legR'], [[lx * 0.72, hips, 0], [lx, L * 0.82, -0.002], [lx + 0.014, end - 0.05, -0.02]], [0.104 * l1, 0.109 * l1, 0.106 * l1], { mirror: true });
+    const rope = clay.layer({ color: '#b89c68', top: '#d8c090', grain: 'linen', blend: 0.004, cell: 0.0098 }), R = 0.148 * t + 0.006, y0 = waist - 0.022, round = (k) => loop((a) => [Math.sin(a) * (R + Math.cos(a * 20 + k) * 0.006), y0 + Math.sin(a * 20 + k) * 0.007, 0.004 + dz - Math.cos(a) * (R * 0.94 + Math.cos(a * 20 + k) * 0.006)], 60);
+    for (const k of [0, Math.PI]) { const pts = round(k); rope.limb('hips', pts, pts.map(() => 0.0092), { per: 1 }); }
+    const fz = 0.004 + dz - R * 0.94 - 0.01; rope.blob('hips', [0.02, y0, fz], [0.02, 0.016, 0.014]).limb('hips', [[0.02, y0, fz - 0.004], [0.033, y0 - 0.055, fz - 0.012], [0.03, y0 - 0.115, fz - 0.016]], [0.0095, 0.0095, 0.013]).limb('hips', [[0.016, y0, fz - 0.004], [-0.002, y0 - 0.04, fz - 0.01], [-0.006, y0 - 0.08, fz - 0.014]], [0.009, 0.009, 0.012]);
   }
-  if (wear === 'sack') return sack();
+  if (wear === 'sack') return shorts();
   const trousers = clay.layer({ color: '#5a4740', top: '#6f5950', grain: 'leather', blend: 0.05, inside: (q, y) => Math.max(y - waist, cuffed - y) })
     .blob('hips', [0, hips, 0], [0.158 * t, 0.12, 0.146 * t]).limb(['hips', 'legR', 'legR', 'shinR'], [[lx * 0.72, hips, 0], [lx, L * 0.86, 0], [lx + 0.012, L * 0.52 + 0.03, -0.033], [lx + 0.012, L * 0.3, -0.01]], [0.096, 0.103, 0.088, 0.085].map((v) => v * l1), { mirror: true });
   if (short) trousers.limb('shinR', loop((a) => [x - 0.002 + Math.sin(a) * 0.087 * l1, cuffed + 0.012, -0.026 - Math.cos(a) * 0.087 * l1], 14), 0.016, { per: 1, mirror: true, blend: 0.012, color: '#8a6a48' });
@@ -137,7 +137,7 @@ export function clothe(clay, skin, f, wear) {
 }
 
 /** What is buckled and hung over them: { chest, hips, arm }, each a kit. */
-export function trappings(wear, skin, { S, hips, sh, sw, t, a1, dz = 0 }) {
+export function trappings(wear, skin, { S, hips, sh, sw, t, a1, dz = 0, front: bulk = 0.158 * t + 0.054 }) {
   const chest = new Kit(), hipKit = new Kit(), arm = new Kit(), waist = hips + 0.05, wide = 0.167 * t + 0.012;
   if (wear === 'sack' || !wear) return { chest, hips: hipKit, arm: null };
   const front = dz - (0.166 * t + 0.02) * 0.93 - 0.018;
@@ -154,8 +154,8 @@ export function trappings(wear, skin, { S, hips, sh, sw, t, a1, dz = 0 }) {
   if (wear === 'plate') {
     for (let i = 0; i < 3; i++) arm.add(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), i % 2 ? '#8792a3' : IRON, { at: [S[0] + 0.02 + i * 0.032, sh + 0.012 - i * 0.034, 0], rot: [0, 0, -0.6 - i * 0.1], scale: [(0.112 - i * 0.006) * mix(1, a1, 0.66), 0.076, (0.12 - i * 0.005) * mix(1, a1, 0.66)], finish: 'metal' });
     arm.add(ball(12, 8), BRASS, { at: [S[0] + 0.055, sh + 0.085, 0], scale: 0.018, finish: 'metal' });
-    chest.add(new THREE.SphereGeometry(1, 26, 14, 0, Math.PI, 0.25, Math.PI * 0.72), IRON, { at: [0, mix(waist, sh, 0.56), dz], rot: [0, Math.PI, 0], scale: [0.176 * t + 0.012, (sh - waist) * 0.62, 0.158 * t + 0.02], finish: 'metal' });
-    chest.add(new THREE.OctahedronGeometry(1), BRASS, { at: [0, mix(waist, sh, 0.62), dz - 0.158 * t - 0.022], scale: [0.03, 0.044, 0.014], finish: 'metal' });
+    chest.add(new THREE.SphereGeometry(1, 26, 14, 0, Math.PI, 0.25, Math.PI * 0.72), IRON, { at: [0, mix(waist, sh, 0.56), dz], rot: [0, Math.PI, 0], scale: [Math.max(0.176 * t + 0.012, sw * 0.8), (sh - waist) * 0.68, bulk], finish: 'metal' });
+    chest.add(new THREE.OctahedronGeometry(1), BRASS, { at: [0, mix(waist, sh, 0.62), dz - bulk - 0.001], scale: [0.03, 0.044, 0.014], finish: 'metal' });
   }
   return { chest, hips: hipKit, arm: wear === 'plate' ? arm : null };
 }

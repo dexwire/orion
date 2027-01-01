@@ -10,7 +10,7 @@ import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
 import { OPEN } from '../src/rules/open.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { ITEMS, UNDYED, findOf } from '../src/rules/goods.js';
-import { canLearn, derive, fitting, learn, newHero, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
+import { canLearn, derive, fitting, growthOf, learn, newHero, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
 const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
@@ -161,4 +161,9 @@ test('heroes from before keep their moves, their clothes and their strength', ()
   const old = { ...newHero('x', { kind: 'fox' }), look: { kind: 'fox', cloth: '#123456', wings: 'bat' }, tech: ['dash', 'charge', 'glide', 'fly', 'dive'], wear: ['party'], xp: 2, earned: 80 }; delete old.items; old.gear.armor = { uid: 'a', kind: 'armor', tier: 9, rare: 0, stats: { armor: 3.15 }, name: 'Plate' };
   const h = readHero(JSON.stringify(old)), s = derive(h); assert.equal(h.tech, undefined); for (const k of ['dash', 'charge', 'chargeall', 'glide', 'fly', 'dive']) assert.ok(s[k], k); assert.ok(s.hp >= 154 && s.armor >= 3.15); assert.ok(h.items.heal > 0);
   for (const q of h.owned.map((id) => ABILITIES.get(id))) assert.ok(q && (!q.needs || h.owned.includes(q.needs.id)), q?.id); const l = fitting(h, { hat: 'party' }); assert.deepEqual([l.cloth, l.outfit ?? null, l.wings, l.hat], ['#123456', null, 'bat', 'party']); assert.equal(fitting(h, { outfit: 'royal' }).outfit ?? null, null); assert.equal(readHero(JSON.stringify(h)).wear.length, h.wear.length);
+});
+
+test('everyone starts out tiny and grows with their health, and nobody grows without end', () => {
+  const small = growthOf(derive(newHero('x', { kind: 'bull' })).hp); assert.ok(small < 0.7); let last = small;
+  for (const hp of [120, 200, 300, 500, 2000, 9000]) { const now = growthOf(hp); assert.ok(now > last && now < 1.55); last = now; }
 });

@@ -7,7 +7,7 @@ const FOES = {
   raider: { name: 'Raider', hp: 46, speed: 4.2, look: { kind: ['human', 'goblin', 'orc'], weapon: 0, cloth: ['#7a2f2a', '#5a4a3a'], hair: ['short', 'none'] }, moves: [['bite', 9, 0.5, 0.9, 2]] },
   slinger: { name: 'Slinger', hp: 32, speed: 3.8, far: 11, look: { kind: ['goblin', 'fox', 'lizard'], weapon: 2, cloth: ['#7a5a2a', '#4a5a3a'] }, moves: [['shoot', 7, 0.7, 1.3, 15, { el: 'force' }]] },
   brute: { name: 'Brute', hp: 92, speed: 3.2, look: { kind: ['orc', 'troll', 'bull'], weapon: 1, size: 3, cloth: ['#4a3a34'] }, moves: [['slam', 15, 0.9, 1.4, 3.1]] },
-  hexer: { name: 'Hexer', hp: 38, speed: 3.4, far: 10, look: { kind: ['gnome', 'elf', 'devilkin'], weapon: 3, cloth: ['#4a2a6a', '#2a2a4a'] }, moves: [['pool', 12, 1.1, 1.9, 13, { el: 'shadow', r: 2.2 }], ['shoot', 8, 0.7, 1.4, 14, { el: 'shadow' }]] },
+  hexer: { name: 'Hexer', hp: 38, speed: 3.4, far: 10, look: { kind: ['gnome', 'elf', 'goblin'], weapon: 3, cloth: ['#4a2a6a', '#2a2a4a'] }, moves: [['pool', 12, 1.1, 1.9, 13, { el: 'shadow', r: 2.2 }], ['shoot', 8, 0.7, 1.4, 14, { el: 'shadow' }]] },
   // beasts that walk upright
   wolfkin: { name: 'Wolfkin', hp: 42, speed: 5.4, look: { kind: ['wolf'], weapon: 0, cloth: ['#5a4a3a'] }, moves: [['bite', 8, 0.42, 0.7, 2], ['leap', 11, 0.6, 1.4, 8, { r: 2 }]] },
   bearkin: { name: 'Bearkin', hp: 105, speed: 3.6, look: { kind: ['bear'], weapon: 1, size: 3, cloth: ['#3a4a3a'] }, moves: [['bite', 14, 0.6, 1, 2.4], ['slam', 18, 1, 1.6, 3.2]] },
@@ -16,7 +16,7 @@ const FOES = {
   sporeling: { name: 'Sporeling', hp: 44, speed: 3, look: { kind: ['mushroom'], weapon: 3, cloth: ['#6a5a7a', '#3a6a5a'], hairColor: ['#8a4ab0', '#2f8a8a', '#b84a8a'] }, moves: [['pool', 11, 1, 1.5, 11, { el: 'poison', r: 2.6 }], ['bite', 7, 0.5, 0.9, 1.9]] },
   sandscale: { name: 'Sandscale', hp: 54, speed: 4.6, look: { kind: ['lizard', 'dragonkin'], weapon: 0, skin: ['#c89a4a', '#b5703c'], cloth: ['#8a3a2a'] }, moves: [['bite', 10, 0.45, 0.8, 2.1], ['charge', 13, 0.8, 1.5, 9]] },
   frosthorn: { name: 'Frosthorn', hp: 66, speed: 4, look: { kind: ['goat', 'bull'], weapon: 1, skin: ['#d8e0ea', '#8a94a8'], cloth: ['#3a5a7a'] }, moves: [['charge', 15, 0.85, 1.4, 10], ['bite', 11, 0.55, 0.9, 2.2]] },
-  cinderling: { name: 'Cinderling', hp: 48, speed: 4.4, look: { kind: ['devilkin'], weapon: 3, skin: ['#8a1f16', '#4a2020'], cloth: ['#2a2226'] }, moves: [['shoot', 9, 0.6, 1.2, 15, { el: 'fire', n: 2 }], ['pool', 14, 1, 1.6, 12, { el: 'fire', r: 2.3 }]] },
+  cinderling: { name: 'Cinderling', hp: 48, speed: 4.4, look: { kind: ['kobold'], weapon: 3, skin: ['#8a1f16', '#4a2020'], cloth: ['#2a2226'] }, moves: [['shoot', 9, 0.6, 1.2, 15, { el: 'fire', n: 2 }], ['pool', 14, 1, 1.6, 12, { el: 'fire', r: 2.3 }]] },
   restless: { name: 'Restless knight', hp: 58, speed: 3.2, look: { kind: ['human', 'elf', 'dwarf'], weapon: [0, 1], skin: ['#9ab8b0', '#8a9ab8'], eye: '#7affd8', cloth: ['#2f3a44', '#3a3444'], hair: ['none', 'long'], hairColor: '#d8e0e0' }, moves: [['bite', 11, 0.6, 1, 2.2]] },
   mourner: { name: 'Mourner', hp: 40, speed: 3, far: 10, look: { kind: ['raven'], weapon: 3, cloth: ['#241f2c'] }, moves: [['shoot', 8, 0.7, 1.2, 14, { el: 'shadow', n: 3 }], ['pool', 13, 1.1, 1.8, 12, { el: 'shadow', r: 2.4 }]] },
   gloomhoot: { name: 'Gloomhoot', hp: 70, speed: 3.8, look: { kind: ['owl'], weapon: 1, skin: ['#4a3a3a', '#5a6478'] }, moves: [['slam', 14, 0.8, 1.3, 3], ['leap', 13, 0.7, 1.5, 9, { r: 2.6 }]] },

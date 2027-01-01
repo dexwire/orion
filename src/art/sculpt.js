@@ -6,7 +6,7 @@ import { DETAILED } from './look.js';
 import { surfaced, surfaceOf } from './surface.js';
 
 /** What a surface is made of. The pattern comes from surface.js, or in the plain look from the material below. */
-export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4, linen: 5, gold: 6, steel: 7 };
+export const GRAIN = { skin: 0, scales: 1, cloth: 2, leather: 3, hair: 4, linen: 5, gold: 6, steel: 7, bark: 8 };
 
 const len = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z); // much faster than Math.hypot
 /** Joins two shapes with a soft fillet of about k. */
@@ -209,7 +209,7 @@ export class Clay {
     const within = (b, x, y, z) => Math.max(b[0] - x, x - b[1], b[2] - y, y - b[3], b[4] - z, z - b[5]), all = { points: [], index: [], cells: [] };
     const add = ({ points, index }, cell) => { const start = all.points.length / 3; for (const v of points) all.points.push(v); for (const i of index) all.index.push(i + start); for (let i = 0; i < points.length; i += 3) all.cells.push(cell); };
     const cell = layer.cell ?? this.cell;
-    add(this.#grid(layer, cell, null, layer.fine.length ? (x, y, z) => { let d = -9; for (const f of layer.fine) d = Math.max(d, -within(f.box, x, y, z)); return d - 0.02; } : null), cell);
+    add(this.#grid(layer, cell, null, layer.fine.length ? (x, y, z) => { let d = -9; for (const f of layer.fine) d = Math.max(d, -within(f.box, x, y, z)); return d - 0.034; } : null), cell);
     for (const f of layer.fine) add(this.#grid(layer, f.cell, f.box, (x, y, z) => within(f.box, x, y, z) - 0.006), f.cell);
     return all;
   }
@@ -457,7 +457,7 @@ export const DRESSED = {
 };
 
 /** The surface that belongs to each kind of grain. An owl has feathers for hair. */
-const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur', linen: 'cloth', gold: 'engraved', steel: 'steel' };
+const MADE_OF = { skin: 'skin', scales: 'scales', cloth: 'cloth', leather: 'leather', hair: 'fur', linen: 'cloth', gold: 'engraved', steel: 'steel', bark: 'bark' };
 /** Adds to a sculpted body what surface.js needs. It lies on the body as it stands at rest, and moves with it. */
 export function clad(geometry, { hair = 'fur' } = {}) {
   if (!DETAILED) return geometry;

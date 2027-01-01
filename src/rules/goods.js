@@ -2,7 +2,7 @@
 
 /** The first one is free: everyone starts in it. */
 export const OUTFITS = [
-  { id: 'sack', name: 'Old sack', price: 0, text: 'Two holes for your arms, and a bit of rope.' },
+  { id: 'sack', name: 'Old shorts', price: 0, text: 'More patch than cloth, held up by a bit of rope.' },
   { id: 'tunic', name: 'Tunic', price: 60, text: 'Plain, clean and comfortable.' },
   { id: 'vest', name: 'Open vest', price: 80, text: 'For those who do not feel the cold.' },
   { id: 'straps', name: 'Furs and kilt', price: 100, text: 'Worn in the far north, mostly to look good there.' },

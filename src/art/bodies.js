@@ -102,7 +102,7 @@ export const loadBodies = (names) => Promise.all(names.map((name) => {
 export const made = {};
 
 export function bodyOf(name, clay) {
-  if (!made[name]) { made[name] = clad(ready[name] ?? clay.build(), { hair: /^(Sledge|raven|tails feathers|hair crest)/.test(name) ? 'feather' : 'fur' }); delete ready[name]; }
+  if (!made[name]) { made[name] = clad(ready[name] ?? clay.build(), { hair: /^(Sledge|raven|owl|tails feathers|hair crest)/.test(name) ? 'feather' : 'fur' }); delete ready[name]; }
   return made[name];
 }
 
@@ -122,5 +122,5 @@ export function dressedOf(name, wear, clay, base) {
   const thin = parts.thin ?? ((g) => g), skin = ready[name] ?? (parts.skins[name] ??= thin(clay.build(0, base)));
   let clothes = ready[key]; if (!clothes) { clothes = thin(clay.build(base), 0.32); clothes.userData.veil = clay.veil(skin, base); parts.clothes[key] = clothes; }
   const g = joined(skin, clothes, clothes.userData.veil); delete ready[key];
-  return (made[key] = clad(g, { hair: /^(Sledge|raven)/.test(name) ? 'feather' : 'fur' }));
+  return (made[key] = clad(g, { hair: /^(raven|owl)/.test(name) ? 'feather' : 'fur' }));
 }
