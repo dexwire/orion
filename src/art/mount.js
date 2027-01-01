@@ -83,12 +83,14 @@ export function createMount(color = '#8a5a34') {
   const face = new Kit(); face.add(ball(18, 12), '#1a100a', { at: [0.079, 1.7, -1.056], scale: [0.0215, 0.021, 0.0235], finish: 'gloss', mirror: true }).add(ball(8, 6), '#ffffff', { at: [0.098, 1.707, -1.066], scale: 0.0036, finish: 'gloss', mirror: true }); fixed.push(fix(face, 'head'));
   const gear = new Kit(); gear.add(limb([[0.285, 1.06, -0.02], [0.315, 0.92, -0.03], [0.325, 0.82, -0.04]], [0.014, 0.011, 0.011], 8), '#3a2418', { finish: 'leather', mirror: true }).add(ring(0.045, 0.008), '#d9a441', { at: [0.326, 0.775, -0.04], rot: [0, 0, 0], scale: [0.9, 1.1, 1], finish: 'metal', mirror: true }); fixed.push(fix(gear, 'trunk'));
   const legs = [['foreR', 'kneeR', 'toeR'], ['foreL', 'kneeL', 'toeL'], ['hindR', 'hockR', 'heelR'], ['hindL', 'hockL', 'heelL']].map((n) => n.map((q) => bones[q]));
-  let t = 0, go = 0, run = 0, air = 0, idle = 0;
+  let t = 0, hooves = 0, go = 0, run = 0, air = 0, idle = 0;
   return {
-    root,
+    root, get hooves() { return hooves; },
     pose(speed, dt, grounded = true) {
-      const k = Math.min(1, dt * 7); go += (Math.min(1, speed / 3) - go) * k; run += (smooth(5, 8.5, speed) - run) * k; air += ((grounded ? 0 : 1) - air) * Math.min(1, dt * 9); t = (t + dt * (0.35 + speed * mix(0.24, 0.155, run)) * (go > 0.02 ? 1 : 0)) % 1; idle += dt;
+      const k = Math.min(1, dt * 7), was = t; go += (Math.min(1, speed / 3) - go) * k; run += (smooth(5, 8.5, speed) - run) * k; air += ((grounded ? 0 : 1) - air) * Math.min(1, dt * 9); t = (t + dt * (0.35 + speed * mix(0.24, 0.155, run)) * (go > 0.02 ? 1 : 0)) % 1; idle += dt;
       const on = go * (1 - air);
+      // Hooves that come down, for their sound. In a trot two do so as one.
+      if (on > 0.4 && legs.some((_, i) => { const down = (((0.25 - mix(TROT[i], GALLOP[i], run)) % 1) + 1) % 1; return was <= t ? down > was && down <= t : down > was || down <= t; })) hooves++;
       legs.forEach(([top, mid, low], i) => {
         const hind = i > 1, a = (t + mix(TROT[i], GALLOP[i], run)) * TAU, s = Math.sin(a), up = Math.max(0, Math.cos(a)), reach = mix(0.42, 0.78, run);
         // Forward through the air with the joints bent, back along the ground with them straight

@@ -225,7 +225,7 @@ export function createRig(index, color, model) {
   // Arms and legs that swing: see gait.js
   const TURN = Math.PI * 2, moves = { ahead: 0, down: 0, toe: 0, load: 0, arm: 0, elbow: 0 }, upperArm = V(), lowerArm = V(), elbows = V(), legSize = legs[0].length;
   const splay = ['x', 'lx'].map((k, i) => clamp((Math.abs(poses.idle[N[k]]) - Math.abs(clay.bones[i ? 'armL' : 'armR'].at[0])) / arms[i].length, 0.06, 0.34));
-  let walk = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
+  let walk = 0, lastSide = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
   let talk = 0, low = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
@@ -330,9 +330,11 @@ export function createRig(index, color, model) {
       heading = ease(heading, moving ? clamp(Math.atan2(motion.aside * (backwards ? -1 : 1), Math.abs(motion.ahead)), -1.2, 1.2) : 0, dt, 9);
       const pace = clamp(Math.abs(gait) / 7, 0, 1);
       const shuffle = clamp(Math.abs(motion.turn) / 2.8, 0, 1) * (1 - pace) * 0.45; // small steps while turning on the spot
-      const quick = Math.abs(gait), run = runShare(quick / Math.max(1, (size * legSize) / 0.6) ** 0.5), reach = Math.max(amplitude(quick, size * legSize, run), 0);
-      walk += ((backwards ? -1 : 1) * cadence(quick, size * legSize) + shuffle * 1.7) * TURN * dt;
+      const quick = Math.abs(gait), long = size * legSize * root.scale.x, run = runShare(quick / Math.max(1, long / 0.6) ** 0.5), reach = Math.max(amplitude(quick, long, run), 0); // giants take longer steps, and fewer
+      walk += ((backwards ? -1 : 1) * cadence(quick, long) + shuffle * 1.7) * TURN * dt;
       walk %= TURN * 2;
+      // Counts the feet as they come down, for the sound of the steps
+      const side = Math.floor(walk / Math.PI); if (side !== lastSide) { lastSide = side; if (quick > 0.5 && stride > 0.4 && f.grounded) f.footfalls = (f.footfalls ?? 0) + 1; }
       stride = ease(stride, f.grounded && f.dash === 0 ? Math.max(smooth(quick / 1.1), shuffle) : 0, dt, 10);
       guard = ease(guard, f.blocking ? 1 : 0, dt, 20);
       air = ease(air, f.grounded ? 0 : 1, dt, 14);

@@ -1,5 +1,4 @@
 // Plays the sounds that sounds.js makes: how loud, from which side, and when. The tunes are Perimeter's, which make themselves up as they go.
-import { cadence } from '../art/gait.js';
 import { MUSIC_PITCH, RATE, SOUNDS, makeEcho, makeSound } from '../art/sounds.js';
 
 const FAR = 38, MOST = 34;
@@ -67,17 +66,22 @@ export function createAudio(settings) {
     const i = 16 - tune.left, step = tune.phrase.steps[i]; if (step !== null) note(voice, notes[step] + 12, 0.24 + (i % 4 ? 0 : 0.05) + Math.random() * 0.05); if (i % 4 === 0) note('low', bass[i / 4], 0.3); if (i % 4 === 2) note('string', bass[(i - 2) / 4] + 7, 0.1);
     tune.left--; tune.wait += beat * (i % 2 ? 0.94 : 1.06); if (tune.left === 0) tune.wait = rest[0] + Math.random() * (rest[1] - rest[0]);
   }
-  const feet = new WeakMap(); let settle = 0, bird = 2;
+  const feet = new WeakMap(); let settle = 0, bird = 2, crowd = 3;
   return {
     sound, set, ui: (name, pitch = 1) => sound(name, null, { spread: 0.01, wet: 0.2, pitch }),
     fight() { heat = 6; },
     /** listener: { x, y, z, look }. walkers: everyone whose steps are heard. place: { name, cave, share, fire } */
     update(dt, listener, walkers, place) {
       ear = listener; cave = place.cave; here = place.name; heat = Math.max(0, heat - dt); wake(); if (ctx.state !== 'running') return;
+      crowd = Math.min(3, crowd + dt * 9); // so many steps of others are heard in a second
       for (const f of walkers) {
-        let foot = feet.get(f); if (!foot) feet.set(f, (foot = { x: f.x, z: f.z, walked: 0, flap: 0 })); const moved = Math.hypot(f.x - foot.x, f.z - foot.z); foot.x = f.x; foot.z = f.z;
-        foot.flap = f.gliding ? foot.flap + dt : 0; if (foot.flap > 0.8) { foot.flap = 0.1; sound('flap', f); } if (!f.grounded || moved > 2 || f.dash > 0) continue; foot.walked += moved; const pace = moved / Math.max(dt, 0.001); if (foot.walked < (f.kind === 'rock' ? 2.1 : Math.min(1.9, Math.max(0.5, pace / (2 * Math.max(0.4, cadence(pace, 0.5))))))) continue; // as often as the feet come down foot.walked = 0;
-        if (f.kind === 'rock') sound('stepMonster', f); else sound(f.wet > 0.1 ? 'splash' : place.cave || f.paved ? 'stepStone' : (place.share?.snow ?? 0) > 0.5 || (place.share?.desert ?? 0) > 0.5 ? 'stepSnow' : 'stepGrass', f, { gain: f.wet > 0.1 ? 0.3 : f.sneak ? 0.22 : f.quiet ? 0.5 : 1, spread: 0.1, wet: 0 });
+        let foot = feet.get(f); if (!foot) feet.set(f, (foot = { steps: f.footfalls, hooves: f.hooves, flap: 0, wait: 0 })); foot.wait -= dt;
+        foot.flap = f.gliding ? foot.flap + dt : 0; if (foot.flap > 0.8) { foot.flap = 0.1; sound('flap', f); }
+        // The figures count their feet as they come down, so what is heard is what is seen. One sound for each, and never a rattle.
+        const hoof = f.hooves !== foot.hooves, step = f.footfalls !== foot.steps; foot.steps = f.footfalls; foot.hooves = f.hooves; if ((!step && !hoof) || foot.wait > 0) continue;
+        const own = f === walkers[0]; if (!own && crowd < 1) continue; if (!own) crowd--; foot.wait = hoof ? 0.07 : 0.13; foot.left = !foot.left;
+        const under = place.under(f), snowy = (place.share?.snow ?? 0) > 0.5 || (place.share?.desert ?? 0) > 0.5, heavy = Math.min(1.5, Math.max(0.75, (f.tall ?? 1.5) / 1.5)) ** 0.5;
+        sound(f.kind === 'rock' ? 'stepMonster' : under === 'water' ? 'stepWater' : hoof ? (under === 'stone' ? 'hoofStone' : 'hoof') : under === 'stone' ? 'stepStone' : snowy ? 'stepSnow' : 'stepGrass', f, { gain: (own ? 0.6 : 0.5) * (f.sneak ? 0.35 : 1) * (foot.left ? 0.85 : 1) * heavy, pitch: (foot.left ? 0.96 : 1.03) / heavy, spread: 0.06, wet: 0 });
       }
       settle -= dt; if (settle <= 0) { settle = 0.25; const s = place.share ?? {}; loop('wind', place.cave ? 0 : 0.25 + 0.3 * (s.forest ?? 0) + 0.3 * (s.desert ?? 0)); loop('coldwind', place.cave ? (here === 'icecave' ? 0.3 : 0) : s.snow ?? 0); loop('rumble', place.cave ? (here === 'magma' ? 0.7 : 0.2) : s.volcano ?? 0); loop('fire', place.fire ?? 0); }
       bird -= dt; if (bird < 0) { bird = 2 + Math.random() * 6; const a = Math.random() * 6.3; if (place.cave) sound('drip', { x: ear.x + Math.cos(a) * 7, y: ear.y, z: ear.z + Math.sin(a) * 7 }, { spread: 0.25, gain: 0.8 }); else if ((place.share?.snow ?? 0) + (place.share?.volcano ?? 0) + (place.share?.desert ?? 0) < 0.5) sound('bird', { x: ear.x + Math.cos(a) * 9, y: ear.y, z: ear.z + Math.sin(a) * 9 }, { wet: 0.5, spread: 0.12 }); }
