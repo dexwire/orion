@@ -5,11 +5,11 @@
 //   ctx.db      the tables listed in TABLES. Each has get(id), put(row), del(id) and where(column, value).
 import { ABILITIES } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
-import { BAG, SLOTS, canLearn, derive, fitting, learn, levelOf, newHero, ownsLook, priceOf, putOn, readHero, sells, unlearn } from '../rules/hero.js';
+import { BAG, JOBS, SLOTS, jobsOf, canLearn, derive, fitting, learn, levelOf, newHero, ownsLook, priceOf, putOn, readHero, sells, unlearn } from '../rules/hero.js';
 import { LOOKS, STACK, findOf, give, itemById } from '../rules/goods.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
-import { foeById, healthOf, xpOf } from '../rules/foes.js';
+import { TOP, foeById, healthOf, livesIn, xpOf } from '../rules/foes.js';
 import { sha256 } from './sha256.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
@@ -71,6 +71,8 @@ const cleanLook = (look) => {
   for (const [k, v] of Object.entries(look && typeof look === 'object' ? look : {}).slice(0, 24)) if (/^[a-zA-Z]{1,12}$/.test(k)) { if (typeof v === 'string' && v.length < 24 && /^[\w# -]*$/.test(v)) out[k] = v; else if (Number.isInteger(v) && v >= 0 && v < 10) out[k] = v; else if (v === null) out[k] = null; }
   return out;
 };
+/** Whether a foe that fell counts for a job. kind: one sort of foe, 'boss' and 'any' of a dungeon, or 'wild' for all that live in a biome. */
+const counts = (j, gain, zone) => (j.kind === 'boss' ? gain.boss && zone === j.zone : j.kind === 'any' ? zone === j.zone : j.kind === 'wild' ? zone === 'land' && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
 function reward(ctx, account, zone, gain, from) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
@@ -80,8 +82,7 @@ function reward(ctx, account, zone, gain, from) {
   for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {
     hero.kills++; (hero.slain ??= {})[gain.foe] = (hero.slain[gain.foe] ?? 0) + 1; hero.best = Math.max(hero.best, gain.level);
-    const b = hero.bounty;
-    if (b && b.have < b.need && b.world === actor.world && (b.kind === gain.foe || (b.kind === 'boss' && gain.boss && zone.endsWith(`/${b.zone}`)))) b.have++;
+    for (const j of jobsOf(hero)) if (j.have < j.need && j.world === actor.world && counts(j, gain, zone.split('/')[1])) j.have++;
   }
   save(ctx, row, hero);
   tell(ctx, zone, from ?? account, { k: 'gain', to: account, xp: gain.xp, gold, finds: gain.finds, at: gain.at });
@@ -162,7 +163,7 @@ const ACTS = {
     if (!/^(land|d(1?[0-9]|2[0-3]))$/.test(zone)) no('There is no such place.');
     goHome(ctx, account);
     const s = derive(hero);
-    ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: JSON.stringify(hero.look), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now });
+    ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: shown(hero), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now });
     ctx.db.players.put({ ...ctx.db.players.get(account), online: true, hero: hero.name, place: w.id, at: ctx.now });
     sweep(ctx, `${w.id}/${zone}`);
   },
@@ -195,7 +196,7 @@ const ACTS = {
         const keeper = was.keeper !== a.id && around.some((o) => o.id === was.keeper);
         if (keeper && !was.dead) continue;
       }
-      const level = num(Math.round(w.level), 1, 14), most = healthOf(w.kind, level, Math.min(5, around.length || 1)), fresh = !was || was.dead > 0;
+      const wanted = num(Math.round(w.level), 1, TOP), fresh = !was || was.dead > 0 || (was.hp >= was.most && was.level !== wanted), level = fresh ? wanted : was.level, most = healthOf(w.kind, level, Math.min(5, around.length || 1));
       ctx.db.foes.put({ id, zone: a.zone, kind: w.kind, level, hp: fresh ? most : was.hp, most: fresh ? most : was.most, keeper: a.id, state: fresh ? text(w.state, 200) : was.state, dead: 0, hitters: fresh ? '' : was.hitters });
     }
     if (cave) sweep(ctx, a.zone);
@@ -293,22 +294,24 @@ const ACTS = {
     const s = derive(hero);
     reward(ctx, row.account, actor.zone, { gold: Math.round((14 + level * 9) * (0.8 + ctx.random() * 0.5) * (boss ? 3 : 1) * (s.chests ? 1.33 : 1)), xp: boss ? 5 : 1, finds: Array.from({ length: boss ? 3 : 1 }, () => findOf(ctx.random())) });
   },
+  /** Takes on a job. kind: see counts above. zone: the dungeon or the biome, if it matters. */
   bounty(ctx, { kind, name, zone, level }) {
-    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind);
-    if (hero.bounty) no('Finish the one you have first.');
-    if (!foe && kind !== 'boss') no('Nobody asked for that.');
-    level = num(level, 1, 12);
-    const need = kind === 'boss' ? 1 : 6, pay = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch');
-    hero.bounty = { kind, name: text(name, 40), zone: text(zone, 4), need, have: 0, world: actor.world, gold: Math.round((kind === 'boss' ? 90 + level * 30 : 25 + level * 12) * pay), xp: kind === 'boss' ? 10 : 5 };
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind); zone = text(zone, 10); name = text(name, 40);
+    if (jobsOf(hero).length >= JOBS) no(`You have ${JOBS} jobs already. Finish one first.`);
+    if (!foe && !(['boss', 'any'].includes(kind) && /^d\d+$/.test(zone)) && !(kind === 'wild' && livesIn(zone).length)) no('Nobody asked for that.');
+    if (jobsOf(hero).some((j) => j.kind === kind && j.zone === zone && j.world === actor.world)) no('You are on that already.');
+    level = num(level, 1, TOP);
+    const one = kind === 'boss' || foe?.big || foe?.boss, need = one ? 1 : foe ? 6 : 10, pay = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch');
+    hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, need, have: 0, world: actor.world, gold: Math.round((kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12) * pay), xp: kind === 'boss' ? 10 : 5 }];
     save(ctx, row, hero);
   },
-  payday(ctx) {
-    const { row, hero } = mine(ctx), b = hero.bounty;
-    if (!b || b.have < b.need) no('It is not done yet.');
-    hero.bounty = null; save(ctx, row, hero);
-    reward(ctx, row.account, ctx.db.actors.get(row.account).zone, { gold: b.gold, xp: b.xp });
+  payday(ctx, { id }) {
+    const { row, hero } = mine(ctx), j = jobsOf(hero).find((q) => q.id === id);
+    if (!j || j.have < j.need) no('It is not done yet.');
+    hero.jobs = jobsOf(hero).filter((q) => q !== j); save(ctx, row, hero);
+    reward(ctx, row.account, ctx.db.actors.get(row.account).zone, { gold: j.gold, xp: j.xp });
   },
-  dropBounty(ctx) { const { row, hero } = mine(ctx); hero.bounty = null; save(ctx, row, hero); },
+  dropBounty(ctx, { id }) { const { row, hero } = mine(ctx); hero.jobs = jobsOf(hero).filter((q) => q.id !== id); save(ctx, row, hero); },
   build(ctx, { id }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), p = PROJECTS[id], done = markOf(ctx, actor.world, `town:${id}`);
     if (!p || done >= p.most) no('That is finished.');
@@ -319,8 +322,10 @@ const ACTS = {
   },
 };
 const market = (ctx, row) => markOf(ctx, ctx.db.actors.get(row.account)?.world, 'town:forge');
+/** What others get to see of a hero. The level is for the foes, which are as strong as those who come. */
+function shown(hero) { return JSON.stringify({ ...hero.look, level: levelOf(hero) }); }
 /** Shows others how a hero looks now. */
-function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: JSON.stringify(hero.look) }); }
+function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: shown(hero) }); }
 function offline(ctx, account) { const p = ctx.db.players.get(account); if (p) ctx.db.players.put({ ...p, online: false, place: '', at: ctx.now }); }
 
 export function act(ctx, kind, data) {

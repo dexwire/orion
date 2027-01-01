@@ -16,7 +16,7 @@ import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
 import { Reticle } from './reticle.js';
 import { Me, TUNE } from './hero.js';
-import { growthOf } from '../rules/hero.js';
+import { growthOf, levelOf } from '../rules/hero.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), TELL = 0.1;
 const pause = () => new Promise((r) => setTimeout(r, 30));
@@ -25,24 +25,32 @@ const pause = () => new Promise((r) => setTimeout(r, 30));
 export function createGame({ canvas, input, audio, net, ui, settings }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true);
   const post = createPost(renderer), cam = createCamera(), { camera } = cam; let ratio = 1, place = null, token = 0, time = 0, frames = 0, slow = 0, stop = null;
-  const lands = new Map(); // the seeds are slow to work out, so the last one is kept
+  const ready = new Map(); // places that are made already: the land of the world one is in, and the last dungeon. By seed and id: { zone, view }
+  const placeKey = (seed, id) => `${seed}/${id}`, landOf = (seed) => ready.get(placeKey(seed, 'land'))?.zone;
+  const drop = (key) => { ready.get(key)?.view?.dispose(); ready.delete(key); };
+  /** Works out a place. The slow parts come one by one, so that there can be a picture in between. */
+  function* making(seed, id) {
+    const key = placeKey(seed, id); for (const k of [...ready.keys()]) if (!k.startsWith(`${seed}/`) || (id !== 'land' && k !== key && !k.endsWith('/land') && ready.get(k).zone !== place?.zone)) drop(k);
+    if (!landOf(seed)) { ready.set(placeKey(seed, 'land'), { zone: createLand(seed), view: null }); yield; } const land = landOf(seed);
+    let it = ready.get(key); if (!it) { const door = land.dungeons.find((d) => d.id === id); if (!door) throw new Error('There is no such place.'); it = { zone: createDungeon(seed, { ...door, out: land.exits.find((e) => e.to === id)?.out ?? {} }), view: null }; ready.set(key, it); yield; }
+    if (!it.view) { it.view = id === 'land' ? createLandView(renderer, it.zone) : createCaveView(renderer, it.zone); it.own = new Set(it.view.scene.children); yield; }
+    if (it.zone.gate) { it.zone.gate.wall.off = false; } it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
+  }
   function resize() { const most = { low: 0.7, medium: 1, high: 1.6 }[settings.detail] ?? 1; ratio = Math.min(devicePixelRatio, most) * (game.scale ?? 1); renderer.setPixelRatio(1); const x = Math.max(2, Math.round(innerWidth * ratio)), y = Math.max(2, Math.round(innerHeight * ratio)); renderer.setSize(x, y, false); post.resize(x, y, 1); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); game.size = [x, y]; }
 
   const game = {
     me: null, renderer, camera, cam, place: null, world: null, scale: 1, talking: null, locked: null, lockOn: true,
     get hero() { return net.hero; }, id: () => net.account, time: () => time,
     /** Goes into a part of a world. at: { x, z, yaw } to arrive there instead of at its entrance. */
-    async enter(world, zoneId, at = null) {
-      const mine = ++token; ui.loading(zoneId === 'land' ? `Shaping ${world.name}` : 'Going down'); ui.near(null); await pause(); leavePlace(); const seed = world.seed;
-      if (!lands.has(seed)) { lands.clear(); lands.set(seed, createLand(seed)); } const land = lands.get(seed); if (mine !== token) return;
-      const door = land.dungeons.find((d) => d.id === zoneId), way = land.exits.find((e) => e.to === zoneId), zone = zoneId === 'land' ? land : createDungeon(seed, { ...door, out: way?.out ?? {} });
-      await pause(); if (mine !== token) return; const view = zoneId === 'land' ? createLandView(renderer, zone) : createCaveView(renderer, zone); if (settings.detail === 'low') view.setGrass?.(0.35); else if (settings.detail === 'medium') view.setGrass?.(0.7);
+    async enter(world, zoneId, at = null, walked = false) {
+      const mine = ++token; if (!walked) ui.loading(zoneId === 'land' ? `Shaping ${world.name}` : 'Going down'); ui.near(null); if (!walked) await pause(); leavePlace(); const seed = world.seed;
+      for (const _ of making(seed, zoneId)) { if (!walked) await pause(); if (mine !== token) return; } const { zone, view } = ready.get(placeKey(seed, zoneId));
       const aside = net.alone || at || zoneId !== 'land' ? 0 : (Math.random() - 0.5) * 5, spot = at ?? { ...zone.spawn, x: zone.spawn.x + Math.cos(zone.spawn.yaw ?? 0) * aside, z: zone.spawn.z - Math.sin(zone.spawn.yaw ?? 0) * aside }, y = zone.floor(spot.x, spot.z, zone.height(spot.x, spot.z) + 2, 0.4);
-      await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) { view.dispose(); return; }
+      await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) return;
       if (game.world?.id !== world.id) game.goal = null; game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
-      await wear(); await pause(); view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world); cam.snap(spot.yaw ?? 0); audio.sound(zone.kind === 'cave' ? 'rumble' : 'open', null, { gain: 0.4 }); loop();
+      spread(); await wear(); if (!walked) await pause(); cam.snap(walked ? at.look : spot.yaw ?? 0); if (walked) { cam.pitch = at.pitch; game.me.speed = at.speed; } view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world, walked && zoneId === 'land'); audio.sound(zone.kind === 'cave' ? 'rumble' : 'open', null, { gain: 0.4 }); loop();
     },
-    leave() { token++; leavePlace(); game.world = null; },
+    leave() { token++; leavePlace(); for (const k of [...ready.keys()]) if (!k.endsWith('/land')) drop(k); else { ready.get(k).view?.dispose(); ready.get(k).view = null; } game.world = null; },
     dress: () => wear(), resize, picture: () => { draw(0); return canvas.toDataURL('image/jpeg', 0.8); },
     use, near: () => near, frame: (dt) => frame(dt), place_: () => place, lock(on) { game.lockOn = on; if (!on) game.locked = null; },
   };
@@ -64,7 +72,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     blessing();
   }
   function blessing() { if (place) { place.me.blessing = 0.08 * (net.row('marks', `${game.world.id}/town:shrine`)?.value ?? 0); } }
-  function leavePlace() { stop?.(); stop = null; if (!place) return; place.foes.clear(); place.people.clear(); place.folk.clear(); if (figure) { place.scene.remove(figure.root); figure.dispose(); figure = null; } if (mount) { place.scene.remove(mount.root); mount.dispose(); mount = null; } place.view.dispose(); place = game.place = null; near = null; ui.clear(); }
+  function leavePlace() { stop?.(); stop = null; if (!place) return; place.foes.clear(); place.people.clear(); place.folk.clear(); if (figure) { place.scene.remove(figure.root); figure.dispose(); figure = null; } if (mount) { place.scene.remove(mount.root); mount.dispose(); mount = null; } const { scene } = place, own = [...ready.values()].find((r) => r.view === place.view)?.own; for (const o of [...scene.children]) if (own && !own.has(o)) { scene.remove(o); o.traverse((q) => { if (q.userData.own) { q.geometry?.dispose(); q.material?.dispose?.(); } }); } place = game.place = null; near = null; ui.clear(); }
   let figure = null, worn = '', form = null, dressing = 0;
   async function wear() { if (!place) return; const look = formLook(net.hero.look, form), text = JSON.stringify(look), at = place, mine = ++dressing; if (figure && text === worn) return; await loadLook(look); if (at !== place || mine !== dressing) return; if (figure) { place.scene.remove(figure.root); figure.dispose(); } figure = createCharacter(look); worn = text; place.me.tall = figure.tall; place.scene.add(figure.root); }
   let mount = null;
@@ -72,6 +80,29 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function riding(me, dt) {
     const color = me.hp > 0 && !me.gliding ? me.buffs.find((b) => b.mount)?.mount : null; if (mount && mount.color !== color) { place.scene.remove(mount.root); mount.dispose(); mount = null; } if (!color) return 0;
     if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; mount.root.visible = !me.hidden(); return up;
+  }
+  /** The levels of everyone in here. The foes go by them. */
+  function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
+  /** Makes the dungeon whose mouth is near, a bit at a time, so that one can simply walk in. */
+  let maker = null;
+  function foresee() {
+    const { me, zone } = place, { seed } = game.world; if (maker) { const m = maker; maker = { ...m, rest: m.rest - 1 }; if (maker.rest > 0) return; maker.rest = 2; if (m.seed !== seed || m.work.next().done) maker = null; return; }
+    const door = zone.exits.filter((e) => Math.hypot(e.x - me.x, e.z - me.z) < 34).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (door && !ready.get(placeKey(seed, door.to))?.view) maker = { seed, rest: 2, work: making(seed, door.to) };
+  }
+  /** Walking through a mouth: on the other side one goes on the same way. */
+  function thresholds() {
+    const { me, zone } = place; if (me.hp <= 0 || net.moving || me.ride) return; const way = (e) => [Math.sin(e.yaw), Math.cos(e.yaw)];
+    for (const e of zone.exits) {
+      const [ix, iz] = way(e), dx = me.x - e.x, dz = me.z - e.z, deep = dx * ix + dz * iz; if (deep < -0.85 || deep > 3 || Math.abs(dx * iz - dz * ix) > 3 || Math.abs(me.y - e.y) > 4) continue;
+      const world = game.world, from = place.id_, side = Math.max(-1, Math.min(1, dx * iz - dz * ix)), { yaw, speed } = me, look = cam.yaw, { pitch } = cam; net.moving = true; ui.shade(true); audio.sound('whoosh', null, { gain: 0.3 });
+      setTimeout(async () => {
+        try {
+          for (const _ of making(world.seed, e.to)); const { zone: next } = ready.get(placeKey(world.seed, e.to)), o = next.exits.find((q) => q.to === from) ?? next.exits[0], [ox, oz] = way(o), turn = o.yaw - e.yaw - Math.PI;
+          await game.enter(world, e.to, { x: o.x - ox * 3 - oz * side, z: o.z - oz * 3 + ox * side, yaw: wrap(yaw + turn), look: wrap(look + turn), pitch, speed }, true);
+        } catch (x) { console.error(x); ui.toast(x.message || 'That did not work.'); game.onKicked?.(); } finally { net.moving = false; ui.shade(false); }
+      }, 190);
+      return;
+    }
   }
   /** The seal of a lair is gone once its guards have fallen. */
   function gates() { const z = place?.zone; if (!z?.gate || z.gate.wall.off) return; const now = Date.now(), all = place.foes.packs.filter((p) => z.seals.includes(p.id)).flatMap((p) => p.members); if (all.length && all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) { z.gate.wall.off = true; if (time - (place.since ??= time) > 0.5) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); } } }
@@ -116,15 +147,15 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   let near = null;
   function look() {
     const { me, zone, folk, people } = place, was = near; near = null; if (me.hp <= 0) { near = null; return was && ui.near(null); }
-    const friend = people.list().find((o) => o.hp <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 2.4), chest = zone.chests.find((c) => !place.opened.has(c.id) && Math.hypot(c.x - me.x, c.z - me.z) < 2.3 && Math.abs((c.y ?? me.y) - me.y) < 2.5), exit = zone.exits.find((e) => Math.hypot(e.x - me.x, e.z - me.z) < e.r + 1.2), glass = zone.town?.glass && Math.hypot(zone.town.glass.x - me.x, zone.town.glass.z - me.z) < 3 ? zone.town.glass : null, who = folk.near(me.x, me.z, 2.8);
-    if (friend) near = { kind: 'help', friend, text: `Hold to help ${friend.name} up` }; else if (chest) near = { kind: 'chest', chest, text: 'Open the chest' }; else if (exit) near = { kind: 'exit', exit, text: exit.to === 'land' ? 'Back to the open air' : `Go into ${exit.name}`, more: exit.level ? `Foes of level ${exit.level}` : '' }; else if (glass) near = { kind: 'glass', text: 'Look into the Worldglass', more: 'Travel between worlds' }; else if (who) near = { kind: 'folk', who, text: `Talk to ${who.name}`, more: ui.role(who.role) };
+    const friend = people.list().find((o) => o.hp <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < 2.4), chest = zone.chests.find((c) => !place.opened.has(c.id) && Math.hypot(c.x - me.x, c.z - me.z) < 2.3 && Math.abs((c.y ?? me.y) - me.y) < 2.5), glass = zone.town?.glass && Math.hypot(zone.town.glass.x - me.x, zone.town.glass.z - me.z) < 3 ? zone.town.glass : null, who = folk.near(me.x, me.z, 2.8);
+    if (friend) near = { kind: 'help', friend, text: `Hold to help ${friend.name} up` }; else if (chest) near = { kind: 'chest', chest, text: 'Open the chest' }; else if (glass) near = { kind: 'glass', text: 'Look into the Worldglass', more: 'Travel between worlds' }; else if (who) near = { kind: 'folk', who, text: `Talk to ${who.name}`, more: ui.role(who.role) };
     if (near?.text !== was?.text) ui.near(near);
   }
   let helping = 0;
   function use() {
     if (!near || ui.busy()) return; const n = near;
     if (n.kind === 'chest') { const c = n.chest; if (place.foes.near(c.x, c.z, 9).some((f) => f.target)) return ui.toast('Not while something is after you.'); place.opened.add(c.id); net.act('chest', { id: c.id, level: c.level, boss: !!c.boss }).then(() => { audio.sound('open', c); }).catch((e) => ui.toast(e.message)); place.effects.gold({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 16); place.effects.lift({ x: c.x, y: c.y ?? place.zone.height(c.x, c.z), z: c.z }, 'gold'); }
-    if (n.kind === 'exit') { const e = n.exit; travel(game.world, e.to, e.to === 'land' ? e.out : null); } if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'folk') { place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
+    if (n.kind === 'glass') ui.open('worlds'); if (n.kind === 'folk') { place.talking = n.who; audio.sound('talk', n.who, { pitch: 0.9 + ((n.who.seed ?? 0) % 7) * 0.07 }); ui.talk(n.who, place.folk.says(n.who)); }
   }
   function travel(world, zone, at) { net.moving = true; return game.enter(world, zone, at).catch((e) => { console.error(e); ui.loading(null); ui.toast(e.message || 'That did not work.'); game.onKicked?.(); }).finally(() => { net.moving = false; }); }
   game.travel = travel;
@@ -148,7 +179,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       const turned = me.hp > 0 ? me.buffs.find((b) => b.form)?.form ?? null : null; if (turned !== form) { form = turned; wear(); }
       if (figure) { const grown = (me.buffs.find((b) => b.grow)?.grow ?? 1) * (form?.size === undefined ? growthOf(me.base.hp) : 1); figure.grown ??= 1; if (!figure.fitted) { figure.fitted = true; figure.root.scale.multiplyScalar(me.big ?? grown); figure.grown = me.big ?? grown; } const g = figure.grown + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true, riding: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);
-      if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) look(); effects.update(dt, time);
+      if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) { look(); spread(); foresee(); } thresholds(); effects.update(dt, time);
       place.tell += dt; if (place.tell > TELL) { place.tell = 0; net.send('move', { s: packState(me, foes.pets.list, place.blows), hp: Math.round(me.hp), most: Math.round(me.stat('hp')) }); }
       me.wet = zone.wet(me.x, me.y, me.z); me.paved = zone.kind !== 'cave' && zone.town && Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const share = zone.biomes?.(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
       audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: zone.kind === 'cave' ? zone.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: zone.kind === 'cave', share });

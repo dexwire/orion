@@ -54,7 +54,7 @@ export function createStage(renderer) {
     start(x, y) { stage.fit(x, y); if (on) return; on = true; last = performance.now(); requestAnimationFrame(tick); }, stop() { on = false; }, hide() { if (figure) { scene.remove(figure.root); veil(false); figure.dispose?.(); } figure = null; shown = ''; foe = move = null; },
     fit(x, y) { if (x === size[0] && y === size[1]) return; size = [x, y]; post.resize(x, y, 1); camera.aspect = x / y; }, frame,
   };
-  const heightOf = () => (foe ? (foe.rock ? 1.9 : 1.55) * (foe.scale ?? 1) * (foe.rock ? 1.15 : 1) : figure.tall);
+  const heightOf = () => (foe ? (foe.rock ? 2.18 : figure.tall ?? 1.55) * (foe.scale ?? 1) : figure.tall);
   function tick(now) { if (!on) return; requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; frame(dt); }
   function frame(dt) {
     time += dt; wait -= dt;
@@ -64,7 +64,7 @@ export function createStage(renderer) {
       f.yaw = turn; figure.pose(f, dt, time); figure.root.position.set(0, f.hop ?? 0, 0); figure.root.rotation.y = turn; tall += (heightOf() - tall) * Math.min(1, dt * 6);
     }
     const wideFoot = foe ? Math.max(1, (foe.scale ?? 1) * (foe.rock ? 1.25 : 1)) : 1; plate.scale.set(wideFoot, 1, wideFoot);
-    const wide = camera.aspect > 1.05, d = (wide ? 3.6 : 5.4) + tall * (foe?.rock ? 2.9 : 1.3), mid = tall * 0.52; camera.setViewOffset(size[0], size[1], wide ? -size[0] * stage.side : 0, wide ? 0 : size[1] * 0.24, size[0], size[1]); camera.position.set(0, mid + 0.55, d); camera.lookAt(0, mid, 0); camera.updateProjectionMatrix();
+    const wide = camera.aspect > 1.05, d = (wide ? 3.6 : 5.4) + tall * (foe?.rock ? 2.9 : 1.3 + 1.2 * ((foe?.scale ?? 1) - 1)), mid = tall * 0.52; camera.setViewOffset(size[0], size[1], wide ? -size[0] * stage.side : 0, wide ? 0 : size[1] * 0.24, size[0], size[1]); camera.position.set(0, mid + 0.55, d); camera.lookAt(0, mid, 0); camera.updateProjectionMatrix();
     prepare(camera, { x: 0, y: 0, z: 0 }, dt, size[1]); post.view(0, 0, ...size); renderer.clear(); renderer.render(scene, camera); post.show();
   }
   return stage;

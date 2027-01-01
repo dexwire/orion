@@ -9,16 +9,20 @@ export const START_XP = 3, SLOTS = 5, BAG = 30, NEW_PATH = 10;
 /** Moves that could be bought apart from the tree once, and the abilities that bring them now. */
 const MOVED = { dash: ['dex.mobility.quick-feet', 'dex.mobility.dash'], charge: ['dex.power-moves.wind-up', 'dex.power-moves.gather-power'], glide: ['dex.wings.fledgling', 'dex.wings.glide'], fly: ['dex.wings.fledgling', 'dex.wings.glide', 'dex.wings.flight'], dive: ['dex.wings.fledgling', 'dex.wings.wing-beat', 'dex.wings.storm-dive'] };
 export const WINGED = 'dex.wings.fledgling';
+/** How many jobs one can have at once, and those a hero has. There was only one before. */
+export const JOBS = 3;
+export const jobsOf = (hero) => hero.jobs ?? (hero.bounty ? [{ id: 'j0', ...hero.bounty }] : []);
 /** Brings a hero from an older version up to date. Nobody loses anything they had. */
 export function modern(hero) {
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
+  if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
   return hero;
 }
 export const readHero = (text) => modern(JSON.parse(text));
 
 /** Nobody starts with a weapon, or with anything nicer to wear than old shorts. */
-export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, bounty: null, kills: 0 });
+export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, jobs: [], kills: 0 });
 
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
 const workable = (path) => works(path.abilities[0].id);

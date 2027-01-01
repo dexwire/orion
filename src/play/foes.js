@@ -2,7 +2,7 @@
 import { createCharacter, loadLook, plainLook } from '../art/character.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { ELEMENTS, PETS, petLook } from '../rules/moves.js';
-import { foeById, hurtsOf, lookOf, membersOf } from '../rules/foes.js';
+import { foeById, foeLevel, hurtsOf, lookOf, membersOf } from '../rules/foes.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), round = (v) => Math.round(v * 100) / 100;
 const SEEN = 62, WAKE = 46, SIGHT = 13, LEASH = 34, STEER = 0.12;
@@ -31,7 +31,7 @@ export function createFoes(w) {
     const state = parse(r.state), m = members.get(id) ?? { x: state?.[0] ?? 0, z: state?.[2] ?? 0, biome: zone.look ?? 'forest', seed: 7 };
     if (f?.gone) { retire(f); f = null; }
     if (!f) { f = new Foe(id, r.kind, r.level, m); f.pack = m.pack; if (state) { f.x = state[0]; f.z = state[2]; } f.y = zone.floor(f.x, f.z, (state?.[1] ?? zone.height(f.x, f.z)) + 1); foes.set(id, f); f.hp = r.hp; making.push(f); }
-    f.most = r.most; f.mine = r.keeper === w.id();
+    f.most = r.most; f.level = r.level; f.mine = r.keeper === w.id();
     f.hp = f.owed > 0 ? Math.min(r.hp, f.hp) : r.hp;
     if (!f.mine && state) f.to = { x: state[0], y: state[1], z: state[2], yaw: state[3], speed: state[4] };
   }
@@ -49,7 +49,8 @@ export function createFoes(w) {
     const list = [], me = w.me, now = Date.now();
     for (const p of packs) {
       if (Math.hypot(p.x - me.x, p.z - me.z) > WAKE) continue;
-      for (const m of p.members) { const r = w.row(m.id); if (r && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper))))) continue; list.push({ id: m.id, kind: m.kind, level: m.level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z)), round(m.z), 0, 0]) }); }
+      const level = foeLevel(zone.levelAt(p.x, p.z) + (p.boss || p.giant ? 1 : 0)), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && r.level !== level && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
+      for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z)), round(m.z), 0, 0]) }); }
     }
     for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
     if (list.length) w.ask('claim', { list: list.slice(0, 40) });
