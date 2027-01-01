@@ -6,7 +6,7 @@ export function connect(host: string, name: string, token: string | null, change
   return new Promise<any>((resolve, reject) => {
     const conn = DbConnection.builder().withUri(host).withDatabaseName(name).withToken(token ?? undefined)
       .onConnect((c: any, identity: any, given: string) => {
-        for (const table of ['sessions', 'players', 'heroes', 'friends', 'worlds', 'marks', 'actors', 'foes', 'casts', 'pages']) { const rows = c.db[table]; rows.onInsert((_: any, row: any) => changed(table, row, null)); rows.onDelete((_: any, row: any) => changed(table, null, row)); rows.onUpdate((_: any, old: any, row: any) => changed(table, row, old)); }
+        for (const table of ['sessions', 'players', 'heroes', 'friends', 'worlds', 'marks', 'actors', 'casts', 'calls', 'pages']) { const rows = c.db[table]; rows.onInsert((_: any, row: any) => changed(table, row, null)); rows.onDelete((_: any, row: any) => changed(table, null, row)); rows.onUpdate((_: any, old: any, row: any) => changed(table, row, old)); }
         resolve({
           token: given, who: identity.toHexString(), page: c.connectionId.toHexString(), act: (kind: string, data: string) => c.reducers.act({ kind, data }), close: () => c.disconnect(),
           /** Keeps rows here until the function it answers with is called. */

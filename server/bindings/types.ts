@@ -32,8 +32,21 @@ export const Actors = __t.object("Actors", {
   hp: __t.f64(),
   most: __t.f64(),
   at: __t.f64(),
+  page: __t.string(),
+  who: __t.string(),
 });
 export type Actors = __Infer<typeof Actors>;
+
+export const Calls = __t.object("Calls", {
+  id: __t.string(),
+  who: __t.identity(),
+  page: __t.string(),
+  from: __t.string(),
+  back: __t.string(),
+  data: __t.string(),
+  at: __t.f64(),
+});
+export type Calls = __Infer<typeof Calls>;
 
 export const Casts = __t.object("Casts", {
   id: __t.string(),
@@ -49,20 +62,6 @@ export const Counts = __t.object("Counts", {
   n: __t.f64(),
 });
 export type Counts = __Infer<typeof Counts>;
-
-export const Foes = __t.object("Foes", {
-  id: __t.string(),
-  zone: __t.string(),
-  kind: __t.string(),
-  level: __t.f64(),
-  hp: __t.f64(),
-  most: __t.f64(),
-  keeper: __t.string(),
-  state: __t.string(),
-  dead: __t.f64(),
-  hitters: __t.string(),
-});
-export type Foes = __Infer<typeof Foes>;
 
 export const Friends = __t.object("Friends", {
   id: __t.string(),

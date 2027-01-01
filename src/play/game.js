@@ -1,5 +1,6 @@
 // A place, and everyone in it: loads it, runs it, draws it.
 import * as THREE from 'three';
+import { LEND } from '../net/logic.js';
 import { createPost } from '../art/post.js';
 import { HORSE, SADDLE, createMount } from '../art/mount.js';
 import { loadBodies } from '../art/bodies.js';
@@ -58,7 +59,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       say: (t) => ui.toast(t), text: (at, t, color, big) => ui.number(at, t, color, big), deny: (what, why) => { ui.deny(what); audio.ui('off'); if (why) ui.toast(why); return false; },
 
       shake: (v) => { if (settings.shake) cam.shake = Math.min(1.2, Math.max(cam.shake, v)); }, rumble: (...a) => { if (settings.rumble) input.rumble(...a); }, camYaw: () => cam.yaw, paused: () => ui.busy() && net.alone,
-      cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500)); },
+      cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper, at) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500 && !(at && Math.hypot(others.get(keeper).x - at.x, others.get(keeper).z - at.z) > LEND))); },
       others: () => others.list(), spend: (id) => net.act('useItem', { id }), friend: (id) => others.get(id), aim: () => game.locked, target, fell, deed, riding: () => !!mount, fallen: (f) => { gates(); beaten(f); if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
       aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null,
     };
@@ -73,7 +74,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (!place || !net.hero || !jobsOf(net.hero).some((j) => j.deed === what && j.have < j.need && j.world === game.world.id && !(of && j.seen?.includes(of)))) return;
     const key = `${what}|${of}`; deeds.set(key, of ? 1 : (deeds.get(key) ?? 0) + n);
   }
-  function tellDeeds(dt) { if ((told += dt) < 1 || !deeds.size) return; told = 0; for (const [key, n] of deeds) { const [what, of] = key.split('|'); net.send('deed', { what, n: Math.round(n * 10) / 10, of }); } deeds.clear(); }
+  function tellDeeds(dt) { if ((told += dt) < (net.alone ? 1 : 4) || !deeds.size) return; told = 0; for (const [key, n] of deeds) { const [what, of] = key.split('|'); net.send('deed', { what, n: Math.round(n * 10) / 10, of }); } deeds.clear(); }
   /** A foe is down, and the hero here had a hand in it. */
   function beaten(f) {
     if (!f.by) return; const { me } = place, { path, sort } = f.by; deed('kill'); if (path) deed(`by.${path}`); if (f.kindOf.boss || f.kindOf.big) deed('bigfoe'); if (me.hp < me.most / 2) deed('lowkill'); if (f.fx.burn > 0 && f.burnEl === 'poison') deed('poisonkill'); if (f.held()) deed('heldkill'); if (sort === 'spell') deed('spellkill'); if (sort === 'pet') deed('petkill'); if (me.buffs.some((b) => b.form)) deed('formkill'); deed('kinds', 1, f.type);
@@ -112,7 +113,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   net.on('foes', (row, old) => { if (row) onFoe(row); else if (old && place && old.zone === zoneId()) place.foes.lost(old.id.slice(old.zone.length + 1)); });
   net.on('marks', () => blessing());
   net.on('casts', (row) => {
-    if (!row || !place || row.zone !== `${game.world.id}/${place.id_}` || Date.now() - row.at > 6000) return; const d = JSON.parse(row.data);
+    if (!row || !place || ![zoneId(), `@${net.account}`].includes(row.zone) || Date.now() - row.at > 6000) return; const d = JSON.parse(row.data);
     if (d.k === 'gain') { if (d.to === net.account) gain(d); return; } if (d.k === 'fx') return place.foes.shake(d.list, row.from); if (d.k === 'built') return ui.big(`${d.by} had something built in town`);
     if (row.from === net.account) return; if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });
@@ -180,11 +181,16 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     }
     if (!game.hold) { if (game.backdrop) { game.backdrop.fit(...game.size); game.backdrop.frame(dt); } else draw(dt); } ui.update(dt, time);
   }
+  const seen = new THREE.Frustum(), sight = new THREE.Matrix4(), ball = new THREE.Sphere();
   const mark = { pos: new THREE.Vector3(), size: 1 };
   function draw(dt) {
     const { me, zone, view, reticle } = place, l = game.locked; if (!ui.busy() || !net.alone) cam.update(dt, me, input, zone, l ? { x: l.x, y: l.y + l.tall * 0.55, z: l.z, id: l.id } : null);
     if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.min(2.2, 0.55 + l.tall * 0.3); const h = me.held, k = h ? (h.power >= 1 ? 'both' : ELEMENTS[h.m.el] && ['fire', 'rage', 'gold', 'poison'].includes(h.m.el) ? 'fire' : h.m.el === 'shadow' ? 'both' : 'bolt') : me.power1 > 0 && me.attackTime >= 0 ? (me.power1 >= 1 ? 'both' : 'bolt') : null; if (k) reticle.show(k, h ? h.power : me.power1); }
-    for (const list of [place.folk.all, place.foes.all(), place.people.list()]) for (const f of list) { const m = f.model; if (!m?.root.visible) continue; const on = Math.hypot(f.x - me.x, f.z - me.z) < 17; if (m.shades !== on) { m.shades = on; m.root.traverse((o) => { if (o.isMesh && (o.castShadow || o.shades)) { o.shades = true; o.castShadow = on; } }); } } // far away, shadows of people are not worth drawing
+    camera.updateMatrixWorld(); seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let simpler = 0;
+    for (const list of [place.folk.all, place.foes.all(), place.people.list()]) for (const f of list) { const m = f.model; if (!m?.root.visible) continue; const away = Math.hypot(f.x - me.x, f.z - me.z), big = Math.max(1, (f.tall ?? 1.6) / 1.6), on = away < 17;
+      if (!on) { ball.center.set(f.x, f.y + big, f.z); ball.radius = 2.5 * big; if (!seen.intersectsSphere(ball)) { m.root.visible = false; continue; } } // behind the camera
+      const close = away < (m.close === false ? 20 : 23) * big; if ((m.close ?? true) !== close && (close || simpler++ < 1)) { m.close = close; m.detail?.(close); }
+      if (m.shades !== on) { m.shades = on; m.root.traverse((o) => { if (o.isMesh && (o.castShadow || o.shades)) { o.shades = true; o.castShadow = on; } }); } } // far away, shadows of people are not worth drawing
     for (const f of place.folk.all) if (f.model?.root.visible && Math.hypot(f.x - camera.position.x, f.z - camera.position.z) < 1.5) f.model.root.visible = false; // someone right in front of the lens
     reticle.update(dt, time, l ? mark : null, !!l, camera); view.update(time); view.prepare(camera, me, dt, game.size[1]); post.view(0, 0, ...game.size); renderer.clear(); renderer.render(view.scene, camera); post.show();
   }

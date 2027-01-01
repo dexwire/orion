@@ -40,8 +40,8 @@ import ActReducer from "./act_reducer";
 
 // Import all table schema definitions
 import ActorsRow from "./actors_table";
+import CallsRow from "./calls_table";
 import CastsRow from "./casts_table";
-import FoesRow from "./foes_table";
 import FriendsRow from "./friends_table";
 import HeroesRow from "./heroes_table";
 import MarksRow from "./marks_table";
@@ -60,6 +60,9 @@ const tablesSchema = __schema({
       { accessor: 'id', name: 'actors_id_idx_btree', algorithm: 'btree', columns: [
         'id',
       ] },
+      { accessor: 'page', name: 'actors_page_idx_btree', algorithm: 'btree', columns: [
+        'page',
+      ] },
       { accessor: 'world', name: 'actors_world_idx_btree', algorithm: 'btree', columns: [
         'world',
       ] },
@@ -71,6 +74,20 @@ const tablesSchema = __schema({
       { name: 'actors_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, ActorsRow),
+  calls: __table({
+    name: 'calls',
+    indexes: [
+      { accessor: 'id', name: 'calls_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+      { accessor: 'page', name: 'calls_page_idx_btree', algorithm: 'btree', columns: [
+        'page',
+      ] },
+    ],
+    constraints: [
+      { name: 'calls_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, CallsRow),
   casts: __table({
     name: 'casts',
     indexes: [
@@ -85,20 +102,6 @@ const tablesSchema = __schema({
       { name: 'casts_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, CastsRow),
-  foes: __table({
-    name: 'foes',
-    indexes: [
-      { accessor: 'id', name: 'foes_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-      { accessor: 'zone', name: 'foes_zone_idx_btree', algorithm: 'btree', columns: [
-        'zone',
-      ] },
-    ],
-    constraints: [
-      { name: 'foes_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, FoesRow),
   friends: __table({
     name: 'friends',
     indexes: [

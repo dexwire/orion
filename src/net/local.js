@@ -1,7 +1,7 @@
 // Playing alone, without a connection: the same rules, with the tables kept in this browser.
 import { Refusal, TABLES, act, gone } from './logic.js';
 
-const LIVE = new Set(['actors', 'foes', 'casts']); // not worth saving
+const LIVE = new Set(['actors', 'foes', 'casts', 'calls']); // not worth saving
 export class Table {
   constructor(name, by) { this.name = name; this.rows = new Map(); this.by = by; this.ears = []; this.dirty = false; }
   get(id) { const row = this.rows.get(id); return row && { ...row }; }

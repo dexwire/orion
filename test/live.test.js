@@ -1,0 +1,53 @@
+// Several players in one world, each with tables of their own, joined by lines that are only function calls here.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createLive } from '../src/net/live.js';
+import { makeTables } from '../src/net/local.js';
+import { healthOf } from '../src/rules/loadout.js';
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms)), ZONE = 'w1/land', at = (x, z = 0) => JSON.stringify([x, 0, z, 0, 0]);
+function players(...names) {
+  const all = {}, blocked = new Set(), roster = () => Object.values(all).filter((p) => p.row).map((p) => p.row), tell = () => { for (const p of Object.values(all)) if (p.row) p.live.people(roster()); };
+  let n = 0;
+  for (const name of names) {
+    const db = makeTables(), p = all[name] = { name, db, won: [], news: [], bytes: 0, row: null };
+    p.live = createLive({ db, me: () => name, won: (s) => p.won.push(s), news: (what, who) => p.news.push(`${what} ${who}`), dial: async (to, got, lost) => {
+      const q = Object.values(all).find((o) => o.row?.page === to.page); if (!q || blocked.has(name)) throw new Error('no way through'); let open = true, on = null; const later = (f) => setTimeout(() => { if (open) f(); }, 2);
+      const shut = () => { if (!open) return; open = false; on?.lost(); lost(); }; p.shut = shut; on = q.live.welcome(name, { send: (t) => { q.bytes += t.length; later(() => got(t)); }, busy: () => 0, close: shut }); if (!on) throw new Error('not the keeper');
+      return { send: (t) => later(() => on.got(t)), busy: () => 0, close: shut };
+    } });
+    p.come = async (x = 0) => { p.row = { id: name, world: 'w1', zone: ZONE, hero: `h${name}`, name, look: '{"level":1}', state: at(x), hp: 100, most: 100, at: ++n, page: `page${name}${n}`, who: name }; const known = p.live.enter('w1', ZONE); tell(); await known; };
+    p.go = () => { p.row = null; p.live.leave(); tell(); }; p.move = (x, z) => p.live.act('move', { s: at(x, z), hp: 100, most: 100 }); p.foe = (id) => db.foes.get(`${ZONE}/${id}`); p.sees = () => [...db.actors.rows.keys()].sort().join('');
+  }
+  return { ...all, blocked, tell, end: () => { for (const p of Object.values(all)) p.live.leave(); } };
+}
+const CLAIM = (id, x, level = 4) => ({ list: [{ id, kind: 'raider', level, state: at(x) }] });
+
+test('whoever came first keeps the world, and everyone sees the same foes and gets their share', async () => {
+  const { A, B, C, end } = players('A', 'B', 'C'); await A.come(); A.live.act('claim', CLAIM('p1.0', 3)); await B.come(); await C.come(500); await pause(100);
+  assert.ok(A.live.keeps && !B.live.keeps && !C.live.keeps); assert.equal(B.live.with, 'A'); for (const p of [A, B, C]) { assert.equal(p.sees(), 'ABC'); assert.equal(p.foe('p1.0').keeper, 'A'); }
+  B.live.act('hit', { list: [['p1.0', 9]] }); await pause(120); assert.equal(C.foe('p1.0').hp, A.foe('p1.0').hp); assert.ok(A.foe('p1.0').hp < A.foe('p1.0').most);
+  B.live.act('hit', { list: [['p1.0', 4000]] }); await pause(120); for (const p of [A, B, C]) assert.ok(p.foe('p1.0').dead > 0);
+  assert.equal(B.won.length, 1); assert.equal(B.won[0].first, true); assert.equal(A.won.length, 1); assert.equal(A.won[0].first, false); assert.equal(C.won.length, 0, 'too far away to have helped'); end();
+});
+
+test('when the keeper leaves, the next one goes on with what is there', async () => {
+  const { A, B, C, end } = players('A', 'B', 'C'); await A.come(); await B.come(); await C.come(); A.live.act('claim', CLAIM('p1.0', 3)); A.live.act('hit', { list: [['p1.0', 9]] }); await pause(120); const { hp } = A.foe('p1.0');
+  A.go(); await pause(700); assert.ok(B.live.keeps); assert.equal(C.live.with, 'B'); for (const p of [B, C]) { assert.equal(p.sees(), 'BC'); assert.equal(p.foe('p1.0').hp, hp); }
+  C.live.act('claim', CLAIM('p1.0', 3)); await pause(120); assert.equal(B.foe('p1.0').keeper, 'C', 'nobody thought for it any more'); await A.come(); await pause(100); assert.ok(B.live.keeps); assert.equal(A.live.with, 'B'); end();
+});
+
+test('who cannot reach the keeper plays in a copy, and who loses the line comes back', async () => {
+  const { A, B, C, blocked, end } = players('A', 'B', 'C'); blocked.add('C'); await A.come(); await B.come(); await C.come();
+  assert.equal(C.sees(), 'C'); assert.deepEqual(C.news, ['alone A']); assert.equal(A.sees(), 'AB'); C.live.act('claim', CLAIM('p1.0', 3)); assert.equal(C.foe('p1.0').keeper, 'C'); assert.equal(A.foe('p1.0'), undefined);
+  B.shut(); assert.equal(B.sees(), 'B'); await pause(900); assert.equal(B.live.with, 'A'); assert.equal(B.sees(), 'AB'); end();
+});
+
+test('those far apart have foes of their own, and hear of each other now and then', async () => {
+  const { A, B, end } = players('A', 'B'); await A.come(); await B.come(400); A.live.act('claim', CLAIM('p1.0', 3)); B.live.act('claim', CLAIM('p2.0', 403)); await pause(100);
+  const most = (id, n) => healthOf('raider', 4, n, id); assert.equal(A.foe('p1.0').most, most('p1.0', 1)); assert.equal(B.foe('p2.0').most, most('p2.0', 1)); assert.equal(B.foe('p2.0').keeper, 'B');
+  A.live.act('steer', { list: [['p1.0', at(5)]] }); await pause(120); A.live.act('steer', { list: [['p1.0', at(6)]] }); await pause(200); assert.notEqual(B.foe('p1.0').state, at(6), 'not worth telling');
+  B.live.act('claim', CLAIM('p1.0', 3)); await pause(100); assert.equal(A.foe('p1.0').keeper, 'A', 'its keeper is right there');
+  B.move(10); await pause(400); assert.equal(B.foe('p1.0').state, at(6), 'now it is'); A.move(300); B.live.act('claim', CLAIM('p1.0', 3)); await pause(150); assert.equal(A.foe('p1.0').keeper, 'B', 'the one who left does not keep it');
+  B.live.act('claim', CLAIM('p3.0', 12)); await pause(50); A.move(20); await pause(100); B.live.act('claim', CLAIM('p4.0', 12)); await pause(100); assert.equal(B.foe('p3.0').most, most('p3.0', 1)); assert.equal(B.foe('p4.0').most, most('p4.0', 2), 'two are close to it'); end();
+});

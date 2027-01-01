@@ -54,7 +54,7 @@ const go = {
   out: () => during('One moment', async () => { if (!net.alone) { await net.act('signout').catch(() => {}); store.set('orion.account', null); } net.use(null); page = 'title'; }),
 };
 const known = (code) => { if (!net.account) throw new Error(code); };
-async function connect() { if (net.backend && !net.alone && net.backend.status === 'ready') return; const { createCloud } = await import('./net/cloud.js'); net.use(await createCloud()); net.backend.onLost = () => { if (playing) { leave(true); } wrong = 'The connection was lost. Your heroes are safe.'; net.use(null); show('title'); }; }
+async function connect() { if (net.backend && !net.alone && net.backend.status === 'ready') return; const { createCloud } = await import('./net/cloud.js'); net.use(await createCloud()); net.backend.news = (what, name) => { if (playing && what === 'alone') ui.toast(`Your browser cannot reach ${name}'s yet. You play in your own copy of this world until it does.`); }; net.backend.onLost = () => { if (playing) { leave(true); } wrong = 'The connection was lost. Your heroes are safe.'; net.use(null); show('title'); }; }
 async function signin(name, code) { await net.act('signin', { name, code }); await net.backend.settle?.(); known('That is not the right code for this name.'); }
 const forms = {
   signup: (v) => during('Making your account', async () => { await connect(); if (net.account) await net.act('signout'); const code = newCode(), name = v.name.trim(); await net.act('signup', { name, code }); await net.backend.settle?.(); known('That did not work. Try again.'); store.set('orion.account', { name, code }); secret = { name, code }; await net.watchHome(); page = 'code'; }),

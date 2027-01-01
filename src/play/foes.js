@@ -54,15 +54,16 @@ export function createFoes(w) {
   function fall(f) { f.gone = 0.01; f.hp = 0; f.hearts = 0; f.down = f.stats.downTime; f.attack?.marks?.forEach((m) => m.end()); f.attack = null; const big = f.kindOf.boss ? 2.4 : f.kindOf.big ? 1.8 : 1; effects.crumble(f, DUST[f.biome] ?? DUST[likeOf(f.biome)] ?? 'gold', big); w.sound('crumble', f, { pitch: 1.2 / big ** 0.5 }); w.fallen(f); }
   /** Whether anything in a cave, or without one on the hills, can matter here: not through the rock. */
   function open(den) { const me = w.me, mine = zone.under(me); if (mine === den) return true; const by = (c) => !c || Math.hypot(c.mouth.x - me.x, c.mouth.z - me.z) < WAKE; return by(mine) && by(den); }
-  /** Asks the server for the foes that nobody thinks for yet. */
+  const where = (r) => { try { const s = JSON.parse(r.state); return { x: s[0], z: s[2] }; } catch { return null; } };
+  /** Asks for the foes that nobody close by thinks for yet. */
   function wake() {
     const list = [], me = w.me, now = Date.now();
     for (const p of packs) {
       if (Math.hypot(p.x - me.x, p.z - me.z) > WAKE || !open(p.cave ? caves.get(p.cave) : null)) continue;
       const level = foeLevel(zone.levelAt(p.x, p.z, p.y === undefined ? p.y : p.y + 1) + (p.boss || p.giant ? 1 : 0)), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && (r.level !== level || r.kind !== m.kind) && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
-      for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
+      for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
     }
-    for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
+    for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper, where(r)) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
     if (list.length) w.ask('claim', { list: list.slice(0, 40) });
   }
 
