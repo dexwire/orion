@@ -1,4 +1,6 @@
-# Orion
+# Orion Online
+
+By Dexwire Games.
 
 A third-person action game in the browser. Every world is made from a seed, with a town, villages and dungeons. You make a hero, beat foes, and spend the XP on a tree of 994 abilities. Friends can walk into each other's worlds.
 

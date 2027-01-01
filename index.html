@@ -2,14 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Orion</title>
+<title>Orion Online</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="description" content="A world of your own, with towns and dungeons, and a mirror that leads to the worlds of your friends.">
+<meta name="author" content="Dexwire Games">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Dexwire Games">
+<meta property="og:title" content="Orion Online">
+<meta property="og:description" content="A world of your own, with towns and dungeons, and a mirror that leads to the worlds of your friends.">
+<meta property="og:url" content="https://dexwire.github.io/orion/">
+<meta property="og:image" content="https://dexwire.github.io/orion/loading/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Orion Online, by Dexwire Games, with a goat on the run">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#18231e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="loading/goat.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
@@ -18,8 +30,16 @@
 <div id="hud" hidden></div>
 <div id="screens"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
-<div id="loading" hidden><p></p><i></i></div>
-<noscript>Orion needs JavaScript.</noscript>
+<div id="loading">
+  <div class="brand">Orion <span>Online</span><small>by Dexwire Games</small></div>
+  <div class="run" aria-hidden="true"><img src="loading/goat.webp" alt="" width="6144" height="384"><i></i></div>
+  <p role="status">Loading</p>
+</div>
+<noscript>Orion Online needs JavaScript.</noscript>
+<script>
+// If the game itself cannot be fetched, the goat should not run forever
+addEventListener('error', (e) => { if (!window.orion && (e.target?.tagName === 'SCRIPT' || e.message)) document.querySelector('#loading p').textContent = 'That did not load. Refresh the page to try again.'; }, true);
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

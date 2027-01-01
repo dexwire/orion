@@ -43,8 +43,8 @@ export function createStage(renderer) {
   /** What cannot be known yet is only a shape. */
   const veil = (yes) => { if (!figure || dark === yes) return; dark = yes; figure.root.traverse((o) => { if (!o.isMesh) return; o.own ??= o.material; o.material = yes ? black : o.own; }); };
   const put = (next, scale = 1) => { if (figure) { scene.remove(figure.root); veil(false); figure.dispose?.(); } figure = next; dark = null; figure.root.scale.multiplyScalar(scale); figure.size = scale; scene.add(figure.root); };
-  const stage = {
-    side: 0, async show(look, cheer = false) { stage.land('meadow'); const text = JSON.stringify(look); if (text === shown) return; shown = text; await loadLook(look); if (text !== shown) return; foe = move = null; f = { ...blank(), hearts: 5 }; put(createCharacter(look)); f.weapon = figure.look.weapon; if (cheer) { swing = true; wait = 0; } },
+  let arrived; const stage = {
+    side: 0, ready: new Promise((r) => { arrived = r; }), async show(look, cheer = false) { stage.land('meadow'); const text = JSON.stringify(look); if (text === shown) return; shown = text; await loadLook(look); if (text !== shown) return; foe = move = null; f = { ...blank(), hearts: 5 }; put(createCharacter(look)); arrived(); f.weapon = figure.look.weapon; if (cheer) { swing = true; wait = 0; } },
     /** One of the foes, at home. hidden: only its shape can be seen. */
     async showFoe(id, seed, at, hidden) {
       stage.land(at); const text = `${id} ${seed} ${at}`; if (text === shown) { veil(hidden); return; } shown = text; const k = foeById(id); let next, weapon = 0;

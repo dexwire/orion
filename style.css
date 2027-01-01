@@ -56,7 +56,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .outside[data-page='sign'], .outside[data-page='code'] { justify-content: center; }
 @keyframes enter { from { opacity: 0; translate: -1.5rem 0; } }
 .title { display: grid; gap: 1.6rem; justify-items: start; max-width: 28rem; }
-.title h1 { font-size: clamp(5.5rem, 15vw, 11rem); line-height: 0.8; color: var(--gold); text-shadow: 0 0.3rem 2.5rem rgb(0 0 0 / 0.6); }
+.title h1 { font-size: clamp(4rem, min(10vw, 17vh), 8rem); line-height: 0.8; color: var(--gold); text-shadow: 0 0.3rem 2.5rem rgb(0 0 0 / 0.6); }
 .title form { display: grid; gap: 0.5rem; width: 100%; }
 /* One list at the left, over the picture, as in the Dungeon game */
 .menu-list { display: grid; align-content: start; }
@@ -447,9 +447,19 @@ body:has(.panel.game:not([hidden])) #toasts { left: 50%; translate: -50%; justif
 #toasts .item b { display: block; color: var(--rare); font: 600 1.35rem/1.1 var(--display); }
 #toasts .out { opacity: 0; }
 @keyframes in { from { transform: translateX(-1rem); opacity: 0; } }
-#loading { position: fixed; z-index: 8; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4rem; background: radial-gradient(circle at 50% 45%, #22302a, #0f1613 70%); }
-#loading p { font: 600 clamp(2.4rem, 6vw, 4rem)/1 var(--display); text-align: center; }
-#loading i { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 5px solid var(--well); border-top-color: var(--gold); animation: turn 0.9s linear infinite; }
+#loading { position: fixed; z-index: 8; inset: 0; display: grid; place-content: center; justify-items: center; gap: clamp(0.6rem, 2.5vh, 1.6rem); text-align: center; background: radial-gradient(circle at 50% 55%, #2a3b33, #0f1613 70%); --goat: min(16rem, 42vh, 70vw); }
+#loading .brand, .title h1 { font-family: var(--display); font-weight: 600; line-height: 0.85; color: var(--gold); }
+#loading .brand { font-size: clamp(3.2rem, min(10vw, 15vh), 6.5rem); }
+:is(#loading .brand, .title h1) span { color: var(--text); }
+:is(#loading .brand, .title h1) small { display: block; margin-top: 0.9rem; font-family: 'Alegreya Sans', sans-serif; font-weight: 500; font-size: clamp(1.15rem, 3.2vh, 1.6rem); line-height: 1.1; color: #c8c2ac; text-shadow: none; }
+#loading p { font: 600 clamp(1.5rem, 4vw, 2.2rem)/1.1 var(--display); padding: 0 1rem; min-height: 1.1em; }
+/* A row of 16 pictures that is moved along, one picture at a time. Only transforms, so the goat keeps running while the page is busy building a world. */
+.run { position: relative; width: var(--goat); height: var(--goat); overflow: hidden; }
+.run img { display: block; width: calc(var(--goat) * 16); max-width: none; height: var(--goat); will-change: transform; animation: gallop 0.5s steps(16) infinite; }
+.run i { position: absolute; left: 0; bottom: 3%; width: 200%; height: 3px; background: repeating-linear-gradient(90deg, transparent 0 2%, rgb(232 222 190 / 0.45) 2% 7%, transparent 7% 10%, rgb(232 222 190 / 0.25) 10% 11.5%, transparent 11.5% 12.5%); will-change: transform; animation: ground 0.5s linear infinite; }
+.run { mask-image: linear-gradient(90deg, transparent, #000 18% 82%, transparent); }
+@keyframes gallop { to { transform: translateX(-100%); } }
+@keyframes ground { to { transform: translateX(-50%); } }
 @keyframes turn { to { rotate: 1turn; } }
 
 /* ---------------------------------------------------------------- Touch */
@@ -480,7 +490,7 @@ body[data-device='touch'] #boss { width: 34vw; left: 52%; }
   .panel.outside, .panel.maker { width: 100%; top: auto; height: 62%; padding-top: 2.6rem; background: linear-gradient(0deg, rgb(20 29 25 / 0.98) 88%, rgb(20 29 25 / 0)); }
   .outside[data-page='title'] { width: 100%; background: linear-gradient(0deg, rgb(12 18 15 / 0.94) 60%, transparent); }
   .outside > footer:not(.keys-help), .maker footer, .maker header { padding-right: 0; }
-  .title h1 { font-size: 5rem; }
+  .title h1 { font-size: 3.6rem; }
   .outside > .keys-help { display: none; }
   .game .body { flex-direction: column; overflow: auto; }
   .body.learn { display: flex; }
@@ -493,8 +503,8 @@ body[data-device='touch'] #boss { width: 34vw; left: 52%; }
   .chart { flex: none; aspect-ratio: 1; }
   .settings label { grid-template-columns: 7.5rem 1fr; }
 }
-@media (max-height: 34rem) { .panel.outside, .panel.maker { padding-block: 0.8rem; gap: 0.6rem; } .title { gap: 0.7rem; } .title h1 { font-size: 4rem; } .menu-list button { min-height: 2.6rem; font-size: 1.4rem; } .outside > .keys-help, .game .keys-help { display: none; } #where { font-size: 1rem; } #corner { width: 7rem; } #big { top: 12%; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01s !important; } #numbers span { animation-duration: 0.85s !important; } }
+@media (max-height: 34rem) { .panel.outside, .panel.maker { padding-block: 0.8rem; gap: 0.6rem; } .title { gap: 0.7rem; } .title h1 { font-size: 3.4rem; } .menu-list button { min-height: 2.6rem; font-size: 1.4rem; } .outside > .keys-help, .game .keys-help { display: none; } #where { font-size: 1rem; } #corner { width: 7rem; } #big { top: 12%; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01s !important; } #numbers span { animation-duration: 0.85s !important; } .run img, .run i { animation: none !important; } }
 .maker header { flex-wrap: nowrap; }
 body[data-device='touch'] #task kbd { display: none; }
 @media (orientation: portrait) { #touch nav { top: 11rem; right: 1rem; } body[data-device='touch'] #deck { --w: min(13rem, 38vw); } .maker .sides button { padding-inline: 0.55rem; } }

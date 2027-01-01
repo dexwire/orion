@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Goat</title>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+<script type="module">
+// Draws the goat of the loading screen, one picture for each moment of a stride: window.run(frames, size) gives PNGs with a clear background. tools/goat.py puts them in a row.
+import * as THREE from 'three';
+import { createCharacter, loadLook } from '../src/art/character.js';
+window.run = async (frames = 16, size = 384) => {
+  const look = { kind: 'goat', size: 2, weapon: 4, cloth: '#3f7fc4', outfit: null }; await loadLook(look);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.setSize(size * 2, size * 2, false); renderer.setClearColor(0, 0); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20.5, 1, 0.1, 50), goat = createCharacter(look), sun = new THREE.DirectionalLight('#ffe2b0', 3.4), rim = new THREE.DirectionalLight('#9ac4ff', 1.6);
+  scene.add(goat.root, new THREE.HemisphereLight('#dfe8f0', '#6a6a50', 1.5), sun, rim); sun.position.set(2, 4, 4); rim.position.set(-3, 3, -4);
+  const turn = -Math.PI / 2 - 0.5; goat.root.rotation.y = turn; camera.position.set(0, 1.25, 5.1); camera.lookAt(0, 0.8, 0);
+  const f = { kind: 'player', weapon: 4, combo: 0, x: 0, y: 0, z: 0, yaw: turn, speed: 6.2, vy: 0, grounded: true, airJumps: 0, attackTime: -1, blockedFlash: 0, charge: 0, domeless: 0, stun: 0, down: 0, stats: { downTime: 3 }, freeze: 0, hearts: 5, dash: 0, spin: 0, footfalls: 0 };
+  // It runs, for the sake of everything that swings, but is always drawn on the spot
+  let time = 0; const go = (dt) => { f.x -= Math.sin(turn) * f.speed * dt; f.z -= Math.cos(turn) * f.speed * dt; goat.pose(f, dt, time += dt); }, small = 1 / 480;
+  while (time < 5) go(small); const n = f.footfalls; while (f.footfalls === n) go(small); const from = time; while (f.footfalls < n + 3) go(small); const stride = time - from, out = [], small2 = document.createElement('canvas'), c = small2.getContext('2d'); small2.width = small2.height = size; c.imageSmoothingQuality = 'high';
+  for (let i = 0; i < frames; i++) { renderer.render(scene, camera); c.clearRect(0, 0, size, size); c.drawImage(renderer.domElement, 0, 0, size, size); out.push(small2.toDataURL('image/png')); for (let k = 0; k < 8; k++) go(stride / frames / 8); }
+  return { stride, out };
+};
+window.ready = true;
+</script>
