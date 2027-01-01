@@ -187,7 +187,7 @@ export function createRig(index, color, model) {
   if (streak) root.add(streak.group);
 
   // Arms bend down and out, legs bend forward.
-  const bend = { armR: new THREE.Vector3(0.45, -0.75, 0.5), armL: new THREE.Vector3(-0.45, -0.75, 0.5), legR: new THREE.Vector3(0.12, 0, -1), legL: new THREE.Vector3(-0.12, 0, -1) };
+  const bend = { armR: new THREE.Vector3(0.45, -0.75, 0.5), armL: new THREE.Vector3(-0.45, -0.75, 0.5), legR: new THREE.Vector3(0.03, 0, -1), legL: new THREE.Vector3(-0.03, 0, -1) };
   const arms = ['R', 'L'].map((s) => createReach(bones, [`arm${s}`, `fore${s}`, `hand${s}`], clay, new THREE.Vector3(0, -0.2, 1)));
   const legs = ['R', 'L'].map((s) => createReach(bones, [`leg${s}`, `shin${s}`, `foot${s}`], clay, new THREE.Vector3(0, 0, -1)));
   const loose = LOOSE.filter(([names]) => names.every((name) => bones[name])).map(([names, options]) => createLoose(bones, names, options));
@@ -491,7 +491,7 @@ export function createRig(index, color, model) {
       const cos = Math.cos(sway * relaxed), sin = Math.sin(sway * relaxed);
       const drop = hipsY - clay.bones.hips.at[1]; // the hands go up and down with the hips
       hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8);
-      const loosely = stride * relaxed * (1 - onGuard * 0.55) * (1 - low * 0.4) * (1 - Math.max(talk, fly, air, f.riding || f.stun > 0 ? 1 : 0)) * (throwing || calling ? 0 : 1);
+      const loosely = stride * relaxed * (1 - onGuard * 0.55) * (1 - low * 0.4) * (1 - Math.max(talk, fly, air, f.riding === true || f.stun > 0 ? 1 : 0)) * (throwing || calling ? 0 : 1);
       from.copy(shoulders[0]).applyQuaternion(chestTurn).add(chestAt);
       swingArm(0, hand, loosely * (1 - clamp(v('two'), 0, 1)), cycle, run, reach, sway);
       if (curl) hand.lerp(grip.set(0.16, centre, -0.2), curl);
@@ -545,12 +545,12 @@ export function createRig(index, color, model) {
         const long = leg.length * 0.985, rise = y + Math.max(0, Math.sin(-moves.toe)) * sole * 0.8 + Math.max(0, Math.sin(moves.toe)) * sole * 0.25, hang = from.y - moves.down * long, ahead = moves.ahead * long;
         const inAir = Math.max(hang, rise), stepY = mix(inAir, rise, moves.load);
         foot.set(x + v(`${s}x`), y + v(`${s}y`), z + v(`${s}z`));
-        foot.lerp(grip.set(x * mix(0.62, 0.5, run) + ahead * sideways * 0.65, stepY, from.z * 0.5 + z * 0.5 - ahead * onward), stride);
+        foot.lerp(grip.set(x * mix(0.84, 0.7, run) + ahead * sideways * 0.65, stepY, from.z * 0.5 + z * 0.5 - ahead * onward), stride);
         foot.y += tuck + air * (1 - fly) * 0.03; foot.z -= tuck * 0.5;
         foot.x += v('sx') * 0.3 * (1 - stride);
         // Feet follow the hips up when he leaves the ground.
         foot.y += Math.max(0, -v('dip')) * 0.75;
-        if (f.riding) foot.set(Math.sign(x) * 0.34, 0.13, -0.1); // in the stirrups
+        if (f.riding === true) foot.set(Math.sign(x) * 0.34, 0.13, -0.1); // in the stirrups
         knees.copy(i ? bend.legL : bend.legR).applyQuaternion(hipsTurn);
         legs[i].solve(from, foot, hipsTurn, knees, end);
         // Toes point down while the foot is in the air behind, and up before it lands.
