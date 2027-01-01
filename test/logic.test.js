@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { Refusal, act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { sha256 } from '../src/net/sha256.js';
-import { MOVES, describe } from '../src/rules/moves.js';
+import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
-import { canLearn, derive, learn, newHero } from '../src/rules/hero.js';
+import { canLearn, derive, learn, newHero, priceOf, sells, worth } from '../src/rules/hero.js';
 
 const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
@@ -97,11 +97,28 @@ test('chests, shops, bounties and town projects', () => {
   a.go('build', { id: 'forge' }); assert.equal(db.marks.get(`${world}/town:forge`).value, 1); assert.throws(() => a.go('build', { id: 'forge' }), /gold/);
 });
 
-test('every ability of the open paths can be learned, says what it does, and 15 or so bring target lock', () => {
+test('every ability of the open paths can be learned, says what it does, and a few bring target lock', () => {
   const hero = newHero('x', { weapon: 0 }); hero.xp = 9999; let left = [...MOVES.keys()];
   for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
   assert.deepEqual(left, []); assert.ok(MOVES.size >= 250); assert.ok(derive(hero).lock);
   for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }
-  const locks = [...MOVES.values()].filter((m) => m.lock).length; assert.ok(locks >= 10 && locks <= 20);
+  const locks = [...MOVES.values()].filter((m) => m.lock).length; assert.ok(locks >= 10 && locks <= MOVES.size / 10);
   assert.equal(new Set([...MOVES.keys()].map((id) => id.split('.')[0])).size, 9); assert.equal(PATHS.size, 69);
+});
+
+test('every open path is whole, and every ability in it says what it does', () => {
+  const fx = 'stun slow root fear blind weak silence burn venom bleed push pull lift taunt sleep soft charm'.split(' '), more = 'id name say lock says dash airjump burst wake hitgold petfx chill seek twin dashes'.split(' ');
+  const shapes = new Set(SHAPES), known = (m, stats, where) => { for (const k of Object.keys(stats)) assert.ok(STATS[k] || (where && (FLAGS[k] || more.includes(k))) || ['ember', 'frostbite'].includes(k), `${m.id}: ${k}`); };
+  for (const path of PATHS.values()) {
+    const open = path.abilities.filter((a) => MOVES.has(a.id)).length; assert.ok(open === 0 || open === 14, `${path.id} has ${open}`);
+    for (const a of path.abilities) {
+      const m = MOVES.get(a.id); if (!m) continue; const text = describe(a.id); assert.ok(text.length > 12 && !/undefined|NaN|\[object/.test(text), `${a.id}: ${text}`);
+      if (!m.do) { known(m, m, true); continue; } assert.ok(shapes.has(m.do) && m.cool > 0 && ELEMENTS[m.el], a.id); for (const k of Object.keys(m.fx ?? {})) assert.ok(fx.includes(k), `${a.id}: ${k}`);
+      known(m, m.self ?? {}); known(m, m.give ?? {}); if (m.do === 'pet') assert.ok(PETS[m.pet], a.id); if (['zone', 'wall', 'rain'].includes(m.do)) assert.ok(m.every > 0 && m.time > 0, a.id); if (m.do === 'buff' || m.do === 'pet' || m.self) assert.ok(m.time > 0, a.id); if (['bolt', 'chain', 'line', 'leap', 'rush', 'blink'].includes(m.do)) assert.ok(m.far > 0, a.id); if (['nova', 'cone', 'trap', 'blink', 'zone', 'rain'].includes(m.do) || (m.do === 'leap' && m.dmg)) assert.ok(m.r > 0, a.id);
+    }
+  }
+});
+
+test('better prices, more XP and more finds come with the abilities for them', () => {
+  const item = { tier: 4, rare: 1 }, plain = newHero('x', { kind: 'fox', weapon: 0 }); assert.equal(priceOf(item, plain), worth(item)); assert.equal(sells(item, plain), Math.round(worth(item) * 0.3));
 });

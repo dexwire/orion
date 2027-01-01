@@ -1,6 +1,8 @@
 // What blows and abilities do, once they are on their way. Everyone near sees them. Only the one who cast them deals the damage, and everyone heals themselves.
 import { ELEMENTS } from '../rules/moves.js';
 
+const CLOSE = /^(str\.|dive$|dex\.riding|wpn\.(melee|unarmed|polearms|shields|improvising))/, THROWN = /^wpn\.(ranged|throwing)/;
+
 const SORT = ['melee', 'melee', 'ranged', 'ranged'], TAU = Math.PI * 2;
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -17,6 +19,7 @@ export function createPowers(w) {
     for (const k in more) if (!['push', 'pull', 'lift'].includes(k)) more[k] = round(more[k] * (1 + w.me.stat('lasting')));
     if (more.push) more.push = round(more.push * (1 + w.me.stat('push')));
     const ember = w.me.stat('ember'), frost = w.me.stat('frostbite'); if (ember) more.burn = Math.max(more.burn ?? 0, 2); if (frost) more.slow = Math.max(more.slow ?? 0, frost);
+    const venom = base > 0 && w.me.stat('envenom'); if (venom) more.venom = Math.max(more.venom ?? 0, venom); if (base > 0 && Math.random() < w.me.stat('daze')) more.stun = Math.max(more.stun ?? 0, 1);
     w.foes.strike(foe, base > 0 ? damage + ember : 0, Object.keys(more).length ? more : null, el, { crit, from });
     if (drain) { const got = damage * drain; w.me.heal(got); if (share) w.cast({ k: 'help', heal: round(got), r: 12, at: [round(w.me.x), round(w.me.z)] }); }
     return damage;
@@ -37,7 +40,7 @@ export function createPowers(w) {
       const dx = f.x - me.x, dz = f.z - me.z, d = Math.hypot(dx, dz) || 1e-3, off = d - f.r; if (off > r || Math.abs(f.y - me.y) > 2.2 + f.tall * 0.4) continue;
       if (arc > -1 && off > 0.4 && (-dx * Math.sin(me.yaw) - dz * Math.cos(me.yaw)) / d < arc) continue;
       me.struck.add(f); strike(f, base, sort, { el: power >= 1 ? 'shadow' : ['steel', 'storm'][me.weapon], fx: { push: s.push * (0.8 + power * 2) } }); me.freeze = 0.045 + power * 0.05; w.rumble(0.3 + power * 0.4, 0.4, 70); w.shake(0.16 + power * 0.4); w.sound(me.weapon === 1 ? 'hitHammer' : 'hitSword', f);
-      const leech = me.stat('leech'); if (leech) me.heal(leech, true); if (me.has('hitgold') && Math.random() < me.base.hitgold) effects.gold(f, 1);
+      const leech = me.stat('leech'); if (leech) me.heal(leech, true); if (me.base.manahit) me.mp = Math.min(me.base.mp, me.mp + me.base.manahit); if (me.has('hitgold') && Math.random() < me.base.hitgold) effects.gold(f, 1);
     }
   }
   const spot = (p) => [round(p.x), round(p.y), round(p.z)];
@@ -64,53 +67,63 @@ export function createPowers(w) {
     return r;
   }
   const show = (at, r, el, sound = null) => { effects.ring(at, r, el); if (sound) w.sound(sound, at); w.cast({ k: 'ring', at: spot(at), r: round(r), el, s: sound }); };
-  const VOICE = { fire: 'blaze', storm: 'storm', ice: 'nova', shadow: 'nova', life: 'heroBack', gold: 'charge', force: 'slam', rage: 'slam', steel: 'whirl', poison: 'burn' };
+  const VOICE = { fire: 'blaze', storm: 'storm', ice: 'nova', shadow: 'nova', life: 'heroBack', gold: 'charge', force: 'slam', rage: 'slam', steel: 'whirl', poison: 'burn', stone: 'slam', water: 'nova', light: 'charge', moon: 'heroBack', sound: 'storm', time: 'charge', mind: 'nova', blood: 'burn' };
 
   function field(d, mine) {
     const y = d.y ?? ground(d.x, d.z, w.me.y), f = { ...d, y, left: d.time, beat: 0, mine, spots: d.len ? Array.from({ length: Math.ceil(d.len / 1.5) }, (_, i, all = Math.ceil(d.len / 1.5)) => { const o = ((i + 0.5) / all - 0.5) * d.len; return { x: d.x + Math.cos(d.yaw) * o, z: d.z - Math.sin(d.yaw) * o }; }) : null };
-    f.marks = (f.spots ?? [f]).map((s) => effects.circles.add(s.x, s.z, ground(s.x, s.z, y), f.spots ? 1 : d.r, ELEMENTS[d.el], 1)); fields.push(f);
+    f.marks = (f.spots ?? [f]).map((s) => effects.circles.add(s.x, s.z, ground(s.x, s.z, y), f.spots ? 1 : d.r, ELEMENTS[d.el], 1)); f.age = 0; if (f.stops && f.spots) { for (const s of f.spots) s.y = ground(s.x, s.z, y); f.rocks = effects.wall(f.spots, d.yaw, d.el === 'stone' ? 'rock' : 'stake'); for (const s of f.spots) effects.puff({ x: s.x, y: s.y + 0.2, z: s.z }, 4, 2, 0.3); } fields.push(f);
   }
   /** An ability of the hero here goes off. power: how far it was charged, 0 to 1. */
-  function cast(m, power) {
-    const me = w.me, big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power), el = power >= 1 ? 'shadow' : m.el, sort = m.mp ? 'spell' : m.id.startsWith('str.') || m.id === 'dive' || m.id.startsWith('wpn.melee') ? 'melee' : m.id.startsWith('wpn.ranged') ? 'ranged' : 'spell';
+  function cast(m, power, again) {
+    const me = w.me; if (again && me.hp <= 0) return;
+    if (!again) {
+      if (m.pay) { const pay = Math.min(m.pay, me.hp - 1); me.hp -= pay; w.text(me, `-${Math.round(pay)}`, '#ff8a7a'); } if (m.mana) me.mp = Math.min(me.base.mp, me.mp + m.mana); if (m.brew) { const was = me.potions; me.potions = Math.max(was, Math.min(me.base.potions, was + m.brew)); }
+      if (m.do !== 'again' && m.do !== 'home') me.before = m; for (let i = 1; i < (m.hits ?? 1); i++) after(i * 0.14, () => cast(m, power, true));
+    }
+    const big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power), el = power >= 1 ? 'shadow' : m.el, sort = m.mp ? 'spell' : CLOSE.test(m.id) ? 'melee' : THROWN.test(m.id) ? 'ranged' : 'spell';
     const far = (m.far ?? 0) * (1 + me.stat('far')), t = w.target(me, Math.max(far, 6)), aimed = () => { if (t && Math.hypot(t.x - me.x, t.z - me.z) < far + 3) return { x: t.x, y: t.y, z: t.z }; const d = Math.min(far, 7), a = w.camYaw(), at = { x: me.x - Math.sin(a) * d, z: me.z - Math.cos(a) * d }; return { ...at, y: ground(at.x, at.z, me.y) }; };
     const run = { fx: m.fx, el, drain: m.drain, share: m.share };
     w.sound(m.do === 'bolt' ? (m.lob ? 'throw' : 'magic') : VOICE[el] ?? 'magic', me, { gain: 0.9 });
     if (m.self && m.do !== 'buff') me.buff(m.id, m.self, m.time);
     switch (m.do) {
       case 'bolt': shoot({ ...m, dmg, sort, el, far: far || 20, r: (m.r ?? (power >= 1 ? 1.8 : 0)) * big, size: (m.look === 'rock' ? 1 : 1.15) + power * 0.8, pierce: (sort === 'ranged' ? me.stat('pierce') | 0 : 0) + (power >= 1 && !m.r ? 2 : 0), seek: me.has('seek') }); break;
-      case 'nova': { const at = m.far ? aimed() : { x: me.x, y: me.y, z: me.z }, r = burstAt(at, m.r * big, dmg, sort, el, m.fx, run); show(at, r, el); w.shake(0.35 + power * 0.3); if (m.share) { /* healed inside strike */ } break; }
+      case 'nova': { const at = m.far ? aimed() : { x: me.x, y: me.y, z: me.z }, go = () => { const r = burstAt(at, m.r * big, dmg, sort, el, m.fx, run); show(at, r, el); w.shake(0.35 + power * 0.3); }; if (m.late) { const mark = effects.circles.add(at.x, at.z, at.y, m.r, ELEMENTS[el], 1); after(m.late, () => { mark.end(); go(); }); } else go(); break; }
       case 'cone': case 'line': {
         const reach = (m.do === 'cone' ? m.r : far) * big * (m.do === 'cone' ? 1 + me.stat('area') : 1), sx = -Math.sin(me.yaw), sz = -Math.cos(me.yaw);
-        for (const f of w.foes.near(me.x, me.z, reach + 2.5)) { const dx = f.x - me.x, dz = f.z - me.z, ahead = dx * sx + dz * sz, side = Math.abs(dx * sz - dz * sx); if (ahead < -0.6 || ahead - f.r > reach || Math.abs(f.y - me.y) > 3.5) continue; if (m.do === 'cone' ? side - f.r > 0.9 + ahead * 0.75 : side - f.r > 0.9 * big) continue; strike(f, dmg, sort, run); }
+        for (const f of w.foes.near(me.x, me.z, reach + 2.5)) { const dx = f.x - me.x, dz = f.z - me.z, ahead = dx * sx + dz * sz, side = Math.abs(dx * sz - dz * sx); if (ahead < -0.6 || ahead - f.r > reach || Math.abs(f.y - me.y) > 3.5) continue; if (m.do === 'cone' ? side - f.r > 0.9 + ahead * 0.75 : side - f.r > (m.wide ?? 0.9) * big) continue; strike(f, dmg, sort, run); }
         const d = { k: 'fan', p: spot(me), a: round(me.yaw), r: round(reach), el, line: m.do === 'line' ? 1 : 0 }; fan(d); w.cast(d); w.shake(0.3); break;
       }
       case 'chain': { let at = mid(me), last = t && Math.hypot(t.x - me.x, t.z - me.z) < far + 2 ? t : w.foes.closest(me.x, me.z, far); const hit = new Set(), points = [spot(at)]; for (let i = 0; last && i < m.n + (power >= 1 ? 2 : 0); i++) { hit.add(last); points.push(spot(mid(last))); strike(last, dmg, sort, run); at = last; last = w.foes.closest(at.x, at.z, 8, hit); } if (points.length < 2) points.push([round(me.x - Math.sin(me.yaw) * 6), round(me.y + 1), round(me.z - Math.cos(me.yaw) * 6)]); const d = { k: 'arc', points, el }; arcs(d); w.cast(d); break; }
       case 'strike': {
         const near = !m.far, f = near ? w.foes.front(me, 3.2 + me.stat('reach')) : t && Math.hypot(t.x - me.x, t.z - me.z) < far + 2 ? t : null; me.freeze = near ? 0.06 : 0;
         if (near) { const a = Math.sin(me.yaw), c = Math.cos(me.yaw); if (f) me.yaw = Math.atan2(me.x - f.x, me.z - f.z); me.vx -= a * 5; me.vz -= c * 5; me.combo = 2; me.attackTime = 0.13; me.shot = true; me.struck = new Set(w.foes.all()); }
-        if (!f) { if (!near) { w.say('No target near enough.'); me.cool[m.id] = Math.min(me.cool[m.id], 0.8); me.mp = Math.min(me.base.mp, me.mp + (m.mp ?? 0)); } break; }
-        strike(f, dmg, sort, run); const d = { k: 'arc', points: [near ? spot(mid(f)) : [round(me.x - Math.sin(me.yaw) * 0.5), round(me.y + 1.2), round(me.z - Math.cos(me.yaw) * 0.5)], spot(mid(f))], el, big: 1 }; arcs(d); w.cast(d); if (el === 'storm') effects.bolt(f, 1, 'storm'); w.shake(0.3); break;
+        if (!f) { if (!near) { w.say('No target near enough.'); if (again) break; me.cool[m.id] = Math.min(me.cool[m.id], 0.8); me.mp = Math.min(me.base.mp, me.mp + (m.mp ?? 0)); } break; }
+        if (m.r || m.late) { const land = () => { if (!w.foes.get(f.id)) return; const at = { x: f.x, y: f.y, z: f.z }; if (f.hp > 0) strike(f, dmg, sort, run); if (m.r) { for (const o of w.foes.near(at.x, at.z, m.r + 2)) if (o !== f && Math.hypot(o.x - at.x, o.z - at.z) - o.r < m.r) strike(o, dmg * 0.7, sort, { fx: m.fx, el, from: at }); } show(at, m.r ?? 1.8, el); }; if (m.late) { effects.lift(f, el); f.shown = 5; after(m.late, land); } else land(); } else strike(f, dmg, sort, run);
+        const d = { k: 'arc', points: [near ? spot(mid(f)) : [round(me.x - Math.sin(me.yaw) * 0.5), round(me.y + 1.2), round(me.z - Math.cos(me.yaw) * 0.5)], spot(mid(f))], el, big: 1 }; arcs(d); w.cast(d); if (el === 'storm') effects.bolt(f, 1, 'storm'); w.shake(0.3); break;
       }
       case 'zone': case 'rain': case 'wall': {
         const at = m.here || m.follow ? { x: me.x, y: me.y, z: me.z } : m.do === 'wall' ? { x: me.x - Math.sin(me.yaw) * Math.min(m.far, 5), y: me.y, z: me.z - Math.cos(me.yaw) * Math.min(m.far, 5) } : aimed();
-        const d = { k: 'field', x: round(at.x), y: round(ground(at.x, at.z, at.y)), z: round(at.z), r: round((m.r ?? 1) * big * (1 + me.stat('area'))), time: m.time, every: m.every, el, rain: m.do === 'rain' ? 1 : 0, bolts: m.bolts ? 1 : 0, heal: m.heal ? round(m.heal * (1 + me.stat('healing'))) : 0, len: m.len ? m.len * big : 0, yaw: round(me.yaw), who: m.follow ? w.id() : 0 };
+        const d = { k: 'field', x: round(at.x), y: round(ground(at.x, at.z, at.y)), z: round(at.z), r: round((m.r ?? 1) * big * (1 + me.stat('area'))), time: m.time, every: m.every, el, rain: m.do === 'rain' ? 1 : 0, bolts: m.bolts ? 1 : 0, stops: m.stops ? 1 : 0, give: m.give ? [m.id, m.give, m.name] : 0, heal: m.heal ? round(m.heal * (1 + me.stat('healing'))) : 0, len: m.len ? m.len * big : 0, yaw: round(me.yaw), who: m.follow ? w.id() : 0 };
         field(d, { dmg, sort, fx: m.fx }); w.cast(d); break;
       }
       case 'buff': {
-        me.buff(m.id, { ...m.self }, m.time, { hide: m.hide, free: m.free, noshots: m.noshots, pulse: m.pulse, grow: m.grow, el, name: m.name });
+        const extra = { shield: m.shield && Math.round(m.shield * me.base.scale), blocks: m.blocks, reflect: m.reflect, next: m.next };
+        me.buff(m.id, { ...m.self }, m.time, { form: m.form, mount: m.mount, hide: m.hide, free: m.free, noshots: m.noshots, pulse: m.pulse, grow: m.grow, el, name: m.name, ...extra });
+        if (m.form || m.mount) effects.puff({ x: me.x, y: me.y + 0.6, z: me.z }, 14, 2.5, 0.4);
         if (m.fresh) for (const id in me.cool) if (id !== m.id) me.cool[id] = 0; if (m.free) me.ails = {};
-        effects.lift(me, el); w.cast({ k: 'help', at: [round(me.x), round(me.z)], r: 12, el, buff: m.all ? [m.id, m.self, m.time, m.name] : 0 }); break;
+        effects.lift(me, el); w.cast({ k: 'help', at: [round(me.x), round(me.z)], r: 12, el, buff: m.all ? [m.id, m.self ?? {}, m.time, m.name, extra] : 0 }); break;
       }
       case 'heal': {
-        const much = m.heal * (1 + me.stat('healing')) + me.stat('hp') * 0.02; me.heal(much); if (m.cure) me.cure(); if (m.tick) me.buff(m.id, { regen: m.tick * (1 + me.stat('healing')) }, m.time, { el, name: m.name }); if (m.fresh) for (const id in me.cool) if (id !== m.id) me.cool[id] = 0;
+        const much = m.heal ? m.heal * (1 + me.stat('healing')) + me.stat('hp') * 0.02 : 0; if (much) me.heal(much); if (m.cure) me.cure(); if (m.tick) me.buff(m.id, { regen: m.tick * (1 + me.stat('healing')) }, m.time, { el, name: m.name }); if (m.fresh) for (const id in me.cool) if (id !== m.id) me.cool[id] = 0;
         effects.lift(me, el); w.cast({ k: 'help', at: [round(me.x), round(me.z)], r: m.r ?? 0, el, heal: m.all ? round(much) : 0, cure: m.cure ? 1 : 0, wake: m.revive ? 1 : 0, buff: m.all && m.tick ? [m.id, { regen: m.tick }, m.time, m.name] : 0 }); break;
       }
       case 'pet': w.pets.call(m, dmg); effects.lift(me, el); break;
+      case 'again': if (me.before) cast({ ...me.before, dmg: (me.before.dmg ?? 0) * 0.66, heal: (me.before.heal ?? 0) * 0.66, pay: 0, mana: 0 }, 0); else w.say('There is nothing to repeat yet.'); break;
+      case 'home': w.home(); break;
       case 'trap': for (let i = 0; i < m.n; i++) { const a = (i / m.n) * TAU, out = m.n > 1 ? 2.6 : 1.4, x = m.n > 1 ? me.x + Math.sin(a) * out : me.x - Math.sin(me.yaw) * out, z = m.n > 1 ? me.z + Math.cos(a) * out : me.z - Math.cos(me.yaw) * out, y = ground(x, z, me.y); fields.push({ x, z, y, r: m.r, left: m.time, trap: { dmg, sort, fx: m.fx }, el, arm: 0.5, marks: [effects.circles.add(x, z, y, 0.7, ELEMENTS[el], 2)] }); } break;
       case 'leap': { const at = t && Math.hypot(t.x - me.x, t.z - me.z) < m.far + 2 ? { x: t.x, z: t.z } : { x: me.x - Math.sin(me.yaw) * m.far, z: me.z - Math.cos(me.yaw) * m.far }, d = Math.max(0.1, Math.hypot(at.x - me.x, at.z - me.z) - (t ? 1 : 0)), time = 0.62, v = Math.min(d, m.far) / time; me.runs = { x: (at.x - me.x) / d, z: (at.z - me.z) / d, v: Math.min(v, 24), left: time }; me.vy = 9; me.grounded = false; me.safe = time; if (m.dmg) me.leapt = () => { const r = burstAt(me, m.r * big, dmg, sort, el, m.fx, run); show({ x: me.x, y: me.y, z: me.z }, r, el, 'slam'); w.shake(0.6); }; break; }
       case 'rush': { const hit = new Set(), a = me.yaw, v = 26; me.safe = m.far / v + 0.1; me.runs = { x: -Math.sin(a), z: -Math.cos(a), v, left: (m.far * big) / v, step: () => { effects.trail({ x: me.x, y: me.y + 0.8, z: me.z }, el, 2); if (m.dmg) for (const f of w.foes.near(me.x, me.z, 4)) if (!hit.has(f) && Math.hypot(f.x - me.x, f.z - me.z) - f.r < 1.3) { hit.add(f); strike(f, dmg, sort, run); } } }; effects.dash(me, ELEMENTS[el][0]); break; }
-      case 'blink': { const from = { x: me.x, y: me.y, z: me.z }, a = t ? Math.atan2(me.x - t.x, me.z - t.z) : me.yaw, want = Math.min(m.far, t ? Math.max(1, Math.hypot(t.x - me.x, t.z - me.z) - 1.2) : m.far), to = { x: me.x - Math.sin(a) * want, y: me.y + 1, z: me.z - Math.cos(a) * want }, k = zone.sight({ ...from, y: from.y + 1 }, to, 0.4, false); me.x += (to.x - me.x) * k; me.z += (to.z - me.z) * k; me.y = Math.max(me.y, zone.floor(me.x, me.z, me.y + 1)); zone.push(me, 0.4, 1.6); const d = { k: 'arc', points: [spot(mid({ ...from, tall: 1.6 })), spot(mid(me))], el, big: 2 }; arcs(d); w.cast(d); show({ x: me.x, y: me.y, z: me.z }, burstAt(me, m.r * big, dmg, sort, el, m.fx, run), el, 'storm'); break; }
+      case 'blink': { const from = { x: me.x, y: me.y, z: me.z }, aims = t && m.dmg && !m.leave, a = aims ? Math.atan2(me.x - t.x, me.z - t.z) : me.yaw, want = Math.min(m.far, aims ? Math.max(1, Math.hypot(t.x - me.x, t.z - me.z) - 1.2) : m.far), to = { x: me.x - Math.sin(a) * want, y: me.y + 1, z: me.z - Math.cos(a) * want }, k = zone.sight({ ...from, y: from.y + 1 }, to, 0.4, false); me.x += (to.x - me.x) * k; me.z += (to.z - me.z) * k; me.y = Math.max(me.y, zone.floor(me.x, me.z, me.y + 1)); zone.push(me, 0.4, 1.6); const d = { k: 'arc', points: [spot(mid({ ...from, tall: 1.6 })), spot(mid(me))], el, big: 2 }; arcs(d); w.cast(d); const at = m.leave ? from : { x: me.x, y: me.y, z: me.z }; if (m.dmg || m.fx) show(at, burstAt(at, m.r * big, dmg, sort, el, m.fx, run), el, 'storm'); else effects.lift(me, el); break; }
     }
   }
   function fan(d) { const at = { x: d.p[0], y: d.p[1], z: d.p[2] }; for (let i = 1; i <= 5; i++) after(i * 0.035, () => { const o = (d.r * i) / 5, x = at.x - Math.sin(d.a) * o, z = at.z - Math.cos(d.a) * o, n = d.line ? 1 : 1 + Math.floor(i * 0.7); for (let j = 0; j < n; j++) { const side = n > 1 ? (j / (n - 1) - 0.5) * o * 1.3 : 0, p = { x: x + Math.cos(d.a) * side, z: z - Math.sin(d.a) * side }; p.y = ground(p.x, p.z, at.y); effects.hit({ ...p, y: p.y + 0.7 }, d.el, 1.3); if (d.el === 'fire') effects.fire(p, 0.9); if (d.el === 'force' || d.el === 'steel') effects.puff(p, 3, 2, 0.2); } }); }
@@ -126,7 +139,7 @@ export function createPowers(w) {
     else if (d.k === 'help') {
       const who = w.friend(from); if (who && d.el) effects.lift(who, d.el);
       if (Math.hypot(w.me.x - d.at[0], w.me.z - d.at[1]) > d.r) return;
-      if (d.wake && w.me.fallen) w.me.rise(0.5); if (d.heal) w.me.heal(d.heal); if (d.cure) w.me.cure(); if (d.buff) { w.me.buff(d.buff[0], d.buff[1], d.buff[2], { el: d.el, name: d.buff[3] }); effects.lift(w.me, d.el); }
+      if (d.wake && w.me.fallen) w.me.rise(0.5); if (d.heal) w.me.heal(d.heal); if (d.cure) w.me.cure(); if (d.buff) { w.me.buff(d.buff[0], d.buff[1], d.buff[2], { el: d.el, name: d.buff[3], ...d.buff[4] }); effects.lift(w.me, d.el); }
     }
   }
   function update(dt) {
@@ -138,7 +151,7 @@ export function createPowers(w) {
       const steps = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy, s.vz) * dt) / 0.5));
       for (let j = 0; j < steps && !done; j++) {
         s.x += (s.vx * dt) / steps; s.y += (s.vy * dt) / steps; s.z += (s.vz * dt) / steps;
-        for (const f of w.foes.near(s.x, s.z, 3)) { if (s.hit.has(f) || f.hp <= 0) continue; const p = mid(f); if (Math.hypot(s.x - f.x, s.z - f.z) > f.r + 0.25 * s.size || s.y < f.y - 0.3 || s.y > f.y + f.tall + 0.4) continue; s.hit.add(f); if (s.mine && !s.r) { strike(f, s.mine.dmg * (s.mine.soft ? w.me.base.scale : 1), s.mine.sort, { fx: s.mine.fx, el: s.el, from: { x: s.x - s.vx * 0.1, z: s.z - s.vz * 0.1 } }); w.sound(s.el === 'force' ? 'hitPebble' : 'hitMagic', f); } else effects.hit(p, s.el); if (s.r || s.pierce-- <= 0) { done = true; break; } }
+        for (const f of w.foes.near(s.x, s.z, 3)) { if (s.hit.has(f) || f.hp <= 0) continue; const p = mid(f); if (Math.hypot(s.x - f.x, s.z - f.z) > f.r + 0.25 * s.size || s.y < f.y - 0.3 || s.y > f.y + f.tall + 0.4) continue; s.hit.add(f); if (s.mine && !s.r) { strike(f, s.mine.dmg * (s.mine.soft ? w.me.base.scale : 1), s.mine.sort, { fx: s.mine.fx, drain: s.mine.drain, el: s.el, from: { x: s.x - s.vx * 0.1, z: s.z - s.vz * 0.1 } }); w.sound(s.el === 'force' ? 'hitPebble' : 'hitMagic', f); } else effects.hit(p, s.el); if (s.r || s.pierce-- <= 0) { done = true; break; } }
         if (!done && (zone.solid(s.x, s.y, s.z, 0.08) || s.gone > s.far || s.age > 5)) done = true;
       }
       s.model.position.set(s.x, s.y, s.z); if (s.spin) s.model.rotation.set(s.age * -11, s.a, 0); else s.model.rotation.set(Math.asin(Math.max(-1, Math.min(1, s.vy / (Math.hypot(s.vx, s.vy, s.vz) || 1)))), Math.atan2(-s.vx, -s.vz), 0, 'YXZ');
@@ -148,19 +161,21 @@ export function createPowers(w) {
     for (let i = fields.length - 1; i >= 0; i--) {
       const f = fields[i]; f.left -= dt; f.beat = (f.beat ?? 0) - dt;
       if (f.who) { const who = f.mine ? w.me : w.friend(f.who); if (who) { f.x = who.x; f.z = who.z; f.y = ground(f.x, f.z, who.y); f.marks[0].move(f.x, f.z, f.y); } }
-      f.marks.forEach((m) => m.show(Math.min(1, f.left * 1.5)));
+      f.marks.forEach((m) => m.show(Math.min(1, f.left * 1.5))); f.age = (f.age ?? 0) + dt; f.rocks?.show(Math.min(1, f.left * 2), f.age); if (f.stops && !f.spots && (f.pulse = (f.pulse ?? 0) - dt) <= 0) { f.pulse = 0.6; effects.dome(f, f.r); }
       if (f.trap) { f.arm -= dt; if (f.arm <= 0 && w.foes.near(f.x, f.z, 3).some((e) => Math.hypot(e.x - f.x, e.z - f.z) - e.r < 0.9)) { burstAt(f, f.r, f.trap.dmg, f.trap.sort, f.el, f.trap.fx); show(f, f.r, f.el, 'boom'); f.left = 0; } }
       else {
         const spots = f.spots ?? [f]; for (const s of spots) if (Math.random() < dt * (f.spots ? 14 : 8 + f.r * 5)) effects.field(s.x, s.z, f.y, f.spots ? 0.9 : f.r, f.el);
         if (f.beat <= 0) {
           f.beat = f.every;
           if (f.rain) { const a = Math.random() * TAU, d = f.r * Math.sqrt(Math.random()), all = f.mine ? w.foes.near(f.x, f.z, f.r + 1) : [], aim = all[Math.floor(Math.random() * all.length)], at = aim ? { x: aim.x, z: aim.z } : { x: f.x + Math.cos(a) * d, z: f.z + Math.sin(a) * d }; at.y = ground(at.x, at.z, f.y); if (f.bolts) { effects.bolt(at, 1, f.el); w.sound('storm', at, { gain: 0.45 }); } else { effects.arc({ x: at.x, y: at.y + 9, z: at.z }, at, f.el, 1.4); effects.hit({ ...at, y: at.y + 0.3 }, f.el, 1.2); } if (f.mine) burstAt(at, 2, f.mine.dmg, f.mine.sort, f.el, f.mine.fx); }
-          else if (f.heal) { if (Math.hypot(w.me.x - f.x, w.me.z - f.z) < f.r) w.me.heal(f.heal); }
-          else if (f.mine) for (const e of w.foes.near(f.x, f.z, (f.len || f.r) + 2)) if (spots.some((s) => Math.hypot(e.x - s.x, e.z - s.z) - e.r < (f.spots ? 1 : f.r)) && Math.abs(e.y - f.y) < 3) strike(e, f.mine.dmg, f.mine.sort, { fx: f.mine.fx, el: f.el });
+          else if ((f.heal || f.give) && Math.hypot(w.me.x - f.x, w.me.z - f.z) < f.r) { if (f.heal) w.me.heal(f.heal); if (f.give) w.me.buff(f.give[0], f.give[1], f.every + 0.4, { el: f.el, name: f.give[2] }); }
+          if (f.mine && !f.rain && (f.mine.dmg || f.mine.fx)) for (const e of w.foes.near(f.x, f.z, (f.len || f.r) + 2)) if (spots.some((s) => Math.hypot(e.x - s.x, e.z - s.z) - e.r < (f.spots ? 1 : f.r)) && Math.abs(e.y - f.y) < 3) strike(e, f.mine.dmg, f.mine.sort, { fx: f.mine.fx, el: f.el });
         }
       }
-      if (f.left <= 0) { f.marks.forEach((m) => m.end()); fields.splice(i, 1); }
+      if (f.left <= 0) { f.marks.forEach((m) => m.end()); f.rocks?.end(); fields.splice(i, 1); }
     }
   }
-  return { cast, blow, see, update, strike, burst(at, r, dmg, el, fx) { show({ x: at.x, y: at.y, z: at.z }, burstAt(at, r, dmg, 'spell', el, fx), el); }, count: () => flying.length + fields.length };
+  /** Whether a wall or a dome keeps a shot of a foe from going on. */
+  const stops = (x, z, y) => fields.some((f) => f.stops && Math.abs(y - f.y) < 4.5 && (f.spots ? f.spots.some((s) => Math.hypot(x - s.x, z - s.z) < 1.1) : Math.hypot(x - f.x, z - f.z) < f.r));
+  return { cast, blow, see, stops, update, strike, burst(at, r, dmg, el, fx) { show({ x: at.x, y: at.y, z: at.z }, burstAt(at, r, dmg, 'spell', el, fx), el); }, count: () => flying.length + fields.length };
 }
