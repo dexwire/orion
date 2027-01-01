@@ -221,7 +221,7 @@ export function createRig(index, color, model) {
   const ankles = [clay.bones.footR.at, clay.bones.footL.at];
 
   let walk = 0, gait = 0, stride = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
-  let talk = 0;
+  let talk = 0, low = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
   let last = null; // { x, y, z, yaw } in the frame before
@@ -324,6 +324,7 @@ export function createRig(index, color, model) {
       blend(poses.ready, onGuard);
       blend(poses.run, stride * (1 - onGuard * 0.45) * (f.speed < 0 ? 0.5 : 1));
       if (!f.grounded) blend(poses.air, air);
+      low = ease(low, f.sneak || f.bent ? 1 : 0, dt, 9); if (low > 0.01) { goal[N.dip] += (f.bent ? 0.2 : 0.13) * low; goal[N.cp] -= (f.bent ? 0.6 : 0.34) * low; goal[N.hp] -= 0.16 * low; goal[N.np] += 0.3 * low; goal[N.lz] -= 0.1 * low; }
       if (f.blocking && poses.block) blend(poses.block, 1);
       if (fly > 0.05 && poses.fly) blend(poses.fly, fly);
       if (poses.talk) {

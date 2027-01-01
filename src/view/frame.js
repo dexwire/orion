@@ -94,12 +94,12 @@ function seeThrough(finish) {
   return material;
 }
 
-const NEARBY = 28; // metres
-const SMALL = new Set(['mushroom', 'glowshroom', 'bush', 'drybush', 'barrel', 'log', 'bones', 'railing', 'lantern', 'fence', 'torch', 'bouncecap', 'icicle', 'reeds', 'lilypads', 'stump']);
+const NEARBY = 28, WHITE = new THREE.Color('#ffffff'); // metres
+const SMALL = new Set(['lootsack', 'mushroom', 'glowshroom', 'bush', 'drybush', 'barrel', 'log', 'bones', 'railing', 'lantern', 'fence', 'torch', 'bouncecap', 'icicle', 'reeds', 'lilypads', 'stump']);
 
-export const createProps = (list) => { const work = propsMaker(list); let step; do step = work.next(); while (!step.done); return step.value; };
-/** The same in small steps, for a place that is made while the game runs. */
-export function* propsMaker(list) {
+export const createProps = (list, gone) => { const work = propsMaker(list, gone); let step; do step = work.next(); while (!step.done); return step.value; };
+/** The same in small steps, for a place that is made while the game runs. gone: the finds that are not there now, by their ids. Call changed(id) after a change to it. */
+export function* propsMaker(list, gone = new Set()) {
   const models = new Map();
   const totals = new Map();
   const uses = [];
@@ -132,7 +132,7 @@ export function* propsMaker(list) {
     group.add(mesh);
   }
   const cells = new Map(); // what stands close together is shown and hidden together
-  const ids = new Map();
+  const ids = new Map(), finds = new Map(), here = (p) => !gone.has(p[2]);
   const m = new THREE.Object3D();
   const tint = new THREE.Color();
   const rand = random(88);
@@ -146,7 +146,7 @@ export function* propsMaker(list) {
     if (prop.kind === 'basalt') m.scale.y = prop.tall;
     m.updateMatrix();
     const natural = ['oak', 'tree', 'pine', 'snowpine', 'bush', 'boulder', 'basalt', 'cactus', 'palm', 'mangrove', 'spire', 'clay'].includes(prop.kind);
-    const v = natural ? 0.86 + rand() * 0.24 : 1;
+    const v = natural && !prop.tint ? 0.86 + rand() * 0.24 : 1;
     const reach = SMALL.has(prop.kind) ? 85 : 172, place = [reach, Math.floor(prop.x / NEARBY), Math.floor(prop.z / NEARBY)].join();
     if (!cells.has(place)) cells.set(place, { x: 0, z: 0, reach, shown: true, parts: [] });
     const cell = cells.get(place);
@@ -154,8 +154,9 @@ export function* propsMaker(list) {
       const mesh = meshes.get(finish);
       const instance = mesh.addInstance(id);
       mesh.setMatrixAt(instance, m.matrix);
-      mesh.setColorAt(instance, tint.setRGB(v, v, v));
-      cell.parts.push([mesh, instance]);
+      mesh.setColorAt(instance, prop.tint ? tint.set(prop.tint).lerp(WHITE, 0.25).multiplyScalar(1.35) : tint.setRGB(v, v, v));
+      const part = [mesh, instance, prop.find]; cell.parts.push(part);
+      if (prop.find) { if (!finds.has(prop.find)) finds.set(prop.find, { cell, parts: [] }); finds.get(prop.find).parts.push(part); if (!here(part)) mesh.setVisibleAt(instance, false); }
     }
   }
   for (const [place, cell] of cells) {
@@ -165,6 +166,7 @@ export function* propsMaker(list) {
   }
   return {
     group,
+    changed(id) { const f = finds.get(id); if (f) for (const part of f.parts) part[0].setVisibleAt(part[1], f.cell.shown && here(part)); },
     dispose() { for (const mesh of meshes.values()) { mesh.dispose(); mesh.material.dispose(); } },
     /** Leaves out what the haze hides anyway, and small things far away. */
     show({ x, z }, haze) {
@@ -172,7 +174,7 @@ export function* propsMaker(list) {
         const shown = Math.hypot(cell.x - x, cell.z - z) < Math.min(cell.reach, haze + 12) + NEARBY * 0.71;
         if (shown === cell.shown) continue;
         cell.shown = shown;
-        for (const [mesh, instance] of cell.parts) mesh.setVisibleAt(instance, shown);
+        for (const part of cell.parts) part[0].setVisibleAt(part[1], shown && here(part));
       }
     },
   };

@@ -2,6 +2,7 @@
 import { SADDLE, createMount } from '../art/mount.js';
 import { growthOf } from '../rules/hero.js';
 import { formLook, petLook } from '../rules/moves.js';
+import { MASTERS } from '../rules/quests.js';
 import { CREATURES, PARTS, COLORS, createCharacter, loadLook, plainLook } from '../art/character.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -11,7 +12,7 @@ const round = (v) => Math.round(v * 100) / 100;
 /** What a hero has turned into, for a while: a row like those of helpers. */
 const changed = (me) => { const f = me.buffs.find((b) => b.form)?.form, g = me.buffs.find((b) => b.grow)?.grow ?? 1, m = me.buffs.find((b) => b.mount)?.mount ?? 0; return f || g !== 1 || m ? [['@', f ? [f.kind, f.size, f.skin] : 0, g, m]] : []; };
 /** How a hero is told to others, a few times a second. */
-export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0), blows, me.combo, ...changed(me), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
+export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0) | (me.sneak ? 1024 : 0), blows, me.combo, ...changed(me), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
 
 /** The heroes of friends in this place. rows: what the server says of them. */
 export function createOthers(scene, w) {
@@ -32,7 +33,7 @@ export function createOthers(scene, w) {
     update(dt, time) {
       for (const o of all.values()) {
         if (!o.to) continue; const d = Math.hypot(o.to.x - o.x, o.to.z - o.z), k = d > 8 ? 1 : 1 - Math.exp(-11 * dt), b = o.bits;
-        o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? (b & 256 ? 'call' : 'throw') : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
+        o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.sneak = !!(b & 1024); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? (b & 256 ? 'call' : 'throw') : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
         if (o.attackTime >= 0 && (o.attackTime += dt) > 0.75) o.attackTime = -1;
         if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; const was = o.model.grown ?? 1, size = was + ((o.grow ?? 1) - was) * Math.min(1, dt * 5); if (Math.abs(size - was) > 1e-4) { o.model.root.scale.multiplyScalar(size / was); o.model.grown = size; o.tall = o.model.tall * size; } const horse = o.hp > 0 && !o.gliding ? o.mount || null : null; if (o.horse && o.horse.color !== horse) { scene.remove(o.horse.root); o.horse.dispose(); o.horse = null; } if (horse && !o.horse) { o.horse = Object.assign(createMount(horse), { color: horse }); scene.add(o.horse.root); }
           let up = 0; if (o.horse) { const size = o.model.grown ?? 1; up = (o.horse.pose(o.speed, dt, o.grounded) + SADDLE) * size; o.horse.root.scale.setScalar(size); o.horse.root.position.set(o.x, o.y, o.z); o.horse.root.rotation.y = o.yaw; } o.model.pose(up ? Object.assign(Object.create(o), { speed: 0, grounded: true, riding: true }) : o, dt, time); o.model.root.position.set(o.x, o.y + up, o.z); o.model.root.rotation.y = o.yaw; }
@@ -46,8 +47,11 @@ export function createOthers(scene, w) {
 
 // ---------------------------------------------------------------- Folk
 
-export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', folk: '' };
-const OUTFIT = { tailor: { outfit: 'coat', neck: 'scarf', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', neck: 'medal', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', neck: 'bell', cloth: '#3f7fc4' }, elder: { weapon: 3, neck: 'scarf', cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, warden: { outfit: 'plate', weapon: 1, neck: 'scarf', cloth: '#4a5f8a', size: 3 } };
+export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', master: 'Master', folk: '' };
+/** What somebody does, in words. */
+export const roleOf = (f) => (f.role === 'master' ? `Master of ${MASTERS[f.disc][0]}` : ROLES[f.role] ?? '');
+const OUTFIT = { tailor: { outfit: 'coat', neck: 'scarf', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', neck: 'medal', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', neck: 'bell', cloth: '#3f7fc4' }, elder: { weapon: 3, neck: 'scarf', cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', neck: 'medal', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, neck: 'scarf', cloth: '#4a5f8a', size: 3 } };
+const ROBES = { str: '#b0342c', dex: '#c8922c', con: '#4a7a4a', int: '#3f6ab0', wis: '#2f8a7a', cha: '#b84a8a', mag: '#6a45b0', wpn: '#5a5f6a', cra: '#8a5a34' };
 const LINES = [
   ['Lovely day for it. Whatever it is.', 'The road past the gate gets rougher the further you go.', 'Nobody is born with a sword. You learn one thing, then the next.'], ['They say the mirror in the castle shows other worlds. Friends step right out of it.', 'If a circle on the ground turns red, do not stand in it. That is all I know about fighting.'],
   ['Two or three foes at once is plenty for a start. Come back when you know more.', 'Whatever you learn about a weapon makes it better. Hold on to one for a while.'], ['Wings? You grow them, if you have done enough. Or so I heard.', 'The big ones made of stone take a while to get up. That is when you hit them.'], ['The steward will build you anything, for gold.', 'The trader sells things that go bang. Good for when you are in over your head.'],
@@ -55,7 +59,7 @@ const LINES = [
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function folkLook(f) {
   const rand = random(f.seed ?? 1), pick = (l) => l[Math.floor(rand() * l.length)], c = f.kin ? CREATURES.find((k) => k.id === f.kin) : pick(CREATURES.filter((k) => k.id !== 'golem')), look = { kind: c.id, skin: pick(c.tones), cloth: pick(COLORS), hairColor: pick(COLORS.slice(0, 15)), size: 1 + Math.floor(rand() * 3), weapon: 0 };
-  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return plainLook({ ...look, ...(OUTFIT[f.role] ?? {}) });
+  if (rand() < 0.6) look.hair = pick(PARTS.hair.filter((h) => !/mohawk|spik/.test(h))); if (rand() < 0.3) look.beard = pick(PARTS.beard); if (rand() < 0.15) look.hat = pick(['flowers', 'chef', 'cowboy', 'miner']); return plainLook({ ...look, ...(OUTFIT[f.role] ?? {}), ...(f.disc && { weapon: MASTERS[f.disc][2], cloth: ROBES[f.disc] }) });
 }
 export function createFolk(scene, zone, w) {
   const all = zone.folk.map((f) => Object.assign(still(), { ...f, y: f.y ?? zone.floor(f.x, f.z, zone.height(f.x, f.z) + 0.8), home: { x: f.x, z: f.z, yaw: f.yaw }, wait: 1 + Math.random() * 4, goal: null, quiet: true, line: 0 })); let busy = false;

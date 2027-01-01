@@ -416,7 +416,7 @@ export function createLandView(renderer, land) {
       return { share, under, snowing: b.snow * open + (cave?.look === 'icecave' ? under * 0.12 : 0), burning: b.volcano * open + (cave?.look === 'magma' ? under * 0.7 : 0), leaves: b.forest * open + (lands(x, z).blossom ?? 0) * open, dust: (b.desert + b.canyon * 0.4) * open };
     },
   });
-  const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), things = createProps(land.props), hills = new THREE.Group();
+  const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), gone = new Set(), things = createProps(land.props, gone), hills = new THREE.Group();
   const smokes = land.pools.filter((p) => p.r > 8).map(createSmoke);
   hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh));
   still(hills);
@@ -437,7 +437,7 @@ export function createLandView(renderer, land) {
   // From afar an opening is only dark
   const gloom = new THREE.MeshBasicMaterial({ color: '#0c0a10', side: THREE.BackSide }), round = new THREE.BoxGeometry(6.4, 4.9, 4.4), veils = new Map(land.dungeons.map(({ cave, cave: { mouth: m } }) => { const v = new THREE.Mesh(round, gloom); v.position.set(m.x + m.dx, m.y + 1.85, m.z + m.dz); v.rotation.y = Math.atan2(m.dx, m.dz); scene.add(v); return [cave, v]; }));
   const caves = new Map(); let work = null, warm = false;
-  const begin = (cave) => { work = { cave, steps: caveMaker(cave, survey, time) }; }, toMouth = (cave, x, z) => Math.hypot(cave.mouth.x - x, cave.mouth.z - z);
+  const begin = (cave) => { work = { cave, steps: caveMaker(cave, survey, time, gone) }; }, toMouth = (cave, x, z) => Math.hypot(cave.mouth.x - x, cave.mouth.z - z);
   const finish = (part) => { caves.set(part.zone, part); part.group.visible = false; scene.add(part.group); };
   /** Makes the caves that somebody comes close to, a little in every picture, long before they get there. */
   function dig({ x, y, z }, dt) {
@@ -466,6 +466,8 @@ export function createLandView(renderer, land) {
       lamps.forEach((lamp, i) => { const at = close[i]; lamp.intensity = at ? 9 * at.l.power * smooth(at.l.reach * 1.5, 1, at.far) * smooth(0, 8, inside) : 0; if (at) { lamp.position.set(at.l.x, at.l.y, at.l.z); lamp.color.copy(at.l.color); } });
       if (hills.visible) { plants.show(camera.position); things.show(camera.position, frame.mood.far); }
     },
+    /** Takes something out of the picture that was picked up, or puts it back. */
+    hide(id, off) { if (gone.has(id) === off) return; if (off) gone.add(id); else gone.delete(id); things.changed(id); for (const part of caves.values()) part.changed(id); },
     setGrass(share) { plants.setShare(share); },
     dispose() { for (const part of caves.values()) part.dispose(); round.dispose(); gloom.dispose(); things.dispose(); frame.dispose(); },
   };

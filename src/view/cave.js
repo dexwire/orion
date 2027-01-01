@@ -233,9 +233,9 @@ function createSeal(gate, time, color) {
 }
 
 /** Everything there is to see in one dungeon, as part of the scene of its land. Comes in small steps. */
-export function* caveMaker(zone, survey, time) {
+export function* caveMaker(zone, survey, time, gone) {
   const { caves } = zone, lights = caveLights(zone), group = new THREE.Group(); yield;
-  const rock = yield* createCaveRock(zone, lights, survey), things = yield* propsMaker(zone.props), pour = (l) => ({ ...l, top: caves.sample(l.x, l.z).ceil });
+  const rock = yield* createCaveRock(zone, lights, survey), things = yield* propsMaker(zone.props, gone), pour = (l) => ({ ...l, top: caves.sample(l.x, l.z).ceil });
   group.add(rock, things.group);
   if (caves.lakes.length) group.add(createLava({ pools: caves.lakes.map((l) => ({ ...l, r: l.r - 0.7 })), falls: caves.lakes.filter((l) => l.fall).map(pour) }, time)); yield;
   if (caves.ponds.length) group.add(createWater(caves.ponds.map(pour), time, true));
@@ -244,6 +244,7 @@ export function* caveMaker(zone, survey, time) {
   return {
     zone, group, lights,
     show(camera, far, dt) { things.show(camera.position, far); if (seal?.visible && zone.gate.wall.off) { const u = seal.material.uniforms.uShare; u.value = Math.max(0, u.value - dt); seal.visible = u.value > 0; } },
+    changed: things.changed,
     dispose() { things.dispose(); group.traverse((o) => { if (o.isMesh && !o.isBatchedMesh) { o.geometry.dispose(); o.material.dispose?.(); } }); },
   };
 }

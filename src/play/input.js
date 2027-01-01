@@ -1,12 +1,12 @@
 // One state of the controls, fed by a controller, keyboard and mouse, or touch. Carried over from the Dungeon game, with its layout where the moves are the same.
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const PADS = { jump: [PAD.A], attack: [PAD.RT], s0: [PAD.LT], s1: [PAD.LB], s2: [PAD.RB], s4: [PAD.B], dash: [PAD.X], use: [PAD.Y], lock: [PAD.R3], potion: [PAD.DOWN], tree: [PAD.UP], bag: [PAD.RIGHT], map: [PAD.LEFT, PAD.BACK], pause: [PAD.START], walk: [PAD.L3] };
-const KEYS = { jump: ['Space'], attack: ['KeyJ', 'Mouse0'], s0: ['KeyK', 'Mouse2'], s1: ['KeyQ'], s2: ['KeyE'], s3: ['KeyR'], s4: ['KeyC'], dash: ['ShiftLeft', 'ShiftRight'], use: ['KeyF', 'Enter'], lock: ['KeyT', 'Mouse1'], next: ['KeyX'], potion: ['KeyH'], swap: ['KeyG'], tree: ['Tab', 'KeyL'], bag: ['KeyI', 'KeyB'], map: ['KeyM'], codex: ['KeyN'], pause: ['Escape', 'KeyP'], walk: ['AltLeft', 'CapsLock'] };
+const PADS = { jump: [PAD.A], attack: [PAD.RT], s0: [PAD.LT], s1: [PAD.LB], s2: [PAD.RB], s4: [PAD.B], dash: [PAD.X], use: [PAD.Y], lock: [PAD.R3], potion: [PAD.DOWN], tree: [PAD.UP], bag: [PAD.RIGHT], map: [PAD.LEFT, PAD.BACK], pause: [PAD.START], sneak: [PAD.L3] };
+const KEYS = { jump: ['Space'], attack: ['KeyJ', 'Mouse0'], s0: ['KeyK', 'Mouse2'], s1: ['KeyQ'], s2: ['KeyE'], s3: ['KeyR'], s4: ['KeyC'], dash: ['ShiftLeft', 'ShiftRight'], use: ['KeyF', 'Enter'], lock: ['KeyT', 'Mouse1'], next: ['KeyX'], potion: ['KeyH'], swap: ['KeyG'], tree: ['Tab', 'KeyL'], bag: ['KeyI', 'KeyB'], map: ['KeyM'], codex: ['KeyN'], pause: ['Escape', 'KeyP'], sneak: ['KeyZ', 'KeyV'], walk: ['AltLeft', 'CapsLock'] };
 /** What to press, for the hints on the screen. */
 export const NAMES = {
-  gamepad: { jump: 'A', attack: 'RT', s0: 'LT', s1: 'LB', s2: 'RB', s3: 'LB+RB', s4: 'B', dash: 'X', use: 'Y', lock: 'R3', potion: '↓', tree: '↑', bag: '→', map: '←', pause: '☰' },
-  keyboard: { jump: 'Space', attack: 'Left click', s0: 'Right click', s1: 'Q', s2: 'E', s3: 'R', s4: 'C', dash: 'Shift', use: 'F', lock: 'T', potion: 'H', swap: 'G', tree: 'Tab', bag: 'I', map: 'M', codex: 'N', pause: 'Esc' },
-  touch: { jump: 'Jump', attack: 'Attack', s0: '1', s1: '2', s2: '3', s3: '4', s4: '5', dash: 'Dash', use: 'Talk', lock: 'Aim', potion: 'Item', tree: 'Learn', bag: 'Bag', map: 'Map', pause: 'Menu' },
+  gamepad: { jump: 'A', attack: 'RT', s0: 'LT', s1: 'LB', s2: 'RB', s3: 'LB+RB', s4: 'B', dash: 'X', use: 'Y', lock: 'R3', potion: '↓', tree: '↑', bag: '→', map: '←', pause: '☰', sneak: 'L3' },
+  keyboard: { jump: 'Space', attack: 'Left click', s0: 'Right click', s1: 'Q', s2: 'E', s3: 'R', s4: 'C', dash: 'Shift', use: 'F', lock: 'T', potion: 'H', swap: 'G', tree: 'Tab', bag: 'I', map: 'M', codex: 'N', pause: 'Esc', sneak: 'Z' },
+  touch: { jump: 'Jump', attack: 'Attack', s0: '1', s1: '2', s2: '3', s3: '4', s4: '5', dash: 'Dash', use: 'Talk', lock: 'Aim', potion: 'Item', tree: 'Learn', bag: 'Bag', map: 'Map', pause: 'Menu', sneak: 'Sneak' },
 };
 const CHORD = 0.1; // seconds. Both bumpers within this are one press.
 
