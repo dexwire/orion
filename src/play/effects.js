@@ -251,20 +251,20 @@ function createCircles(scene, zone) {
   const geometry = new THREE.PlaneGeometry(2, 2, 14, 14).rotateX(-Math.PI / 2), free = [], used = new Set();
   const make = () => {
     const material = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uFill: { value: 0 }, uKind: { value: 0 }, uShow: { value: 1 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() } },
+      uniforms: { uTime: { value: 0 }, uFill: { value: 0 }, uKind: { value: 0 }, uShow: { value: 1 }, uWide: { value: 0.1 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() } },
       transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
       vertexShader: 'varying vec2 u; void main() { u = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 u; uniform float uTime, uFill, uKind, uShow; uniform vec3 uA, uB;
+      fragmentShader: `varying vec2 u; uniform float uTime, uFill, uKind, uShow, uWide; uniform vec3 uA, uB;
         float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main() {
           float r = length(u); if (r > 1.0) discard;
-          float a = atan(u.y, u.x), edge = smoothstep(0.86, 0.96, r) * smoothstep(1.0, 0.975, r); vec3 c; float k;
+          float a = atan(u.y, u.x), px = fwidth(r), edge = smoothstep(1.0 - uWide - px * 1.5, 1.0 - uWide * 0.6, r) * smoothstep(1.0, 1.0 - max(px, uWide * 0.25), r); vec3 c; float k;
           if (uKind < 0.5) { // a warning
-            float in_ = 1.0 - smoothstep(uFill - 0.03, uFill, r); c = mix(uA, uB, edge * 0.6 + in_ * 0.15); k = 0.16 + in_ * 0.34 + edge * 0.75;
+            float in_ = 1.0 - smoothstep(uFill - 0.03, uFill, r); c = mix(uA, uB, edge * 0.6 + in_ * 0.15); k = 0.07 + in_ * 0.2 + edge * 0.7;
           } else {
             float s = a + uTime * 0.6 + r * 2.0, w = n(vec2(cos(s), sin(s)) * r * 5.0 + uTime * 0.7) * 0.6 + n(u * 11.0 - uTime) * 0.4;
-            c = mix(uA, uB, smoothstep(0.45, 0.85, w)); k = smoothstep(0.25, 0.7, w) * 0.75 * smoothstep(1.0, 0.7, r) + edge * 0.7;
+            c = mix(uA, uB, smoothstep(0.45, 0.85, w)); k = smoothstep(0.25, 0.7, w) * 0.36 * smoothstep(1.0, 0.7, r) + edge * 0.55;
             if (uKind > 1.5) { float t = abs(fract(a * 6.0 / 6.28318 + uTime * 0.15) - 0.5); k = edge + smoothstep(0.06, 0.0, abs(r - 0.6)) * 0.7 + smoothstep(0.05, 0.0, t) * step(0.6, r) * 0.6; c = mix(uA, uB, 0.35); } // a trap
           }
           gl_FragColor = vec4(c, k * uShow); ${asLight(1.5)}
@@ -282,7 +282,7 @@ function createCircles(scene, zone) {
     /** kind: 0 a warning, 1 a field, 2 a trap. Returns { fill, move, end }. */
     add(x, z, y, r, colors, kind = 0) {
       const mesh = free.pop() ?? make(), u = mesh.material.uniforms; used.add(mesh); mesh.visible = true;
-      u.uA.value.set(colors[0]); u.uB.value.set(colors[1]); u.uKind.value = kind; u.uFill.value = 0; u.uShow.value = 1; lay(mesh, x, z, y, r);
+      u.uA.value.set(colors[0]); u.uB.value.set(colors[1]); u.uKind.value = kind; u.uFill.value = 0; u.uShow.value = 1; u.uWide.value = Math.min(0.12, 0.13 / r); lay(mesh, x, z, y, r);
       let over = false;
       return { fill(v) { u.uFill.value = v; }, show(v) { u.uShow.value = v; }, move(nx, nz, ny) { if (Math.hypot(nx - mesh.userData.x, nz - mesh.userData.z) > 0.05) lay(mesh, nx, nz, ny, r); }, end() { if (over) return; over = true; mesh.visible = false; used.delete(mesh); free.push(mesh); } };
     },

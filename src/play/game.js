@@ -4,10 +4,12 @@ import { LEND } from '../net/logic.js';
 import { createPost } from '../art/post.js';
 import { HORSE, SADDLE, createMount } from '../art/mount.js';
 import { loadBodies } from '../art/bodies.js';
+import { fadeTo } from '../art/veil.js';
 import { createCharacter, loadLook } from '../art/character.js';
 import { createLand } from '../world/land.js';
 import { createLandView } from '../view/land.js';
 import { ELEMENTS, formLook } from '../rules/moves.js';
+import { ARMS } from '../rules/arms.js';
 import { createCamera } from './camera.js';
 import { createEffects } from './effects.js';
 import { createFinds } from './finds.js';
@@ -32,13 +34,13 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   /** Works out a world. The slow parts come one by one, so that there can be a picture in between. */
   function* making(seed) {
     for (const k of [...ready.keys()]) if (k !== seed) drop(k); let it = ready.get(seed); if (!it) { it = { zone: createLand(seed), view: null }; ready.set(seed, it); yield; }
-    if (!it.view) { it.view = createLandView(renderer, it.zone); it.own = new Set(it.view.scene.children); yield; }
+    if (!it.view) { it.view = createLandView(renderer, it.zone, post.warm); it.own = new Set(it.view.scene.children); yield; }
     for (const { cave } of it.zone.caves) if (cave.gate) cave.gate.wall.off = false; it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
   }
   function resize() { const most = { low: 0.7, medium: 1, high: 1.6 }[settings.detail] ?? 1; ratio = Math.min(devicePixelRatio, most) * (game.scale ?? 1); renderer.setPixelRatio(1); const x = Math.max(2, Math.round(innerWidth * ratio)), y = Math.max(2, Math.round(innerHeight * ratio)); renderer.setSize(x, y, false); post.resize(x, y, 1); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); game.size = [x, y]; }
 
   const game = {
-    me: null, renderer, camera, cam, place: null, world: null, scale: 1, talking: null, locked: null, lockOn: true,
+    me: null, renderer, camera, cam, place: null, world: null, scale: 1, talking: null, locked: null, soft: null, lockOn: true,
     get hero() { return net.hero; }, id: () => net.account, time: () => time,
     /** Goes into a world. at: { x, y, z, yaw } to arrive there instead of in the town. */
     async enter(world, zoneId = 'land', at = null) {
@@ -46,7 +48,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       for (const _ of making(seed)) { await pause(); if (mine !== token) return; } const { zone, view } = ready.get(seed), aside = net.alone || at ? 0 : (Math.random() - 0.5) * 5, s = zone.spawn, spot = at ?? { ...s, x: s.x + Math.cos(s.yaw) * aside, z: s.z - Math.sin(s.yaw) * aside }, y = zone.floor(spot.x, spot.z, (spot.y ?? zone.height(spot.x, spot.z)) + 2, 0.4);
       await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) return;
       if (game.world?.id !== world.id) game.goal = null; game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
-      spread(); await wear(); await pause(); cam.snap(spot.yaw ?? 0); view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world); audio.sound('open', null, { gain: 0.4 }); loop();
+      spread(); await wear(); await pause(); cam.snap(spot.yaw ?? 0); view.update(time); view.prepare(camera, game.me, 1, innerHeight); await place.foes.meet(120); if (mine !== token) return; const shots = ['orb', 'bolt'].map((k) => place.effects.flying.make(k, 'fire')); post.warm(view.scene, camera); for (const s of shots) place.effects.flying.drop(s); ui.loading(null); ui.arrive(zone, world); audio.sound('open', null, { gain: 0.4 }); loop();
     },
     leave() { token++; leavePlace(); for (const it of ready.values()) { it.view?.dispose(); it.view = null; } game.world = null; },
     dress: () => wear(), resize, picture: () => { draw(0); return canvas.toDataURL('image/jpeg', 0.8); },
@@ -66,7 +68,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null,
     };
     w.id = () => net.account; const me = game.me && !game.me.dead ? game.me : new Me(w); me.world = w; me.reset(); w.me = game.me = me; me.blessing = 0; me.become(net.hero); me.place(spot.x, spot.y, spot.z, spot.yaw ?? 0); if (me.hp <= 0) me.hp = me.stat('hp') * 0.6;
-    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), pings = (w.pings = createPings(scene, w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); w.finds = createFinds(w, { hero: () => net.hero, world: () => game.world.id, now: net.now, act: net.act, toast: (t) => ui.toast(t), progress: (k) => ui.help(k) }); game.locked = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
+    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), pings = (w.pings = createPings(scene, w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); w.finds = createFinds(w, { hero: () => net.hero, world: () => game.world.id, now: net.now, act: net.act, toast: (t) => ui.toast(t), progress: (k) => ui.help(k) }); game.locked = game.soft = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
     blessing();
   }
   // ---------------------------------------------------------------- What trials and jobs count
@@ -90,7 +92,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   /** The horse under the hero, and how far up that puts them. */
   function riding(me, dt) {
     const color = me.hp > 0 && !me.gliding ? me.buffs.find((b) => b.mount)?.mount : null; if (mount && mount.color !== color) { place.scene.remove(mount.root); mount.dispose(); mount = null; } if (!color) return 0;
-    if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; mount.root.visible = !me.hidden(); me.hooves = mount.hooves; return up;
+    if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; fadeTo(mount.root, me.hidden() ? 0.42 : 1, dt); me.hooves = mount.hooves; return up;
   }
   /** The levels of everyone in here. The foes go by them. */
   function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
@@ -131,8 +133,22 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (d.at && me.base.killcool) for (const id in me.cool) me.cool[id] = Math.max(0, me.cool[id] - me.base.killcool); if (d.at && me.base.killburst && place) place.powers.burst({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, 3.4, me.base.killburst * me.base.scale, 'shadow'); ui.gain(d); audio.sound('pickup', null, { gain: 0.5 }); if (d.finds) audio.ui('pay'); }
 
   // ---------------------------------------------------------------- Aiming
+  /** Whom a shot or a spell finds by itself: near, in front of the camera or of the hero, in plain sight, and rather somebody who is after the hero. It stays with the one it has for as long as that makes sense. */
+  function pick(me, r) {
+    const list = []; for (const f of place.foes.near(me.x, me.z, r)) {
+      const dx = f.x - me.x, dz = f.z - me.z, d = Math.hypot(dx, dz) - f.r; if (d > r || f.hp <= 0) continue; const at = Math.atan2(-dx, -dz), angry = f.target === me || (!f.mine && f.shown > 0), a = Math.max(0, Math.min(Math.abs(wrap(at - cam.yaw)), Math.abs(wrap(at - me.yaw)) + 0.2) - Math.atan2(f.r, d + 0.5));
+      if (a > (angry ? 9 : d < 6 ? 1.5 : 0.9)) continue; list.push([d + a * (angry ? 5 : 9) - (angry ? 4 : 0) - (f === game.soft ? 3 : 0) + (f.fx.charm > 0 ? 20 : 0), f]);
+    }
+    for (const [, f] of list.sort((p, q) => p[0] - q[0])) if (place.zone.sight({ x: me.x, y: me.y + 1.3, z: me.z }, { x: f.x, y: f.y + f.tall * 0.7, z: f.z }, 0.1) > 0.93) return f; return null;
+  }
+  /** Marks the one that the next shot goes for. The camera stays free, unless somebody has learned to lock on. */
+  function aiming(dt) {
+    const me = place.me, m = me.held?.m; if (game.locked || me.hp <= 0 || !me.aims() || place.zone.haven(me.x, me.z, me.y + 0.6)) { game.soft = null; return; }
+    if (game.soft && (game.soft.hp <= 0 || place.foes.get(game.soft.id) !== game.soft)) game.soft = null; if (game.soft && (aimT -= dt) > 0) return; aimT = 0.15; game.soft = pick(me, (m?.far || ARMS[me.weapon].shot?.far || 20) * (1 + me.stat('far')) + 1);
+  }
   /** Who a blow or a shot goes for: the one locked on, or whoever is about where the hero looks. */
-  function target(me, r) {
+  function target(me, r, far) {
+    if (far) { const l = game.locked ?? game.soft; return l && l.hp > 0 && Math.hypot(l.x - me.x, l.z - me.z) - l.r < r ? l : pick(me, r); }
     const l = game.locked; if (l && l.hp > 0 && Math.hypot(l.x - me.x, l.z - me.z) < r + 6) return l; let best = null, much = 1e9; const near = r <= 7, wide = near ? 1.1 : 0.3; // a mild help, no more
     for (const f of place.foes.near(me.x, me.z, r)) { const dx = f.x - me.x, dz = f.z - me.z, d = Math.hypot(dx, dz) - f.r; if (d > r) continue; const a = Math.abs(wrap(Math.atan2(-dx, -dz) - (near ? me.yaw : cam.yaw))), side = near ? a : Math.max(0, a - Math.atan2(f.r, d + 0.5)); if (side > wide && !(near && d < 1)) continue; const v = d * (near ? 1 : 0.25) + side * (near ? 1.5 : 24); if (v < much) { much = v; best = f; } }
     return best;
@@ -188,9 +204,9 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       time += dt; if (input.pressed('use')) use(); if (input.pressed('tree')) ui.open('tree'); if (input.pressed('bag')) ui.open('bag'); if (input.pressed('map')) ui.open('map'); if (input.pressed('codex')) ui.open('codex'); if (input.pressed('pause')) ui.open('pause'); if (!place) return;
       if (near?.kind === 'help' && input.held('use')) { helping += dt * (me.stat('rescue') || 1); ui.help(helping / TUNE.revive); if (helping > TUNE.revive) { helping = 0; place.cast({ k: 'help', at: [near.friend.x, near.friend.z], r: 2.5, el: 'life', wake: 1 }); effects.lift(near.friend, 'life'); } } else if (helping) { helping = 0; ui.help(0); }
       const swung = me.attackTime; me.update(dt, input, cam.yaw); if (me.attackTime >= 0 && (swung < 0 || me.attackTime < swung)) place.blows = (place.blows + 1) % 100;
-      if (me.hp > 0 && zone.haven(me.x, me.z, me.y + 0.6) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); foes.update(dt); place.finds.update(dt); tellDeeds(dt); people.update(dt, time); place.pings.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
+      if (me.hp > 0 && zone.haven(me.x, me.z, me.y + 0.6) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); aiming(dt); foes.update(dt); place.finds.update(dt); tellDeeds(dt); people.update(dt, time); place.pings.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
       const turned = me.hp > 0 ? me.buffs.find((b) => b.form)?.form ?? null : null; if (turned !== form) { form = turned; wear(); }
-      if (figure) { const grown = (me.buffs.find((b) => b.grow)?.grow ?? 1) * (form?.size === undefined ? growthOf(me.base.hp, me.base.bulk) : 1); figure.grown ??= 1; if (!figure.fitted) { figure.fitted = true; figure.root.scale.multiplyScalar(me.big ?? grown); figure.grown = me.big ?? grown; } const g = figure.grown + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; me.grown = growthOf(me.base.hp, me.base.bulk); const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true, riding: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
+      if (figure) { const grown = (me.buffs.find((b) => b.grow)?.grow ?? 1) * (form?.size === undefined ? growthOf(me.base.hp, me.base.bulk) : 1); figure.grown ??= 1; if (!figure.fitted) { figure.fitted = true; figure.root.scale.multiplyScalar(me.big ?? grown); figure.grown = me.big ?? grown; } const g = figure.grown + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; me.grown = growthOf(me.base.hp, me.base.bulk); const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true, riding: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; fadeTo(figure.root, me.hidden() ? 0.42 : 1, dt); }
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);
       if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) { look(); spread(); } effects.update(dt, time);
       place.tell += dt; if (place.tell > TELL) { place.tell = 0; net.send('move', { s: packState(me, foes.pets.list, place.blows, place.pings.mine), hp: Math.round(me.hp), most: Math.round(me.stat('hp')) }); }
@@ -200,10 +216,12 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (!game.hold) { if (game.backdrop) { game.backdrop.fit(...game.size); game.backdrop.frame(dt); } else draw(dt); } ui.update(dt, time);
   }
   const seen = new THREE.Frustum(), sight = new THREE.Matrix4(), ball = new THREE.Sphere();
-  const mark = { pos: new THREE.Vector3(), size: 1 };
+  /** What burns round the mark while something is charged: only what the attack is made of. */
+  const ringOf = (el) => (['fire', 'rage', 'gold', 'light', 'poison', 'blood'].includes(el) ? 'fire' : ['shadow', 'mind'].includes(el) ? 'both' : ['storm', 'ice', 'water', 'moon', 'time', 'sound'].includes(el) ? 'bolt' : null);
+  let aimT = 0; const mark = { pos: new THREE.Vector3(), size: 1 };
   function draw(dt) {
-    const { me, zone, view, reticle } = place, l = game.locked; cam.update(dt, me, input, zone, l ? { x: l.x, y: l.y + l.tall * 0.55, z: l.z, id: l.id } : null);
-    if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.min(2.2, 0.55 + l.tall * 0.3); const h = me.held, k = h ? (h.power >= 1 ? 'both' : ELEMENTS[h.m.el] && ['fire', 'rage', 'gold', 'poison'].includes(h.m.el) ? 'fire' : h.m.el === 'shadow' ? 'both' : 'bolt') : me.power1 > 0 && me.attackTime >= 0 ? (me.power1 >= 1 ? 'both' : 'bolt') : null; if (k) reticle.show(k, h ? h.power : me.power1); }
+    const { me, zone, view, reticle } = place, to = game.locked, l = to ?? game.soft; cam.update(dt, me, input, zone, to ? { x: to.x, y: to.y + to.tall * 0.55, z: to.z, id: to.id } : null);
+    if (l) { mark.pos.set(l.x, l.y + l.tall * 0.55, l.z); mark.size = Math.max(0.34, Math.min(1.3, l.tall * 0.27), 0.013 * camera.position.distanceTo(mark.pos)); const h = me.held, k = h || (me.power1 > 0 && me.attackTime >= 0) ? ringOf(h ? h.m.el : me.base.el) : null; if (k) reticle.show(k, h ? h.power : me.power1); }
     camera.updateMatrixWorld(); seen.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); let simpler = 0;
     for (const list of [place.folk.all, place.foes.all(), place.people.list()]) for (const f of list) { const m = f.model; if (!m?.root.visible) continue; const away = Math.hypot(f.x - me.x, f.z - me.z), big = Math.max(1, (f.tall ?? 1.6) / 1.6), on = away < 17;
       if (!on) { ball.center.set(f.x, f.y + big, f.z); ball.radius = 2.5 * big; if (!seen.intersectsSphere(ball)) { m.root.visible = false; continue; } } // behind the camera

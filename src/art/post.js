@@ -86,6 +86,8 @@ export function createPost(renderer) {
       picture.setSize(wide, high);
       down.forEach((t, i) => t.setSize(Math.max(1, wide >> (i + 1)), Math.max(1, high >> (i + 1))));
     },
+    /** Gets the materials of something ready before it is seen. For the picture that is drawn into: for any other, three.js would make them all again at the first look. */
+    warm(what, camera, scene = what) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(picture); renderer.compile(what, camera, scene === what ? null : scene); renderer.setRenderTarget(was); },
     /** What is drawn next goes into this part of the picture, measured from the bottom left like in WebGL. */
     view(x, y, w, h) {
       const r = [x, y, w, h].map((v) => Math.floor(v * ratio));

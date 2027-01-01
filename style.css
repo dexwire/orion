@@ -220,8 +220,8 @@ button.main:disabled, .card button:disabled { background: var(--line); }
 .node.big { padding: 1rem 0.5rem; }
 .node.ready { border-color: var(--fill); }
 .node.dear { border-color: transparent; }
-.node.locked, .node.locked:hover:not(:disabled) { background: none; border: 2px dashed var(--line); color: var(--muted); }
-.node.locked svg { color: var(--edge); }
+.node.locked, .node.locked:hover:not(:disabled) { background: var(--well); border: 2px dashed var(--edge); color: var(--muted); }
+.node.locked svg { color: var(--muted); }
 .node.owned, .node.owned:hover:not(:disabled) { background: var(--fill); color: var(--bg); }
 .node.owned svg { color: inherit; }
 .node.on, .mastery.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
@@ -235,8 +235,8 @@ button.main:disabled, .card button:disabled { background: var(--line); }
 .mastery svg { width: 2.8rem; height: 2.8rem; color: var(--ink); }
 .mastery strong { display: block; font: 600 1.5rem/1 var(--display); margin-bottom: 0.2rem; }
 .mastery small { color: inherit; }
-.mastery.locked, .mastery.locked:hover:not(:disabled) { border: 2px dashed var(--line); background: none; color: var(--muted); }
-.mastery.locked svg { color: var(--edge); }
+.mastery.locked, .mastery.locked:hover:not(:disabled) { border: 2px dashed var(--edge); background: var(--well); color: var(--muted); }
+.mastery.locked svg { color: var(--muted); }
 .mastery.owned, .mastery.owned:hover:not(:disabled) { background: var(--fill); color: var(--bg); }
 .mastery.owned svg { color: inherit; }
 .detail { padding: 1.2rem; border-radius: 1.1rem; background: var(--tint, var(--well)); display: grid; gap: 0.75rem; align-content: start; }

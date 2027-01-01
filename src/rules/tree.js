@@ -67,8 +67,9 @@ Object.assign(NODES.get('wits'), { hue: 225 });
 Object.assign(NODES.get('power'), { hue: 262 });
 
 // The choices that lead to a node, starting below the root.
+const trails = new Map();
 export function trailTo(id) {
-  const trail = [];
+  if (trails.has(id)) return trails.get(id); const trail = []; trails.set(id, trail);
   for (let n = NODES.get(id); n?.parent; n = n.parent) trail.unshift(n.id);
   return trail;
 }
