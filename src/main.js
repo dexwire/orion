@@ -4,7 +4,7 @@ import { Input } from './play/input.js';
 import { createAudio } from './play/audio.js';
 import { createSession } from './net/session.js';
 import { createLocal } from './net/local.js';
-import { levelOf } from './rules/hero.js';
+import { levelOf, sizedLook } from './rules/hero.js';
 import { creatureById } from './art/character.js';
 import { createHud, esc } from './ui/hud.js';
 import { createFocus } from './ui/focus.js';
@@ -39,7 +39,7 @@ const pages = {
 function show(name = page) {
   const same = name === page && box.innerHTML; page = name; if (playing || making) return; const here = document.activeElement, typing = same && box.contains(here) && here.matches('input:not([type=button])'); if (typing) return; const top = box.querySelector('.scroll')?.scrollTop ?? 0;
   box.hidden = false; box.dataset.page = name; box.innerHTML = pages[name]() + (busy ? `<p class="busy">${esc(busy)}</p>` : '') + (wrong ? `<p class="wrong" role="alert">${esc(wrong)}</p>` : ''); box.inert = !!busy; if (same && box.querySelector('.scroll')) box.querySelector('.scroll').scrollTop = top; focus.first(box);
-  stage.side = name === 'title' ? 0.22 : 0.2; stage.start(...game.size); const h = name === 'heroes' || name === 'worlds' ? net.hero : null; if (h) stage.show(h.look, true); else if (name === 'title' && !same) stage.show(randomLook());
+  stage.side = name === 'title' ? 0.22 : 0.2; stage.start(...game.size); const h = name === 'heroes' || name === 'worlds' ? net.hero : null; if (h) stage.show(sizedLook(h), true); else if (name === 'title' && !same) stage.show(randomLook());
 }
 /** Runs something that takes a while, and shows what goes wrong with it. */
 async function during(text, work) { if (busy) return; busy = text; wrong = ''; show(); try { await work(); } catch (e) { console.warn(e); wrong = e.message || 'That did not work. Try again.'; audio.ui('poor'); } finally { busy = ''; if (!playing) show(); } }

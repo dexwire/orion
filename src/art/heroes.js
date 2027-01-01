@@ -35,15 +35,17 @@ const paintTo = (hex) => { const to = new THREE.Color(hex); return (c, amount) =
 /** A kit drawn for a hanging arm, turned out to where the arm is while sculpting. */
 const onArm = (kit, at, angle) => new Kit().include(kit, { at, rot: [0, 0, angle] });
 
-/** A closed hand around a grip. at: the wrist, (dx, dy): which way the arm points. */
+/** A closed hand around a grip. at: the wrist, (dx, dy): which way the arm points. The back of the hand is towards +z, and the grip runs between palm and fingers. */
 export function fist(clay, layer, bone, [x, y, z], [dx, dy], size, options = {}) {
-  const at = (along, out, front) => [x + dx * along - dy * out, y + dy * along + dx * out, z + front];
-  layer.blob(bone, at(size * 0.85, 0, 0), [size * 0.95, size, size * 0.95], { blend: size * 0.6, mirror: true, ...options });
+  const at = (along, out, front) => [x + (dx * (along - 0.24) - dy * out) * size, y + (dy * (along - 0.24) + dx * out) * size, z + (front + 0.56) * size], turn = { rot: [0, 0, Math.atan2(dy, dx)], mirror: true, ...options }, more = { mirror: true, ...options };
+  layer.limb(bone, [[x, y, z], at(0.45, 0, -0.1)], [size * 0.56, size * 0.55], { blend: size * 0.4, ...more })
+    .blob(bone, at(0.82, 0, 0.0), [size * 0.72, size * 0.84, size * 0.36], { blend: size * 0.3, ...turn })
+    .blob(bone, at(0.5, 0.5, -0.24), [size * 0.46, size * 0.32, size * 0.34], { blend: size * 0.25, ...turn }).blob(bone, at(0.5, -0.45, -0.2), [size * 0.42, size * 0.32, size * 0.32], { blend: size * 0.25, ...turn });
   for (let i = 0; i < 4; i++) {
-    const k = (i - 1.5) * size * 0.46;
-    layer.limb(bone, [at(size * 1.2, k, -size * 0.55), at(size * 1.55, k, -size * 0.95), at(size * 1.05, k, -size * 1.2)], [size * 0.3, size * 0.3, size * 0.25], { blend: size * 0.16, mirror: true, ...options });
+    const k = (i - 1.5) * 0.43, long = [0.02, 0.1, 0.13, 0][3 - i], r = [0.22, 0.24, 0.245, 0.235][i];
+    layer.limb(bone, [at(1.22, k, -0.02), at(1.54 + long, k, -0.32), at(1.47 + long, k * 0.97, -0.78), at(1.04, k * 0.95, -0.92), at(0.82, k * 0.95, -0.66)], [r * 1.08, r * 1.04, r, r * 0.95, r * 0.8].map((v) => v * size), { blend: size * 0.075, per: 3, ...more });
   }
-  layer.limb(bone, [at(size * 0.5, size * 0.7, -size * 0.3), at(size * 0.95, size * 0.95, -size * 0.95)], [size * 0.32, size * 0.28], { blend: size * 0.25, mirror: true, ...options });
+  layer.limb(bone, [at(0.42, 0.62, -0.2), at(0.76, 0.88, -0.55), at(1.02, 0.66, -0.98), at(1.14, 0.3, -1.12)], [size * 0.3, size * 0.27, size * 0.25, size * 0.2], { blend: size * 0.1, per: 3, ...more });
 }
 
 // An eye with a pupil and a highlight, looking forward and slightly outward. The lid gives it an expression.

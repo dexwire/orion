@@ -5,48 +5,45 @@ import { CHOICES, SPECIES, addHead, critter, partsNeeded, pieceFor } from './cre
 import { OUTFITS, clothOf } from './clothes.js';
 import { armOf } from './arms.js';
 import { modelOf } from './heroes.js';
-import { Kit, limb, plume, ring } from './kit.js';
+import { Kit, ball, limb, plume, ring } from './kit.js';
 import { ARM_POSES, POSES } from './poses.js';
 import { ELEMENTS } from '../rules/moves.js';
 import { createRig } from './rig.js';
+import { growthOf } from '../rules/hero.js';
 import { rockBody } from './rockbody.js';
 import { GRAIN } from './sculpt.js';
 import { WRIST } from './gear.js';
 
-/** The five creatures of Perimeter, by the number of their body. They keep the head they have. */
-const FIRST = {
-  kobold: { hero: 0, name: 'Kobold', tones: ['#c04a2c', '#3f8a5a', '#4a6ab0', '#c89a34', '#6a4a7a'], own: ['horns', 'ears', 'tail', 'hair', 'beard'], names: ['Blinx'] },
-  owl: { hero: 1, name: 'Owl', tones: ['#8a5f3e', '#e6e2da', '#5a6478', '#b8763c', '#4a3a3a'], own: ['ears', 'hair', 'beard'], tail: 'feathers', names: ['Sledge'] },
-  goblin: { hero: 2, name: 'Goblin', tones: ['#a9cf8c', '#7fae70', '#d8b85a', '#8ab8b0', '#b88a8a'], own: ['ears', 'hair'], names: ['Gimpers'] },
-  gnome: { hero: 3, name: 'Gnome', tones: ['#e8b48e', '#c4855a', '#8d5a3a', '#b8c0d8', '#d89a9a'], own: ['ears', 'hair', 'beard'], names: ['Muddletop', 'Muddletop hat'] },
-  golem: { hero: 4, name: 'Golem', tones: ['#7f6e60', '#5a6a7a', '#a8644a', '#6a7a5a', '#8a8494'], own: ['ears', 'hair', 'beard'], names: [] },
-};
-const ORDER = 'human elf dwarf gnome goblin orc troll devilkin kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull goat owl raven mushroom golem'.split(' ');
-/** Every creature one can be: { id, name, tones, own }. own: the parts that cannot be changed on it. */
-export const CREATURES = [...Object.entries(SPECIES).map(([id, s]) => ({ id, name: s.name, tones: s.tones, own: s.cap ? ['hair'] : [], cap: s.cap, usual: { horns: s.horns ?? 'none', ears: s.ears ?? 'none', tail: s.tail ?? 'none', hair: s.cap ? 'none' : s.hair ?? 'none', beard: s.beard ?? 'none' } })), ...Object.entries(FIRST).map(([id, s]) => ({ id, name: s.name, tones: s.tones, own: s.own, usual: { horns: 'none', ears: 'none', tail: s.tail ?? 'none', hair: 'none', beard: 'none' } }))]
-  .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
-export const creatureById = (id) => CREATURES.find((c) => c.id === id) ?? CREATURES[0];
+/** The golem is built of stones, so it keeps the body and the head it has. */
+const GOLEM = { id: 'golem', name: 'Golem', tones: ['#7f6e60', '#5a6a7a', '#a8644a', '#6a7a5a', '#8a8494'], own: ['ears', 'hair', 'beard'], usual: { horns: 'none', ears: 'none', tail: 'none', hair: 'none', beard: 'none' } };
+const ORDER = 'human elf dwarf gnome goblin orc troll kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull elephant goat owl raven treefolk mushroom golem warforged'.split(' ');
+const EVERY = [...Object.entries(SPECIES).map(([id, s]) => ({ id, name: s.name, tones: s.tones, own: s.cap ? ['hair'] : [], cap: s.cap, tuft: s.tuft, grain: s.grain, usual: { horns: s.horns ?? 'none', ears: s.ears ?? 'none', tail: s.tail ?? 'none', hair: s.cap ? 'none' : s.hair ?? 'none', beard: s.beard ?? 'none' } })), GOLEM];
+/** Every creature one can be: { id, name, tones, own }. own: the parts that cannot be changed on it. Devilkin can no longer be chosen, but whoever is one stays one. */
+export const CREATURES = ORDER.map((id) => EVERY.find((c) => c.id === id));
+export const creatureById = (id) => EVERY.find((c) => c.id === id) ?? CREATURES[0];
+/** How large foes and townsfolk are. Heroes grow with their health instead, see growthOf. */
 export const SIZES = [0.68, 0.84, 1, 1.18, 1.38];
-export const SIZE_NAMES = ['Tiny', 'Small', 'Usual', 'Large', 'Huge'];
 /** The first is what suits the creature. */
-export const WINGS = ['usual', 'feather', 'bat', 'fairy', 'leaf'];
+export const WINGS = ['usual', 'feather', 'bat', 'fur', 'fairy', 'leaf', 'brass'];
 export const PARTS = CHOICES;
 export const COLORS = ['#c8402c', '#e07a2c', '#e8b83c', '#8aa83c', '#3f8a4a', '#2f8a8a', '#3f7fc4', '#4a55b0', '#7a4ab0', '#b84a8a', '#e88aa8', '#6a4630', '#d8c8a4', '#f0ece4', '#8a8f98', '#33313a'];
 export const EYES = ['#5a7a4a', '#4a9ac4', '#6a4a2a', '#ffc23c', '#e0582c', '#b04ad0', '#3fc8a0', '#d8d8e8'];
 
-const usualWings = (kind) => (['dragonkin', 'lizard', 'kobold', 'troll', 'devilkin', 'golem'].includes(kind) ? 'bat' : ['mushroom', 'frog'].includes(kind) ? 'leaf' : 'feather');
+/** Feathers for birds and for people, fur for the furry, leaves for what grows, brass for what was built, and bare skin for the rest. */
+export const usualWings = (kind) => (['owl', 'raven', 'human', 'elf', 'dwarf', 'gnome'].includes(kind) ? 'feather' : ['treefolk', 'mushroom'].includes(kind) ? 'leaf' : kind === 'warforged' ? 'brass' : SPECIES[kind]?.grain === 'hair' ? 'fur' : 'bat');
+
+const wingsOf = (look) => (look.wings === 'usual' ? usualWings(look.kind) : look.wings);
 
 /** A look for a creature, with anything missing filled in as is usual for it. */
 export function wholeLook(look = {}) {
-  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, outfit: OUTFITS[look.outfit] ? look.outfit : null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
+  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : c.tuft ?? '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, ...(look.health ? { health: look.health } : {}), weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, outfit: OUTFITS[look.outfit] ? look.outfit : null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
   for (const part of Object.keys(PARTS)) out[part] = PARTS[part].includes(look[part]) && !(c.own.includes(part)) ? look[part] : usual[part];
   return out;
 }
 /** The same for townsfolk and foes, who never have a mohawk or a topknot, not even where it is usual for their kind. */
 export const plainLook = (look) => { const out = wholeLook(look); return /mohawk|topknot|spik/.test(out.hair) || (out.hair === 'crest' && creatureById(out.kind).usual.hair !== 'crest') ? { ...out, hair: 'short' } : out; };
 /** Loads what is needed to make a character. */
-export const loadLook = (look) => { const whole = wholeLook(look); const { names, hero } = FIRST[whole.kind] ?? {}, wear = whole.outfit && clothOf(whole.outfit);
-  return loadBodies([...partsNeeded(whole), ...(wear && hero === 4 ? [`Rock ${wear}`] : wear && names ? [...names, `${names[0]} bare`, `${names[0]} bare ${wear}`] : names ?? [])]); };
+export const loadLook = (look) => { const whole = wholeLook(look), wear = whole.outfit && clothOf(whole.outfit); return loadBodies([...partsNeeded(whole), ...(wear && wear !== 'sack' && whole.kind === 'golem' ? [`Rock ${wear}`] : [])]); };
 
 // ---------------------------------------------------------------- Colour
 
@@ -94,24 +91,16 @@ function dye(geometry, dyes, keeps) {
   return g;
 }
 
-const HERO_DYES = [
-  { grain: 'scales', kits: ['head', 'tail1', 'tail2', 'tail3'], which: ({ h, s }) => degrees(h) < 24 && s > 0.55 },
-  { grain: 'hair', keeps: (x, y, z) => y > 1.42 && z < -0.17, kits: ['head', 'chest', 'hips', 'legR', 'armR'], which: (_, finish) => finish === 'cloth' || finish === 'matte' },
-  { grain: 'skin', kits: ['head'], which: ({ h }) => degrees(h) > 75 && degrees(h) < 140 },
-  { grain: 'skin', kits: [], which: () => false },
-  { grain: null, kits: ['head', 'chest', 'hips', 'armR', 'foreR', 'handR', 'legR', 'footR'], which: ({ h }, finish) => finish === 'stone' && degrees(h) < 50 },
-];
-
-/** One of the first five in the chosen colours. */
-function firstBody(kind, look) {
-  const { hero, tones } = FIRST[kind], body = hero === 4 ? rockBody(look.outfit) : modelOf(hero, look.outfit), { grain, kits, which, keeps } = HERO_DYES[hero], { clay, fit } = body;
+const STONES = ['head', 'chest', 'hips', 'armR', 'foreR', 'handR', 'legR', 'footR'];
+/** The golem in the chosen colours. */
+function golem(look) {
+  const body = rockBody(look.outfit === 'sack' ? null : look.outfit), { clay, fit } = body, own = look.skin !== GOLEM.tones[0], paint = (g) => g && dye(g, { cloth: look.cloth }), stone = ({ h }, finish) => finish === 'stone' && degrees(h) < 50;
   if (!clay.bones.tail1) [[0, -0.02, 0.13], [0, -0.07, 0.33], [0, -0.1, 0.55], [0, -0.05, 0.77]].forEach(([x, y, z], i) => { const h = clay.bones.hips.at; clay.bones[`tail${i + 1}`] = { at: [x, h[1] + y, z], parent: i ? `tail${i}` : 'hips' }; clay.names.push(`tail${i + 1}`); });
-  const own = look.skin !== tones[0], paint = (g) => g && dye(g, { ...(own && grain ? { [grain]: look.skin } : {}), cloth: look.cloth }, keeps && ((name, x, y, z) => name === grain && keeps(x, y, z)));
   return {
-    ...body, geometry: paint(body.geometry), hatGeometry: paint(body.hatGeometry),
-    rigid: { ...body.rigid, ...(own ? Object.fromEntries(kits.map((k) => [k, dyeKit(body.rigid[k], look.skin, which)])) : {}) },
-    lids: own && hero !== 3 ? dyeKit(body.lids, look.skin, ({ l }) => l > 0.03) : body.lids,
-    head: { at: [0, clay.bones.head.at[1] + fit.hat.y - 0.12 * (fit.hat.size / 0.2), fit.hat.z - 0.02], h: fit.hat.size / 0.2 }, hips: clay.bones.hips.at, girth: hero === 4 ? 1.35 : 1.05, wing: undefined, map: undefined, bomb: undefined,
+    ...body, geometry: paint(body.geometry),
+    rigid: { ...body.rigid, ...(own ? Object.fromEntries(STONES.map((k) => [k, dyeKit(body.rigid[k], look.skin, stone)])) : {}) },
+    lids: own ? dyeKit(body.lids, look.skin, ({ l }) => l > 0.03) : body.lids,
+    head: { at: [0, clay.bones.head.at[1] + fit.hat.y - 0.12 * (fit.hat.size / 0.2), fit.hat.z - 0.02], h: fit.hat.size / 0.2 }, hips: clay.bones.hips.at, girth: 1.35, wing: undefined, map: undefined, bomb: undefined,
   };
 }
 
@@ -159,6 +148,26 @@ const WING = {
     tip.add(sheet([[0, 0], [0.2, 0.08], [0.5, 0], [0.4, -0.16], [0.36, -0.3], [0.3, -0.45], [0.18, -0.42], [0.08, -0.48], [-0.02, -0.62], [0.01, -0.3]]), color, { at: [0, 0, 0.004], finish: 'cloth', top: dark });
     return [wing, tip];
   },
+  /** Like a bat's, but thick with fur, which hangs over the edges in tufts. */
+  fur(color = '#8a5f3e') {
+    const c = new THREE.Color(color), dark = `#${c.clone().multiplyScalar(0.55).getHexString()}`, pale = `#${c.clone().lerp(new THREE.Color('#fff2dc'), 0.4).getHexString()}`, wing = new Kit(), tip = new Kit(), [wx, wy] = WRIST;
+    const tuft = (kit, x, y, long, turn, q, r = 0.05) => kit.add(limb([[0, 0.02, 0], [0.004, -long * 0.45, 0.004], [0.012, -long, 0]], [r * 0.7, r, 0.004], 8), q, { at: [x, y, 0], rot: [0, 0, turn], scale: [1, 1, 0.42], finish: 'hair' });
+    const arm = (kit, points, radii) => kit.add(limb(points, radii, 10), color, { finish: 'hair' });
+    arm(wing, [[-0.01, 0, 0], [0.16, 0.09, 0], [wx, wy, 0]], [0.055, 0.05, 0.045]); arm(tip, [[-0.01, 0, 0], [0.2, 0.07, 0], [0.48, -0.02, 0.01]], [0.045, 0.036, 0.006]);
+    for (let i = 0; i < 7; i++) { const t = i / 6, x = 0.01 + t * 0.3, y = 0.03 + Math.sin(t * 2) * 0.07; tuft(wing, x, y - 0.17, 0.3 + (i % 2) * 0.05, t * 0.12, i % 2 ? dark : color, 0.05); tuft(wing, x + 0.01, y, 0.26, t * 0.16, i % 2 ? color : pale, 0.046); }
+    for (let i = 0; i < 7; i++) { const t = i / 6, a = 0.08 + t * 1.15, x = 0.0 + t * 0.36, y = 0.02 + Math.sin(t * 2.6) * 0.045; tuft(tip, x + Math.sin(a) * 0.15, y - Math.cos(a) * 0.15, 0.34 - t * 0.12, a, i % 2 ? dark : color, 0.05 - t * 0.014); tuft(tip, x, y, 0.27 - t * 0.07, a, i % 2 ? color : pale, 0.046 - t * 0.012); }
+    return [wing, tip];
+  },
+  /** Blades of beaten brass on rods, with a cog at each joint. */
+  brass(color = '#c8883c') {
+    const wing = new Kit(), tip = new Kit(), dark = `#${new THREE.Color(color).multiplyScalar(0.5).getHexString()}`, pale = `#${new THREE.Color(color).lerp(new THREE.Color('#fff0c8'), 0.45).getHexString()}`, metal = { finish: 'metal' }, blade = sheet([[-0.032, 0], [0.032, 0], [0.036, -0.34], [0.0, -0.43], [-0.032, -0.36]]);
+    const cog = (kit, x, y, r) => { kit.add(ring(r, r * 0.3), pale, { at: [x, y, 0], ...metal }).add(ball(12, 8), dark, { at: [x, y, 0], scale: [r * 0.6, r * 0.6, r * 0.5], ...metal }); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; kit.add(ball(6, 4), pale, { at: [x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35, 0], scale: r * 0.24, ...metal }); } };
+    wing.add(limb([[0, 0, 0], [0.16, 0.09, 0], [WRIST[0], WRIST[1], 0]], [0.026, 0.022, 0.02], 10), dark, metal); tip.add(limb([[0, 0, 0], [0.18, 0.06, 0], [0.4, 0.0, 0]], [0.019, 0.015, 0.006], 10), dark, metal); cog(wing, 0.02, 0.01, 0.04); cog(wing, 0.17, 0.095, 0.03); cog(tip, 0, 0, 0.038);
+    const put = (kit, x, y, turn, long, i) => { kit.add(blade, i % 2 ? color : pale, { at: [x, y, (i % 3) * 0.008 - 0.008], rot: [0.0, 0.16, turn], scale: [1, long, 1], top: dark, ...metal }); for (const q of [0.05, 0.12]) kit.add(ball(6, 4), '#fff0c8', { at: [x + Math.sin(turn) * q * long, y - Math.cos(turn) * q * long, 0.012], scale: 0.006, ...metal }); };
+    for (let i = 0; i < 6; i++) { const t = i / 5; put(wing, 0.02 + t * 0.29, 0.03 + Math.sin(t * 2) * 0.07, t * 0.15, 1 + t * 0.2, i); }
+    for (let i = 0; i < 7; i++) { const t = i / 6; put(tip, 0.02 + t * 0.35, 0.02 + Math.sin(t * 2.6) * 0.03, 0.15 + t * 1.15, 1.3 - t * 0.4, i); }
+    return [wing, tip];
+  },
   fairy(color = '#8ae0e8') {
     const pale = `#${new THREE.Color(color).lerp(new THREE.Color('#fff'), 0.6).getHexString()}`, wing = new Kit(), tip = new Kit();
     const lobe = (kit, at, turn, long, wide) => {
@@ -184,7 +193,7 @@ const BONE_TIP = '#efe3c8';
 
 /** Makes a character. Load its parts with loadLook first. Returns what createRig in rig.js does, and tall: its height in metres. */
 export function createCharacter(some) {
-  const look = wholeLook(some), special = SPECIES[look.kind], body = special ? critter(look.kind, look) : firstBody(look.kind, look), arm = armOf(look.weapon, look.stage, ELEMENTS[look.gem]?.[0], look.cloth), { clay } = body, extras = [];
+  const look = wholeLook(some), special = SPECIES[look.kind], body = special ? critter(look.kind, look) : golem(look), arm = armOf(look.weapon, look.stage, ELEMENTS[look.gem]?.[0], look.cloth), { clay } = body, extras = [];
   let { geometry, rigid } = body;
   if (special) {
     const usual = body.species.tones[0];
@@ -194,18 +203,18 @@ export function createCharacter(some) {
     if (look.horns !== 'none') addHead(head, 'horns', look.horns, { ...body.head, color: look.hornColor });
     rigid = { ...rigid, head };
   }
-  if (look.tail !== 'none' && !(FIRST[look.kind]?.own.includes('tail'))) extras.push(pieceFor('tails', look.tail, clay, body.hips, body.girth ** 0.5, look.skin));
+  if (look.tail !== 'none') extras.push(pieceFor('tails', look.tail, clay, body.hips, body.girth ** 0.5, look.skin));
   if (look.hair !== 'none') extras.push(pieceFor('hair', look.hair, clay, body.head.at, body.head.h, look.hair === 'crest' ? look.skin : look.hairColor));
   if (look.beard !== 'none') extras.push(pieceFor('beard', look.beard, clay, body.head.at, body.head.h, look.hairColor));
   if (arm.hands) { const [x, y, z] = clay.bones.handR.at, [ex, ey] = clay.bones.foreR.at, s = body.girth ** 0.5; rigid = { ...rigid, handR: new Kit().include(rigid.handR ?? new Kit()).include(arm.hands, { at: [x, y, z], rot: [0, 0, Math.atan2(x - ex, ey - y)], scale: s }) }; }
   for (const g of extras) if (g) g.userData.own = true;
-  const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = SIZES[look.size];
+  const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = look.health ? growthOf(look.health) : SIZES[look.size];
   let wings = {};
   if (look.wings) {
-    const [wing, wingTip] = WING[look.wings === 'usual' ? usualWings(look.kind) : look.wings](look.wingColor ?? undefined), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
+    const [wing, wingTip] = WING[wingsOf(look)](look.wingColor ?? (['bat', 'fur'].includes(wingsOf(look)) ? look.skin : undefined)), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
     wings = { wing, wingTip, wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth], wingScale: w };
   }
-  const rig = createRig(CREATURES.findIndex((c) => c.id === look.kind), look.cloth, {
+  const rig = createRig(Math.max(0, ORDER.indexOf(look.kind)), look.cloth, {
     size: body.size * scale, clay, geometry, extras: extras.filter(Boolean), hatGeometry: body.hatGeometry, hatRigid: body.hatRigid, rigid, lids: body.lids, fit: body.fit, ...wings,
     weapon: arm.kit, weaponScale: k, ends: arm.ends.map((v) => v * k), edge: arm.edge, lightning: arm.lightning, fork: arm.fork && { x: arm.fork.x * k, z: arm.fork.z * k },
     glow: arm.glow, streak: look.cloth, dome: '#7ad8ff', domeSize: 1,

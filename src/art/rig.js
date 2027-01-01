@@ -207,6 +207,13 @@ export function createRig(index, color, model) {
   const V = () => new THREE.Vector3();
   const hipsTurn = new THREE.Quaternion(), chestTurn = new THREE.Quaternion(), end = new THREE.Quaternion(), flat = new THREE.Quaternion();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** Turns a hand so that the grip of the weapon runs through it. end: the turn of the forearm. Returns where the grip is, seen from the wrist. */
+  const palms = ['R', 'L'].map((s) => { const [e, w] = [`fore${s}`, `hand${s}`].map((n) => clay.bones[n].at), d = V().set(w[0] - e[0], w[1] - e[1], 0).normalize(), k = s === 'R' ? 1 : -1; return { bone: bones[`hand${s}`], dir: d, out: V().set(-d.y * k, d.x * k, 0) }; });
+  const shaft = V(), across = V(), wrist = new THREE.Quaternion(), undo = new THREE.Quaternion(), STRAIGHT = new THREE.Quaternion(), holds = Boolean(model.weapon?.parts?.size) && !model.fork;
+  function hold({ bone, dir, out }, end, share) {
+    shaft.set(0, 0, -1).applyEuler(weapon.rotation); across.copy(out).applyQuaternion(end); wrist.setFromUnitVectors(across, shaft); const far = 2 * Math.acos(Math.min(1, Math.abs(wrist.w)));
+    share *= Math.min(1, 1.35 / Math.max(0.01, far)); wrist.slerp(STRAIGHT, 1 - share); wrist.multiply(end); bone.quaternion.copy(undo.copy(end).invert()).multiply(wrist); return grip.copy(dir).applyQuaternion(wrist).multiplyScalar(size * 0.05);
+  }
   const hipsAt = V(), chestAt = V(), from = V(), hand = V(), left = V(), foot = V(), knees = V(), axis = V(), grip = V();
   const pouch = new THREE.Vector3(0, 0.7, -0.4), pouchGoal = V();
   const chestOffset = bones.chest.position.clone(), local = (name) => bones[name].position.clone();
@@ -476,7 +483,7 @@ export function createRig(index, color, model) {
       weapon.rotation.set(pitch, v('yaw'), v('roll'));
       arms[0].solve(from, hand, chestTurn, bend.armR, end);
       // The fist sits a little beyond the wrist.
-      grip.subVectors(hand, from).setLength(size * 0.05);
+      if (holds) hold(palms[0], end, 1); else grip.subVectors(hand, from).setLength(size * 0.05);
       weapon.position.copy(hand).add(grip);
 
       if (bands) {
@@ -492,7 +499,7 @@ export function createRig(index, color, model) {
       // The second hand slides onto the grip, behind the first.
       if (v('two') > 0.01) left.lerp(grip.set(0, 0, 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
       from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
-      arms[1].solve(from, left, chestTurn, bend.armL, end);
+      arms[1].solve(from, left, chestTurn, bend.armL, end); if (holds) hold(palms[1], end, clamp(v('two'), 0, 1));
       if (map) {
         map.visible = fight === 0 && f.down === 0 && f.dash === 0;
         map.position.copy(left).add(grip.set(-0.09, -0.03, -0.07));
@@ -519,6 +526,7 @@ export function createRig(index, color, model) {
         foot.x += v('sx') * 0.3 * (1 - run);
         // Feet follow the hips up when he leaves the ground.
         foot.y += Math.max(0, -v('dip')) * 0.75;
+        if (f.riding) foot.set(Math.sign(x) * 0.34, 0.13, -0.1); // in the stirrups
         from.copy(hipJoints[i]).applyQuaternion(hipsTurn).add(hipsAt);
         knees.copy(i ? bend.legL : bend.legR).applyQuaternion(hipsTurn);
         legs[i].solve(from, foot, hipsTurn, knees, end);
