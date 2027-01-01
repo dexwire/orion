@@ -20,7 +20,7 @@ settings.save = () => { const { save, ...rest } = settings; store.set('orion.set
 const canvas = document.querySelector('#view'), screens = document.querySelector('#screens'), input = new Input(canvas), audio = createAudio(settings), net = createSession();
 input.invert = settings.invert; input.speed = settings.look;
 const ui = createHud({ input, net, audio }), game = createGame({ canvas, input, audio, net, ui, settings }), focus = createFocus(input, audio), stage = createStage(game.renderer);
-const panels = createPanels({ input, net, audio, game, focus, stage, settings, ui, quit: () => leave() }); ui.game(game, panels); ui.show(false);
+const panels = createPanels({ input, net, audio, game, focus, stage, settings, ui, quit: () => leave(false, 'title') }); ui.game(game, panels); ui.show(false);
 
 // ---------------------------------------------------------------- Screens outside of the game
 const box = document.createElement('section'); box.className = 'panel outside'; screens.prepend(box);
@@ -28,7 +28,8 @@ let page = 'title', making = null, busy = '', wrong = '', tried = '', playing = 
 const button = (act, label, cls = '', data = '') => `<button type="button" class="${cls}" data-go="${act}" ${data}>${label}</button>`;
 
 const pages = {
-  title: () => { const signed = mail.known(), name = signed && store.get('orion.account', null)?.name; return `<div class="title"><h1>Orion <span>Online</span><small>by Dexwire Games</small></h1><nav class="menu-list">${signed ? button('online', name ? `Play as ${esc(name)}` : 'Play with friends', '', 'data-first') : button('to', 'Play with friends', '', 'data-id="sign" data-first')}${button('alone', 'Play alone')}${signed ? button('out', 'Use another email') : ''}</nav></div><footer class="keys-help">${input.device === 'touch' ? '' : input.device === 'gamepad' ? '<span><kbd>Left stick</kbd>Move</span><span><kbd>A</kbd>Pick</span>' : '<span><kbd>↑ ↓</kbd>Move</span><span><kbd>Enter</kbd>Pick</span><span>Best with a controller</span>'}</footer>`; },
+  title: () => { const signed = mail.known(), name = signed && store.get('orion.account', null)?.name; return `<div class="title"><h1>Orion <span>Online</span><small>by Dexwire Games</small></h1><nav class="menu-list">${signed ? button('online', name ? `Play as ${esc(name)}` : 'Play with friends', '', 'data-first') : button('to', 'Play with friends', '', 'data-id="sign" data-first')}${button('alone', 'Play alone')}${signed ? button('out', 'Use another email') : ''}${button('quit', 'Quit')}</nav></div><footer class="keys-help">${input.device === 'touch' ? '' : input.device === 'gamepad' ? '<span><kbd>Left stick</kbd>Move</span><span><kbd>A</kbd>Pick</span>' : '<span><kbd>↑ ↓</kbd>Move</span><span><kbd>Enter</kbd>Pick</span><span>Best with a controller</span>'}</footer>`; },
+  bye: () => `<div class="title"><h2>See you soon</h2><p class="lead">Everything is saved. You can close this tab now.</p><nav>${button('to', 'Back to the title', 'main', 'data-id="title" data-first')}</nav></div>`,
   sign: () => `<div class="title"><h2>Play with friends</h2><p class="lead">Orion Online signs you in by email. Type your address on the next page and open the link you get. There is no password. Other players never see your email.</p><nav>${button('mail', 'Sign in with email', 'main', 'data-first')}${button('to', 'Back', 'quiet', 'data-id="title"')}</nav></div>`,
   name: () => `<div class="title"><h2>Pick a player name</h2><form data-form="signup"><div class="row"><input name="name" maxlength="16" value="${esc(tried)}" placeholder="Player name" aria-label="Player name" autocomplete="off" data-first><button class="main">Take it</button></div><p class="note">Friends find you by this name.</p></form>${button('out', 'Use another email', 'quiet')}</div>`,
   heroes: () => { const all = net.heroes(); return `<header><h2>Your heroes</h2></header><div class="scroll">${all.map((h) => `<button type="button" class="hero ${h.id === net.heroId ? 'on' : ''}" data-go="hero" data-id="${h.id}" style="--c:${h.hero.look.cloth}">${faceOf(h.hero.look.kind)}<span><b>${esc(h.name)}</b><small>Level ${levelOf(h.hero)} ${creatureById(h.hero.look.kind).name.toLowerCase()}, ${h.hero.kills} foes beaten</small></span></button>`).join('') || '<p class="lead">Nobody yet. Make your first hero.</p>'}</div><footer>${net.heroId ? button('to', 'Play', 'main', 'data-id="worlds" data-first') : ''}${all.length < 6 ? button('make', 'New hero', net.heroId ? '' : 'main') : ''}${net.heroId ? button('drop', 'Delete', 'quiet') : ''}${button('out', net.alone ? 'Back' : 'Sign out', 'quiet')}</footer>`; },
@@ -44,6 +45,8 @@ async function during(text, work) { if (busy) return; busy = text; wrong = ''; i
 const go = {
   to: (d) => { wrong = ''; show(d.id); },
   alone: () => during('One moment', async () => { net.use(createLocal(localStorage)); if (!net.account) await net.act('signup', { name: 'Traveller' }); await net.act('hello'); home(); }),
+  /** Most browsers only let a page close itself if it was opened as an app or by another page. Everywhere else it says goodbye. */
+  quit: () => during('Saving', async () => { net.backend?.save?.(); await new Promise((r) => setTimeout(r, 250)); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); net.use(null); page = 'bye'; window.close(); }),
   online: () => during('Finding your worlds', arrive),
   mail: () => during('One moment', () => mail.ask()),
   hero: (d) => { if (net.heroId === d.id) return show('worlds'); net.heroId = d.id; store.set(`orion.hero.${net.alone}`, d.id); show(); box.querySelector(`[data-id="${d.id}"]`)?.focus(); }, make: () => make(),
@@ -82,7 +85,8 @@ async function travel(world) {
   wrong = '';
   if (!net.heroId) return show('heroes'); playing = true; box.hidden = true; stage.stop(); stage.hide(); input.grab(); await game.travel(world, 'land'); if (!playing) return; if (!game.place) { leave(true); wrong = `The way into ${world.name} was cut short. Try again.`; show('worlds'); } else if (!store.get('orion.told', false)) { store.set('orion.told', true); ui.toast(input.device === 'gamepad' ? 'Left stick to move, A to jump, RT to attack. Up on the pad is where you learn.' : input.device === 'touch' ? 'Drag on the left to move, on the right to look.' : 'W A S D to move, Space to jump, click to attack. Tab is where you learn.'); }
 }
-function leave(quiet = false) { panels.close(); game.leave(); ui.show(false); ui.loading(null); ui.show(false); if (!quiet) net.act('leave').catch(() => {}); net.backend?.save?.(); input.free(); input.open = true; playing = false; document.querySelector('#loading').hidden = true; if (net.backend) { net.backend.watch('zone', null, null); show('worlds'); } }
+/** to: the page it ends on. */
+function leave(quiet = false, to = 'worlds') { panels.close(); game.leave(); ui.show(false); ui.loading(null); ui.show(false); if (!quiet) net.act('leave').catch(() => {}); net.backend?.save?.(); input.free(); input.open = true; playing = false; document.querySelector('#loading').hidden = true; if (net.backend) { net.backend.watch('zone', null, null); show(to); } }
 /** A world would not open, not even the second time. */
 game.onFailed = (world, e) => {
   const ours = e?.constructor === Error, why = ours ? e.message : /fetch|import|network|load/i.test(e?.message ?? '') ? 'A piece of the game did not arrive.' : `Something in it could not be made (${e?.message ?? 'unknown'}).`;
@@ -99,7 +103,7 @@ addEventListener('resize', () => { if (stage.on) stage.start(...game.size); });
 document.fonts?.ready.then(() => document.body.classList.add('ready'));
 let last = performance.now();
 /** Out of the game nothing else reads the controls. */
-function idle(now) { requestAnimationFrame(idle); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (playing) return; input.open = true; input.update(dt); if (making) return making.input(dt); if (page !== 'title' && Math.abs(input.look.x) > 0 && input.device === 'gamepad') stage.turn(-input.look.x); focus.update(dt, { back: () => { if (busy) return; if (page === 'worlds') show('heroes'); else if (page === 'sign' || page === 'name') show('title'); } }); }
+function idle(now) { requestAnimationFrame(idle); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (playing) return; input.open = true; input.update(dt); if (making) return making.input(dt); if (page !== 'title' && Math.abs(input.look.x) > 0 && input.device === 'gamepad') stage.turn(-input.look.x); focus.update(dt, { back: () => { if (busy) return; if (page === 'worlds') show('heroes'); else if (page === 'sign' || page === 'name' || page === 'bye') show('title'); } }); }
 addEventListener('pageshow', (e) => { if (e.persisted && busy) location.reload(); }); // back from the sign-in page with the browser's own button
 requestAnimationFrame(idle); show('title'); if (mail.returning()) during('Signing in', async () => { await mail.finish(); await arrive(); });
 // The goat runs until someone stands on the title screen, or for a few seconds more if they take too long
