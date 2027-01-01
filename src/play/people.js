@@ -47,7 +47,7 @@ export function createOthers(scene, w) {
 
 // ---------------------------------------------------------------- Folk
 
-export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', master: 'Master', folk: '' };
+export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', guide: 'Guide', master: 'Master', folk: '' };
 /** What somebody does, in words. */
 export const roleOf = (f) => (f.role === 'master' ? `Master of ${MASTERS[f.disc][0]}` : ROLES[f.role] ?? '');
 const OUTFIT = { tailor: { outfit: 'coat', neck: 'scarf', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', neck: 'medal', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', neck: 'bell', cloth: '#3f7fc4' }, elder: { weapon: 3, neck: 'scarf', cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', neck: 'medal', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, neck: 'scarf', cloth: '#4a5f8a', size: 3 } };

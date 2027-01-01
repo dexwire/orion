@@ -24,7 +24,7 @@ class Foe {
 export function createFoes(w) {
   const { zone, effects, scene } = w, foes = new Map(), packs = zone.packs.map((p) => ({ ...p, members: membersOf(p) })), born = new Map(), making = [];
   let sent = 0, look = 0, blows = [], blowT = 0;
-  const caves = new Map((zone.dungeons ?? []).map((d) => [d.id, d.cave]));
+  const caves = new Map((zone.caves ?? []).map((d) => [d.id, d.cave]));
   const members = new Map(packs.flatMap((p) => p.members.map((m) => [m.id, { ...m, pack: p }])));
 
   // ---------------------------------------------------------------- Coming and going

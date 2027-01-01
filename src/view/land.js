@@ -44,7 +44,6 @@ function surveyGround(land) {
       const steep = smooth(0.75, 1.15, slope + (fine - 0.5) * 0.3); crag[k] = smooth(0.95, 1.5, slope) * smooth(land.rim + 17, land.rim + 11, Math.hypot(x, z));
       c.lerp(d.copy(GROUND.rock).lerp(GROUND.coldRock, snow).lerp(GROUND.volcano[0], volcano).lerp(GROUND.redRock, desert).multiplyScalar(0.82 + fine * 0.3), steep * 0.92);
       if (canyon > 0.02) c.lerp(d.copy(GROUND.clay[1]).lerp(GROUND.clay[2], patch).multiplyScalar(0.85 + fine * 0.3), steep * canyon);
-      if (own?.shard > 0.02) c.lerp(d.copy(KINDS.shard.rocks[0]).lerp(KINDS.shard.rocks[1], patch).multiplyScalar(0.85 + fine * 0.3), steep * own.shard);
       // Trodden paths, cobbled in the town, with a square around the well and one in the middle of each village
       const r = Math.hypot(x - land.town.x, z - land.town.z), out = Math.hypot(x, z);
       const square = smooth(15, 12.5, r + (fine - 0.5) * 3), town = smooth(41, 38, r);

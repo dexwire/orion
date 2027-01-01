@@ -28,6 +28,7 @@ function caveLights(land) {
     else if (p.kind === 'smelter') lights.push({ x: p.x, y: p.y + 2.2, z: p.z, color: new THREE.Color('#ff9a2c'), reach: 10, power: 1.8 });
     else if (p.kind === 'lantern') lights.push({ x: p.x, y: p.y + 1.6, z: p.z, color: new THREE.Color('#ffc46a'), reach: 6, power: 0.9 });
     else if (p.kind === 'delvehut') lights.push({ x: p.x - Math.sin(p.yaw) * 2, y: p.y + 1.1, z: p.z - Math.cos(p.yaw) * 2, color: new THREE.Color('#ffc85c'), reach: 4, power: 0.9 });
+    else if (p.kind.startsWith('home.') || ['house', 'gnomehut', 'roost'].includes(p.kind)) lights.push({ x: p.x - Math.sin(p.yaw) * 3, y: p.y + 1.3, z: p.z - Math.cos(p.yaw) * 3, color: new THREE.Color('#ffb85c'), reach: 5, power: 0.9 });
     else if (p.kind === 'burrow') lights.push({ x: p.x - Math.sin(p.yaw) * 2, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 2, color: new THREE.Color('#ffb85c'), reach: 3.4, power: 0.8 });
   }
   for (const w of land.caves.ponds) lights.push({ x: w.x, y: w.y + 1, z: w.z, color: new THREE.Color('#3fd0e8'), reach: w.r + 7, power: w.fall ? 1.5 : 1.1 });
@@ -41,12 +42,12 @@ const ROCK = {
   colony: [new THREE.Color('#6a5646'), new THREE.Color('#9c866c')], icecave: [new THREE.Color('#4a86b0'), new THREE.Color('#b8def0')], shrooms: [new THREE.Color('#3f4a4a'), new THREE.Color('#6a7a5c')],
   grotto: [new THREE.Color('#2f4a4c'), new THREE.Color('#6a8a72')], marsh: new THREE.Color('#5a6238'), waterfall: new THREE.Color('#4a6458'),
   goldmine: [new THREE.Color('#4a3a2a'), new THREE.Color('#8f7348')], canyon: new THREE.Color('#b0643c'), mine: new THREE.Color('#5a4a3c'),
-  crypt: [new THREE.Color('#4c4a56'), new THREE.Color('#8a8694')],
+  roots: [new THREE.Color('#4a3826'), new THREE.Color('#8a6c48')], crypt: [new THREE.Color('#4c4a56'), new THREE.Color('#8a8694')],
   magma: [new THREE.Color('#3a2c2c'), new THREE.Color('#6a4a42')], oak: new THREE.Color('#6a4a30'),
   desert: new THREE.Color('#c4965c'), forest: new THREE.Color('#5a6a3c'), snow: new THREE.Color('#c8d8ea'), volcano: new THREE.Color('#3f2c28'), kobold: new THREE.Color('#a87e50'), dust: new THREE.Color('#8a7466'),
 };
 const CELL = 0.7;
-export const DEEP_COLORS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#a878ff', crypt: '#b8a0ff' };
+export const DEEP_COLORS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#a878ff', crypt: '#b8a0ff', roots: '#d8b45a' };
 
 /** survey: the colours of the hills, so that the floor of the opening matches the ground in front of it. */
 function* createCaveRock(land, lights, survey) {

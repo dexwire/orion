@@ -20,6 +20,7 @@ import { creator, faceOf } from './creator.js';
 import { createWeb } from './web.js';
 import { GROUPS, TOTAL, foeIcon, pageOf } from './codex.js';
 import { NAMES } from '../play/input.js';
+import { BELOW } from '../world/biomes.js';
 
 const TABS = [['pause', 'Menu', 'homely'], ['tree', 'Skills', 'start'], ['kit', 'Abilities', 'quick'], ['bag', 'Bag', 'con.armor'], ['map', 'Map', 'wis.survival'], ['codex', 'Codex', 'int.lore'], ['friends', 'Friends', 'cha.leadership'], ['settings', 'Settings', 'cra.gadgets']];
 const PROMPTS = { start: 'When there is trouble, what do you rely on?', body: 'What is your body good at?', wits: 'What is your mind good at?', power: 'What do you use?' };
@@ -95,8 +96,8 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
       return `<header><div class="who"><h2>${own ? 'Your wardrobe' : esc(more.who?.name ?? '')}</h2><p>${own ? '' : roleOf({ role: at.shop })}</p></div>${purse()}${cross()}</header><div class="body"><div class="main-side scroll foes"><p class="lead">${own ? 'Everything you have to wear. It changes only how you look.' : at.shop === 'tailor' ? 'Old shorts are not a look. Try something on.' : 'Hats, scarves, and things for your face. They do nothing at all, beautifully.'}</p>${at.shop === 'tailor' ? clothes : at.shop === 'hatter' ? small : clothes + small}</div><aside class="about" id="about">${about()}</aside></div>${foot([padful() ? 'A' : 'Click', own ? 'Try it on, then wear it' : 'Try it on, then buy it'], [padful() ? 'Right stick' : 'Drag', 'Turn around'], [padful() ? 'B' : 'Esc', 'Back'])}`;
     },
     map() {
-      const me = game.me, z = game.place.zone, cave = z.under(me), list = z.dungeons.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
-      return `${head()}<div class="body"><div class="chart"><canvas width="1200" height="1200"></canvas><p>${esc(cave?.name ?? game.world.name)}</p></div>${list.length ? `<aside class="about places scroll"><h4>Dungeons</h4>${list.map((d) => { const done = net.row('marks', `${game.world.id}/cleared:${d.id}`); return `<button type="button" class="place ${done ? 'done' : ''} ${at.goal === d.id ? 'on' : ''}" data-do="goal" data-id="${d.id}" style="--c:${KINDS[d.kind]}"><b>${done ? '✓' : icon(foeIcon(d.lord))}</b><span>${esc(d.name)}<small>${done ? 'Cleared' : `${Math.round(Math.hypot(d.x - me.x, d.z - me.z))} metres away`}</small></span></button>`; }).join('')}</aside>` : ''}</div>`;
+      const me = game.me, z = game.place.zone, cave = z.under(me), nearest = (l) => l.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)), list = nearest(z.dungeons), towns = nearest(z.unders);
+      return `${head()}<div class="body"><div class="chart"><canvas width="1200" height="1200"></canvas><p>${esc(cave?.name ?? game.world.name)}</p></div>${list.length ? `<aside class="about places scroll"><h4>Towns below the ground</h4>${towns.map((d) => `<button type="button" class="place ${at.goal === d.id ? 'on' : ''}" data-do="goal" data-id="${d.id}" style="--c:${KINDS[d.kind]}"><b>${icon({ crystal: 'mag.sound', icecave: 'mag.ice', goldmine: 'cra.smithing', shrooms: 'mag.growth', grotto: 'mag.water', magma: 'mag.fire', roots: 'r.Treefolk' }[d.kind])}</b><span>${esc(d.name)}<small>${BELOW[d.kind].name}, ${Math.round(Math.hypot(d.x - me.x, d.z - me.z))} metres away</small></span></button>`).join('')}<h4>Dungeons</h4>${list.map((d) => { const done = net.row('marks', `${game.world.id}/cleared:${d.id}`); return `<button type="button" class="place ${done ? 'done' : ''} ${at.goal === d.id ? 'on' : ''}" data-do="goal" data-id="${d.id}" style="--c:${KINDS[d.kind]}"><b>${done ? '✓' : icon(foeIcon(d.lord))}</b><span>${esc(d.name)}<small>${done ? 'Cleared' : `${Math.round(Math.hypot(d.x - me.x, d.z - me.z))} metres away`}</small></span></button>`; }).join('')}</aside>` : ''}</div>`;
     },
     friends() { return `${head()}<div class="body narrow"><div class="main-side scroll">${friendList()}</div></div>`; },
     worlds() { return `<header><h2>The Worldglass</h2>${cross()}</header><div class="body narrow"><div class="main-side scroll">${worldList(game.world)}</div></div>`; },
@@ -143,7 +144,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
     },
   };
   // ---- Pieces that several pages share
-  const KINDS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#c39aff', crypt: '#b8c4e0' };
+  const KINDS = { icecave: '#6cc8ff', magma: '#ff6a2a', goldmine: '#ffc23c', grotto: '#3fd8c8', shrooms: '#8affb0', crystal: '#c39aff', crypt: '#b8c4e0', roots: '#d8b45a' };
   const USUAL = { id: 'usual', slot: 'outfit', name: 'Your first clothes', text: 'What your kind likes to wear.' }, LOOSE = ['hat', 'face', 'neck'], goodOf = (id) => (id === 'usual' ? USUAL : FINERY.get(id));
   const has = (h, id) => (id === 'usual' ? h.wear.includes('usual') : ownsLook(h, id)), market = () => net.row('marks', `${game.world.id}/town:forge`)?.value ?? 0, cost = (g) => priceOf(g, hero(), market());
   const worn = (id) => { const l = hero().look, g = goodOf(id); return id === 'usual' ? !l.outfit : l[g.slot] === wornAs(g); };
@@ -212,7 +213,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
   const busy = (full, text) => (full ? 'You have your hands full. Finish something first.' : text), GIVERS = {
     crier: (who, full) => busy(full, 'There is work, if you want it.'), elder: (who, full) => busy(full, 'There is work, if you want it.'),
     scout: (who, full) => busy(full, `Past here it is ${who.land}. I know what lives there, and it has to be fewer.`),
-    warden: (who, full) => busy(full, 'You can walk right in. Coming out again is the hard part.'),
+    guide: (who, full) => busy(full, 'There is a whole town down there. Just walk in. Behind it the wild caverns begin.'), warden: (who, full) => busy(full, 'You can walk right in. Coming out again is the hard part.'),
   };
   /** The work somebody has: a crier knows what is near, a scout knows one biome, and a warden one dungeon. */
   function jobs(zone, who) {
@@ -226,8 +227,8 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
     const spy = (list) => { const p = near(list)[0], lacks = game.me.has('sneak') ? '' : 'Sneaker, in Stealth,'; if (!p) return; const m = membersOf(p)[0]; add({ lacks, kind: 'spy', zone: p.id, name: `Listen to the ${nameOf(m.kind, zone.clan).toLowerCase()} camp`, hint: 'Sneak close to the camp and listen for five seconds without being seen.', text: `The camp is ${p.cave ? 'in the first caverns' : way(who, p)}. Sneak close and listen for five seconds. They must not see you.`, level: best }); };
     const turn = Math.floor((net.hero.gathered ?? 0) / 6), outside = zone.finds.filter((f) => !f.cave), far = (list, d) => list.filter((q) => Math.hypot(q.x - who.x, q.z - who.z) < d);
     if (who.dungeon) {
-      const d = zone.dungeons.find((q) => q.id === who.dungeon), one = foeById(d.lives[0]); lord(d); add({ kind: 'any', zone: d.id, name: 'Thin them out', text: 'Beat 10 of anything that moves in there.', level: best }); add({ kind: one.id, name: `${one.name} trouble`, text: `Beat 6 of them. ${d.name} is full of them.`, level: best });
-      gather(zone.finds.filter((f) => f.cave === d.id)); steal(zone.loot.filter((o) => o.cave === d.id)); spy(d.cave.packs.filter((p) => !p.boss));
+      const d = zone.caves.find((q) => q.id === who.dungeon), one = foeById(d.lives[0]), giant = d.under && d.cave.packs.find((p) => p.giant), g = giant && foeById(giant.lord); if (g) add({ kind: g.id, name: `Bring down ${g.name.replace(/^The /, 'the ').replace(/^Rock/, 'a rock')}`, text: 'It lives in the last cavern behind the town. Take your time with it.', level: best + 1 }); else lord(d); add({ kind: 'any', zone: d.id, name: 'Thin them out', text: 'Beat 10 of anything that moves in there.', level: best }); add({ kind: one.id, name: `${one.name} trouble`, text: `Beat 6 of them. ${d.name} is full of them.`, level: best });
+      gather(zone.finds.filter((f) => f.cave === d.id)); steal(zone.loot.filter((o) => o.cave === d.id)); spy(d.cave.packs.filter((p) => !p.boss && !p.giant));
     } else if (who.biome && who.role === 'scout') {
       const land = near(wild.filter((p) => p.biome === who.biome)), giant = land.find((p) => p.giant), g = giant && foeById(membersOf(giant)[0].kind), cave = near(zone.dungeons.filter((d) => d.biome === who.biome))[0];
       for (const p of land) if (!p.giant && out.length < 2) hunt(p); add({ kind: 'wild', zone: who.biome, name: `Safer roads in ${who.land.replace(/^The /, 'the ')}`, text: 'Beat 10 of anything wild that lives there.', level: land[0] ? level(land[0]) : best });
@@ -252,7 +253,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
   const acts = {
     tab: (d) => { if (now === 'pause') at.hub = true; panels.open(d.id); return null; }, close: () => panels.close(), side: (d) => { at.side = d.id; at.pick = null; if (d.id === 'web') { panels.refresh(); web.el.focus({ preventScroll: true }); audio.ui('tick'); return null; } },
     spot: (d) => { web.look(d.id); audio.ui('tick'); if (input.device !== 'touch') web.el.focus({ preventScroll: true }); return null; }, zoom: (d) => { if (+d.n) web.zoom(+d.n > 0 ? 1.6 : 1 / 1.6); else web.whole(); return null; },
-    foe: (d) => { if (at.foe !== d.id) { at.foe = d.id; at.seed = 1; } }, variant: () => { at.seed++; }, rung: (d) => { at.rung = Math.max(1, Math.min(TOP, rung() + +d.n)); }, attack: (d) => { stage.act(+d.n, at.foe); audio.ui('tick'); return null; }, set: (d) => { at.set = d.id; }, goal: (d) => { at.goal = at.goal === d.id ? null : d.id; game.goal = game.place.zone.dungeons?.find((q) => q.id === at.goal) ?? null; },
+    foe: (d) => { if (at.foe !== d.id) { at.foe = d.id; at.seed = 1; } }, variant: () => { at.seed++; }, rung: (d) => { at.rung = Math.max(1, Math.min(TOP, rung() + +d.n)); }, attack: (d) => { stage.act(+d.n, at.foe); audio.ui('tick'); return null; }, set: (d) => { at.set = d.id; }, goal: (d) => { at.goal = at.goal === d.id ? null : d.id; game.goal = game.place.zone.caves?.find((q) => q.id === at.goal) ?? null; },
     node: (d) => { const back = trailTo(at.node).includes(d.id); at.node = back && d.id === at.node ? NODES.get(d.id).parent?.id ?? 'start' : d.id; at.side = 'paths'; const n = NODES.get(at.node); at.pick = null; if (n?.path) at.pick = n.path.abilities.find((a) => canLearn(hero(), a))?.id ?? n.path.abilities[0].id; at.move = true; },
     /** The first press looks at something, the second learns it. */
     pick: (d) => { const h = hero(), again = at.pick === d.id, a = ABILITIES.get(d.id); if (again && a && canLearn(h, a) && h.xp >= price(a)) { at.show = true; return acts.learn(d); } at.pick = d.id; at.show = true; if (again && a) { panels.refresh(); const b = box.querySelector('#about .on, #about button:not(:disabled)'); if (b && input.device !== 'touch') focus.first(box.querySelector('#about')); return null; } },

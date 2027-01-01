@@ -43,9 +43,9 @@ test('things to gather, stolen goods and masters in every world, where one can g
     assert.ok(land.finds.length > 200 && land.loot.length > 20); assert.equal(new Set([...land.finds, ...land.loot].map((f) => f.id)).size, land.finds.length + land.loot.length); assert.equal(land.folk.filter((f) => f.role === 'master').length, 9);
     for (const f of [...land.finds, ...land.loot]) {
       const at = { x: f.x, y: f.y, z: f.z }, moved = Math.hypot(...['x', 'z'].map((k) => { const p = { ...at }; land.push(p, 0.38, 1.6); return p[k] - f[k]; })); assert.ok(moved < 1.6, `${f.id} is not inside of something`); assert.ok(!land.burns(f.x, f.y, f.z));
-      assert.equal(land.under({ ...at })?.id ?? undefined, f.cave, f.id); if (f.kind) assert.ok(GROWS[f.cave ? land.dungeons.find((d) => d.id === f.cave).kind : f.biome].includes(f.kind));
+      assert.equal(land.under({ ...at })?.id ?? undefined, f.cave, f.id); if (f.kind) assert.ok(GROWS[f.cave ? land.caves.find((d) => d.id === f.cave).kind : f.biome].includes(f.kind));
     }
-    for (const d of land.dungeons) assert.ok(land.finds.filter((f) => f.cave === d.id).length >= 4, `${d.id} has enough to gather`);
+    for (const d of land.caves) assert.ok(land.finds.filter((f) => f.cave === d.id).length >= 4, `${d.id} has enough to gather`);
   }
 });
 

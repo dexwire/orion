@@ -20,10 +20,10 @@ export function layFinds(land, { free, steep, trodden, rim }) {
     add(finds, land, { id: `g${i}`, kind, x, y, z, biome }, look(kind)); i++;
   }
   // Below ground: one in every cavern but the first and the last, by the wall
-  for (const { id, cave } of land.dungeons) cave.rooms.forEach((room, i) => {
-    if (room.role === 'entry' || room.role === 'lair') return;
+  for (const { id, cave, under } of land.caves) cave.rooms.forEach((room, i) => {
+    if (room.role === 'entry' || room.role === 'town' || (room.role === 'lair' && !under)) return;
     const spot = (out) => { const from = rand() * TURN; for (let k = 0; k < 24; k++) { const a = from + k * 2.4, d = room.r - out - (k % 3) * 1.1, p = { x: room.x + Math.cos(a) * d, z: room.z + Math.sin(a) * d }, s = cave.caves.sample(p.x, p.z), y = s.floor, q = { ...p, y }; if (!s.roofed || s.d > -1 || cave.push(q, 0.8, 1.5) || cave.wet(p.x, y, p.z) > 0.05 || cave.burns(p.x, y, p.z)) continue; return { ...p, y }; } return null; };
-    const at = spot(1.7); if (at) { const kind = GROWS[cave.look][0]; add(finds, cave, { id: `${id}g${i}`, kind, ...at, cave: id }, look(kind)); }
+    for (let k = 0, tries = 0; k < (under ? 4 : cave.rooms.length < 7 ? 2 : 1) && tries < 14; tries++) { const at = spot(1.7), all = GROWS[cave.look]; if (!at || finds.some((f) => f.cave === id && Math.hypot(f.x - at.x, f.z - at.z) < 1.6)) continue; const kind = under ? all[Math.min(k >> 1, all.length - 1)] : all[0]; add(finds, cave, { id: `${id}g${i + k * 20}`, kind, ...at, cave: id }, look(kind)); k++; }
     if (room.role === 'treasure') { const s = spot(2.6); if (s) add(loot, cave, { id: `${id}l${i}`, what: Math.floor(rand() * LOOT.length), ...s, cave: id }, { kind: 'lootsack', scale: 1, yaw: rand() * TURN }); }
   });
   // In every fourth camp there is something that belongs to somebody else

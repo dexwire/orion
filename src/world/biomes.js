@@ -3,29 +3,33 @@ import { random } from '../art/noise.js';
 
 /**
  * like: the old biome that it takes its shape, sounds and textures from. ground: two colours that run into each other. deep: the kinds of dungeon below it. mouth: what grows around their openings.
- * home, kin: who lives in its villages. small: what stands in its small places. wild: what such land is called. map: its colour there.
+ * kin: who lives in its villages, each in a home as its people build them, see homes.js. small: what stands in its small places. wild: what such land is called. map: its colour there.
  */
 export const KINDS = {
-  meadow: { name: 'Meadows', deep: ['crypt', 'crystal'], mouth: 'forest', home: 'house', kin: 'goblin', small: ['farm', 'circle', 'hamlet', 'camp', 'grove'], wild: ['Downs', 'Meadows', 'Fells', 'Lea'], map: [124, 160, 82] },
-  forest: { name: 'Forests', deep: ['shrooms', 'crypt'], mouth: 'forest', home: 'gnomehut', kin: 'deer', small: ['camp', 'grove', 'hamlet', 'tower', 'circle'], wild: ['Woods', 'Thicket', 'Greenwood', 'Tangle'], map: [66, 112, 58] },
-  swamp: { name: 'Swamps', deep: ['grotto', 'shrooms'], mouth: 'marsh', home: 'house', kin: 'frog', small: ['witch', 'sunken', 'grove', 'camp'], wild: ['Fen', 'Mire', 'Marshes', 'Sloughs'], map: [92, 104, 58] },
-  snow: { name: 'Snowfields', deep: ['icecave', 'crypt'], mouth: 'snow', home: 'house', kin: 'goat', small: ['tower', 'hamlet', 'grove', 'circle', 'camp'], wild: ['Heights', 'Drifts', 'Snowfields', 'Tarn'], map: [226, 234, 242] },
-  desert: { name: 'Deserts', deep: ['crystal', 'crypt'], mouth: 'desert', home: 'burrow', kin: 'genie', small: ['caravan', 'graves', 'tower', 'grove', 'camp'], wild: ['Sands', 'Dunes', 'Waste', 'Flats'], map: [222, 186, 122] },
-  canyon: { name: 'Canyons', deep: ['goldmine', 'crystal'], mouth: 'canyon', home: 'burrow', kin: 'tortle', small: ['mine', 'tower', 'hamlet', 'camp', 'circle'], wild: ['Gorge', 'Mesas', 'Badlands', 'Cuts'], map: [188, 104, 66] },
-  volcano: { name: 'Ashlands', deep: ['magma', 'goldmine'], mouth: 'volcano', home: 'burrow', kin: 'dwarf', small: ['circle', 'mine', 'tower', 'camp', 'graves'], wild: ['Scar', 'Ashlands', 'Slag', 'Forge'], map: [74, 62, 64] },
-  blossom: { like: 'meadow', name: 'Blossom hills', ground: ['#86a24e', '#c9a3a0'], deep: ['crystal', 'grotto'], mouth: 'forest', home: 'house', kin: 'rabbit', small: ['hamlet', 'circle', 'farm', 'grove', 'camp'], wild: ['Orchards', 'Petal Hills', 'Blossoms', 'Gardens'], map: [226, 158, 178] },
-  autumn: { like: 'forest', name: 'Autumn woods', ground: ['#8a6a2c', '#b5803a'], deep: ['crypt', 'goldmine'], mouth: 'forest', home: 'house', kin: 'fox', small: ['hamlet', 'farm', 'tower', 'graves', 'camp'], wild: ['Goldwood', 'Rustwood', 'Harvest Woods', 'Copperleaf'], map: [196, 122, 50] },
-  jungle: { like: 'forest', name: 'Jungles', ground: ['#2f6a2a', '#5f8f34'], deep: ['grotto', 'shrooms'], mouth: 'marsh', home: 'burrow', kin: 'elephant', small: ['sunken', 'camp', 'hamlet', 'grove', 'tower'], wild: ['Jungle', 'Canopy', 'Wilds', 'Vinelands'], map: [34, 122, 62] },
-  fungal: { like: 'swamp', name: 'Fungal wilds', ground: ['#4a4668', '#6f8a80'], deep: ['shrooms', 'grotto'], mouth: 'marsh', home: 'gnomehut', kin: 'mushroom', small: ['grove', 'witch', 'hamlet', 'sunken'], wild: ['Sporelands', 'Glowfen', 'Caps', 'Underglow'], map: [118, 96, 168] },
-  shard: { like: 'canyon', name: 'Crystal wastes', ground: ['#5a5480', '#9088b8'], rock: ['#3f3a68', '#7a6fb4'], deep: ['crystal', 'icecave'], mouth: 'desert', home: 'burrow', kin: 'gnome', small: ['circle', 'mine', 'tower', 'hamlet'], wild: ['Shards', 'Prisms', 'Glass Wastes', 'Spires'], map: [142, 128, 214] },
-  gloom: { like: 'swamp', name: 'Haunted moors', ground: ['#3f4648', '#6a6f62'], deep: ['crypt', 'icecave'], mouth: 'volcano', home: 'house', kin: 'raven', small: ['graves', 'tower', 'witch', 'circle', 'camp'], wild: ['Moors', 'Barrows', 'Hollows', 'Graves'], map: [104, 108, 116] },
+  meadow: { name: 'Meadows', deep: ['crypt', 'crystal'], mouth: 'forest', kin: 'goblin', small: ['farm', 'circle', 'hamlet', 'camp', 'grove'], wild: ['Downs', 'Meadows', 'Fells', 'Lea'], map: [124, 160, 82] },
+  forest: { name: 'Forests', deep: ['roots', 'shrooms', 'crypt'], mouth: 'forest', kin: 'deer', small: ['camp', 'grove', 'hamlet', 'tower', 'circle'], wild: ['Woods', 'Thicket', 'Greenwood', 'Tangle'], map: [66, 112, 58] },
+  swamp: { name: 'Swamps', deep: ['grotto', 'shrooms'], mouth: 'marsh', kin: 'frog', small: ['witch', 'sunken', 'grove', 'camp'], wild: ['Fen', 'Mire', 'Marshes', 'Sloughs'], map: [92, 104, 58] },
+  snow: { name: 'Snowfields', deep: ['icecave', 'crypt'], mouth: 'snow', kin: 'goat', small: ['tower', 'hamlet', 'grove', 'circle', 'camp'], wild: ['Heights', 'Drifts', 'Snowfields', 'Tarn'], map: [226, 234, 242] },
+  desert: { name: 'Deserts', deep: ['crystal', 'crypt'], mouth: 'desert', kin: 'genie', small: ['caravan', 'graves', 'tower', 'grove', 'camp'], wild: ['Sands', 'Dunes', 'Waste', 'Flats'], map: [222, 186, 122] },
+  canyon: { name: 'Canyons', deep: ['goldmine', 'crystal'], mouth: 'canyon', kin: 'tortle', small: ['graves', 'tower', 'hamlet', 'camp', 'circle'], wild: ['Gorge', 'Mesas', 'Badlands', 'Cuts'], map: [188, 104, 66] },
+  volcano: { name: 'Ashlands', deep: ['magma', 'goldmine'], mouth: 'volcano', kin: 'warforged', small: ['circle', 'tower', 'camp', 'graves'], wild: ['Scar', 'Ashlands', 'Slag', 'Forge'], map: [74, 62, 64] },
+  blossom: { like: 'meadow', name: 'Blossom hills', ground: ['#86a24e', '#c9a3a0'], deep: ['crystal', 'grotto'], mouth: 'forest', kin: 'rabbit', small: ['hamlet', 'circle', 'farm', 'grove', 'camp'], wild: ['Orchards', 'Petal Hills', 'Blossoms', 'Gardens'], map: [226, 158, 178] },
+  autumn: { like: 'forest', name: 'Autumn woods', ground: ['#8a6a2c', '#b5803a'], deep: ['crypt', 'roots', 'goldmine'], mouth: 'forest', kin: 'fox', small: ['hamlet', 'farm', 'tower', 'graves', 'camp'], wild: ['Goldwood', 'Rustwood', 'Harvest Woods', 'Copperleaf'], map: [196, 122, 50] },
+  jungle: { like: 'forest', name: 'Jungles', ground: ['#2f6a2a', '#5f8f34'], deep: ['grotto', 'shrooms'], mouth: 'marsh', kin: 'elephant', small: ['sunken', 'camp', 'hamlet', 'grove', 'tower'], wild: ['Jungle', 'Canopy', 'Wilds', 'Vinelands'], map: [34, 122, 62] },
+  savanna: { like: 'meadow', name: 'Savannas', ground: ['#a08a3a', '#cdb060'], deep: ['roots', 'crypt'], mouth: 'desert', kin: 'cat', small: ['caravan', 'circle', 'camp', 'hamlet', 'grove', 'tower'], wild: ['Savanna', 'Plains', 'Long Grass', 'Veld'], map: [206, 176, 84] },
+  gloom: { like: 'swamp', name: 'Haunted moors', ground: ['#3f4648', '#6a6f62'], deep: ['crypt', 'icecave'], mouth: 'volcano', kin: 'raven', small: ['graves', 'tower', 'witch', 'circle', 'camp'], wild: ['Moors', 'Barrows', 'Hollows', 'Graves'], map: [104, 108, 116] },
+};
+/** What lies below ground: who has built towns there, and who is found in them. Crystal, ice, gold and mushrooms are never met above. */
+export const BELOW = {
+  crystal: { name: 'Crystal caves', kin: ['gnome', 'elf'] }, icecave: { name: 'Ice caves', kin: ['goat', 'owl'] }, goldmine: { name: 'Gold mines', kin: ['dwarf', 'kobold'] }, shrooms: { name: 'Mushroom caverns', kin: ['mushroom', 'gnome'] },
+  grotto: { name: 'Grottoes', kin: ['tortle', 'frog', 'croc'] }, magma: { name: 'Fire caves', kin: ['dragonkin', 'warforged'] }, roots: { name: 'Root hollows', kin: ['mouse', 'rabbit', 'treefolk'] },
 };
 /** The seven that everything else is made of. */
 export const BASE = ['meadow', 'forest', 'swamp', 'snow', 'desert', 'canyon', 'volcano'];
 export const BIOMES = Object.keys(KINDS);
 export const likeOf = (biome) => KINDS[biome]?.like ?? biome;
 /** What the living stone of a place is made of, where no stone is named after it. */
-const STONES = { meadow: 'forest', blossom: 'forest', autumn: 'forest', jungle: 'swamp', fungal: 'shrooms', shard: 'crystal', gloom: 'volcano', crypt: 'crystal', tomb: 'desert' };
+const STONES = { meadow: 'forest', blossom: 'forest', autumn: 'forest', jungle: 'swamp', savanna: 'canyon', roots: 'forest', gloom: 'volcano', crypt: 'crystal', tomb: 'desert' };
 export const stoneOf = (place) => STONES[place] ?? place;
 
 /** The light over a world. tint: a colour that haze, sky and sun are drawn to, and how much. power, fill: of the sun and of the sky. far: how far one sees. */

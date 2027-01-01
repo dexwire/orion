@@ -15,7 +15,9 @@ const DATA = {
   glowcap: ['Glowcap', 'glowcaps', 1, 'food', 'glowshroom', undefined, 0.9, '#7af0ff', 'r.Mushroomfolk'], sporedust: ['Spore dust', 'pinches of spore dust', 2, 'herb', 'glowshroom', undefined, 1.3, '#c89aff', 'cra.alchemy'],
   prism: ['Prism shard', 'prism shards', 1, 'ore', 'crystals', undefined, 0.35, '#c0a0ff', 'mag.sound'], voidglass: ['Void glass', 'pieces of void glass', 2, 'ore', 'crystals', undefined, 0.5, '#8a5cff', 'mag.shadow'],
   gravebloom: ['Gravebloom', 'gravebloom flowers', 1, 'herb', 'drybush', undefined, 0.7, '#b0ffd8', 'mag.moon'], oldcoin: ['Old coin', 'old coins', 2, 'ore', 'bones', undefined, 0.5, '#ffd88a', 'cha.fame'],
+  goldgrass: ['Golden grass', 'sheaves of golden grass', 1, 'fibre', 'drybush', undefined, 0.9, '#f0d060', 'cra.tailoring'], ivorynut: ['Ivory nut', 'ivory nuts', 2, 'food', 'cactus', undefined, 0.4, '#fff0d0', 'cra.cooking'],
   // Only below ground
+  amberroot: ['Amber root', 'amber roots', 3, 'herb', 'stump', undefined, 0.5, '#ffb45a', 'mag.growth'],
   frozentear: ['Frozen tear', 'frozen tears', 3, 'ore', 'icespikes', undefined, 0.4, '#d8f4ff', 'mag.ice'], fireopal: ['Fire opal', 'fire opals', 3, 'ore', 'boulder', 'volcano', 0.45, '#ff8a3c', 'mag.fire'], nugget: ['Gold nugget', 'gold nuggets', 3, 'ore', 'boulder', 'canyon', 0.4, '#ffd23c', 'cra.smithing'],
   pearl: ['Cave pearl', 'cave pearls', 3, 'ore', 'glowlily', undefined, 1.1, '#f0ffff', 'mag.water'], giantspore: ['Giant spore', 'giant spores', 3, 'food', 'glowshroom', undefined, 1.2, '#9affc0', 'cra.alchemy'], singingstone: ['Singing stone', 'singing stones', 3, 'ore', 'crystals', undefined, 0.45, '#ff9aff', 'mag.sound'], gravegold: ['Grave silver', 'pieces of grave silver', 3, 'ore', 'bones', undefined, 0.6, '#c8d8f0', 'cra.runes'],
 };
@@ -23,8 +25,8 @@ export const FINDS = Object.fromEntries(Object.entries(DATA).map(([id, [name, ma
 export const findById = (id) => (Object.hasOwn(FINDS, id) ? FINDS[id] : undefined);
 /** What there is in every kind of land, the common one first, and in every kind of dungeon. */
 export const GROWS = {
-  meadow: ['sunpetal', 'apple'], forest: ['mooncap', 'resin'], swamp: ['bogreed', 'marshlily'], snow: ['frostberry', 'snowiron'], desert: ['cactusfig', 'sunglass'], canyon: ['copper', 'turquoise'], volcano: ['cinderroot', 'obsidian'], blossom: ['rosepetal', 'silkpod'], autumn: ['chestnut', 'goldleaf'], jungle: ['moonfruit', 'vinesilk'], fungal: ['glowcap', 'sporedust'], shard: ['prism', 'voidglass'], gloom: ['gravebloom', 'oldcoin'],
-  icecave: ['frozentear'], magma: ['fireopal'], goldmine: ['nugget'], grotto: ['pearl'], shrooms: ['giantspore'], crystal: ['singingstone'], crypt: ['gravegold'],
+  meadow: ['sunpetal', 'apple'], forest: ['mooncap', 'resin'], swamp: ['bogreed', 'marshlily'], snow: ['frostberry', 'snowiron'], desert: ['cactusfig', 'sunglass'], canyon: ['copper', 'turquoise'], volcano: ['cinderroot', 'obsidian'], blossom: ['rosepetal', 'silkpod'], autumn: ['chestnut', 'goldleaf'], jungle: ['moonfruit', 'vinesilk'], savanna: ['goldgrass', 'ivorynut'], gloom: ['gravebloom', 'oldcoin'],
+  icecave: ['frozentear'], magma: ['fireopal'], goldmine: ['nugget'], grotto: ['pearl'], shrooms: ['giantspore', 'glowcap', 'sporedust'], crystal: ['singingstone', 'prism', 'voidglass'], roots: ['amberroot', 'glowcap', 'mooncap'], crypt: ['gravegold'],
 };
 /** How many points gathering one gives. Every POINTS of them are worth one XP. */
 export const POINTS = 3;

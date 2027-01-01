@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLand } from '../src/world/land.js';
-import { BIOMES } from '../src/world/biomes.js';
+import { BELOW, BIOMES } from '../src/world/biomes.js';
+import { homeOf } from '../src/world/homes.js';
 import { Me } from '../src/play/hero.js';
 import { newHero } from '../src/rules/hero.js';
-import { denOf, foeById, membersOf } from '../src/rules/foes.js';
+import { denOf, foeById, kinOf, lookOf, membersOf } from '../src/rules/foes.js';
 
 for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`, () => {
   const land = createLand(seed), again = createLand(seed), brief = (z) => JSON.stringify([z.town, z.villages, z.dungeons, z.packs, z.chests, z.folk]);
@@ -20,8 +21,16 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   assert.deepEqual([near, rim], [3, 9], 'the levels of the heroes, the lowest near the town and the highest far out');
   assert.equal(land.folk.filter((f) => f.role === 'warden').length, land.dungeons.length); assert.ok(land.dungeons.length >= 10);
   for (let i = 0; i < 7; i++) assert.ok(land.folk.some((f) => f.role === 'scout' && f.id === `s${i}`), `a scout behind gate ${i}`);
-  for (const d of land.dungeons) {
-    const { cave } = d, lords = cave.packs.filter((p) => p.boss); assert.equal(lords.length, 1, 'one boss'); assert.ok(foeById(d.lord).boss && lords[0].lord === d.lord);
+  // Below the ground there are towns in lands of their own, which are never met above
+  assert.ok(land.unders.length >= 4); for (const b of Object.keys(BELOW)) assert.ok(!BIOMES.includes(b)); for (const b of ['fungal', 'shard']) assert.ok(!BIOMES.includes(b)); assert.ok(!land.props.some((p) => ['goldvein', 'icespikes', 'giantshroom'].includes(p.kind)), 'no mines, ice caves or giant mushrooms above');
+  for (const d of land.unders) {
+    const { cave } = d, here = land.folk.filter((f) => cave.people.some((q) => q.x === f.x && q.z === f.z)); assert.ok(here.length >= 6 && here.every((f) => f.kin === d.kin && land.within(f.x, f.y + 0.6, f.z) === cave && land.haven(f.x, f.z, f.y + 0.6)), `${d.name} has people`); for (const r of ['elder', 'trader']) assert.ok(here.some((f) => f.role === r), r);
+    assert.ok(cave.props.filter((p) => p.kind === homeOf(d.kin).kind).length >= 4, `${d.name} has homes`); assert.ok(!cave.packs.some((p) => p.boss) && cave.packs.length >= 3 && !cave.gate); assert.ok(cave.packs.every((p) => Math.hypot(p.x - cave.town.x, p.z - cave.town.z) > cave.town.r + 5));
+  }
+  // Foes live in the homes of their own people
+  const wild = land.packs.filter((p) => !p.cave), housed = wild.filter((p) => p.homes); assert.ok(housed.length > wild.length * 0.85); for (const p of housed) { const kins = membersOf(p).map((m) => { const kin = kinOf(m.kind, land.clan); if (kin !== 'golem') assert.equal(lookOf(m.kind, m.seed, land.clan).kind, kin); return kin; }); for (const k of p.homes) { assert.ok(kins.includes(k)); assert.ok(land.props.some((q) => q.kind === homeOf(k).kind && Math.hypot(q.x - p.x, q.z - p.z) < 16)); } }
+  for (const d of land.caves) {
+    const { cave } = d, lords = cave.packs.filter((p) => (d.under ? p.giant : p.boss)); assert.equal(lords.length, 1, 'one lord'); assert.ok(foeById(d.lord)[d.under ? 'big' : 'boss'] && lords[0].lord === d.lord);
     assert.ok(cave.seals.every((id) => cave.packs.some((p) => p.id === id && !p.boss)), 'the guards of the lair exist'); assert.ok(cave.packs.every((p) => membersOf(p).every((m) => denOf(m.id) === d.id && foeById(m.kind))));
     for (let x = cave.caves.box.x0; x <= cave.caves.box.x1; x += 3) for (let z = cave.caves.box.z0; z <= cave.caves.box.z1; z += 3) { const c = cave.caves.sample(x, z); if (c.roofed && c.d < 0) assert.ok(land.height(x, z) > c.ceil + 0.3, `${d.id}: the hill covers the cave at ${x}, ${z}`); }
   }
@@ -37,7 +46,7 @@ test('no two worlds are alike, but for the town', () => {
 const quiet = new Proxy(() => quiet, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : quiet) });
 test('walking into every dungeon, down to the lair and out again, without a break', () => {
   const zone = createLand('979300048'), world = { zone, effects: quiet, sound() {}, deed() {}, aim: () => null, aura: () => 0, petsNear: () => false, deny() {}, rumble() {}, shake() {}, say() {}, text() {}, powers: quiet, foes: quiet, fell() {}, target: () => null, camYaw: () => 0 };
-  for (const { id, cave } of zone.dungeons) {
+  for (const { id, cave } of zone.caves) {
     if (cave.gate) { assert.ok(!cave.gate.wall.off); } const from = new Map([[cave.lair, null]]), line = [cave.lair]; for (const r of line) for (const t of cave.tunnels) { const o = t.a === r ? t.b : t.b === r ? t.a : null; if (o && !from.has(o)) { from.set(o, [t, r]); line.push(o); } }
     const way = [{ ...cave.spawn }], mouth = cave.tunnels.find((t) => t.mouth); way.push(...mouth.points.slice(1)); for (let r = mouth.b; from.get(r); r = from.get(r)[1]) { const [t] = from.get(r); way.push(...(t.a === r ? t.points : t.points.toReversed())); } way.push(cave.lair);
     const me = new Me(world); me.become(newHero('Ann', { kind: 'human' })); me.lose = () => {}; me.place(way[0].x, zone.height(way[0].x, way[0].z), way[0].z, 0);
