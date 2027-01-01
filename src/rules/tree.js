@@ -1,5 +1,6 @@
 // How a player finds a path: every choice opens exactly three more, until a
-// choice is a path. Groups only help people browse. They have no rules.
+// choice is a path. Groups only help people browse. Each of them is
+// bought once, and has to be before anything behind it (hero.js).
 import { PATHS, DISCIPLINES } from './traits.js';
 
 const path = (id) => ({ id, path: PATHS.get(id) });
@@ -71,3 +72,5 @@ export function trailTo(id) {
   for (let n = NODES.get(id); n?.parent; n = n.parent) trail.unshift(n.id);
   return trail;
 }
+/** Everything on the way to some abilities, each once. */
+export function wayTo(ids) { const way = new Set(); for (const id of ids) for (const n of trailTo(id.slice(0, id.lastIndexOf('.')))) way.add(n); return [...way]; }

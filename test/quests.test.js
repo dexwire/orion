@@ -10,6 +10,7 @@ import { HITS, LESS, MORE, biteOf, hitOf, mettle, sortOf } from '../src/rules/hi
 import { MOVES } from '../src/rules/moves.js';
 import { MASTERS, TRIALS, pathsOf, trialOf } from '../src/rules/quests.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
+import { NODES, trailTo } from '../src/rules/tree.js';
 import { canLearn, costOf, derive, levelOf } from '../src/rules/hero.js';
 import { createLand } from '../src/world/land.js';
 
@@ -55,6 +56,7 @@ test('a hero who never fights still grows, by gathering and by what people pay f
     const kind = Object.keys(FINDS).filter((k) => land.finds.filter((f) => f.kind === k && !f.cave).length >= 8)[round % 3], spots = land.finds.filter((f) => f.kind === kind && !f.cave).slice(0, 8);
     go('bounty', { kind: 'gather', zone: kind, name: 'Gather', level: 1 }); for (const f of spots) { clock.now += 20e3; go('gather', { id: f.id, kind }); assert.throws(() => go('gather', { id: f.id, kind }), /grow/); }
     const j = hero().jobs[0]; if (j.have < j.need) for (const f of spots.slice(0, j.need - j.have)) { clock.now += AGAIN.find * 60e3 + 1; go('gather', { id: f.id, kind }); } go('payday', { id: j.id }); clock.now += AGAIN.find * 60e3; minutes += 3;
+    for (const a of [...trailTo('wis.survival'), ...trailTo('con.regeneration'), ...(hero().xp > 40 ? NODES.keys() : [])].map((id) => NODES.get(id))) if (a.id !== 'start' && canLearn(hero(), a) && hero().xp) go('learn', { id: a.id });
     for (const a of ABILITIES.values()) if (canLearn(hero(), a) && hero().xp >= costOf(hero(), a) && (a.path.id === 'wis.survival' || a.path.id === 'con.regeneration' || hero().xp > 40)) go('learn', { id: a.id });
   }
   assert.equal(hero().kills, 0); assert.ok(levelOf(hero()) >= level + 4, `level ${levelOf(hero())}`); assert.ok(hero().gold > 500); assert.ok(Object.keys(hero().picked[world]).length < 60, 'forgets what is back');
@@ -63,7 +65,7 @@ test('a hero who never fights still grows, by gathering and by what people pay f
 test('stealing, pockets, listening and trials', () => {
   const { db, clock, go, hero, world } = alone(); assert.throws(() => go('bounty', { kind: 'gather', zone: 'gold', name: 'x' }), /asked/); assert.throws(() => go('bounty', { kind: 'trial', zone: 'mag.none' }), /asked/);
   assert.throws(() => go('loot', { id: 'l8' }), /learned/); go('claim', { list: [{ id: 'p0.0', kind: 'raider', level: 2 }] }); assert.throws(() => go('pocket', { id: 'p0.0' }), /learned/); assert.ok(!derive(hero()).sneak);
-  for (const id of ['dex.thieving.light-touch', 'dex.thieving.palm-it']) { const row = [...db.heroes.rows.values()][0], h = JSON.parse(row.data); h.xp = 20; db.heroes.put({ ...row, data: JSON.stringify(h) }); go('learn', { id }); } assert.ok(derive(hero()).sneak);
+  for (const id of [...trailTo('dex.thieving'), 'dex.thieving.light-touch', 'dex.thieving.palm-it']) { const row = [...db.heroes.rows.values()][0], h = JSON.parse(row.data); h.xp = 20; db.heroes.put({ ...row, data: JSON.stringify(h) }); go('learn', { id }); } assert.ok(derive(hero()).sneak);
   go('bounty', { kind: 'steal', zone: 'l4', name: 'Take back the cheese', level: 2 }); go('loot', { id: 'l8', level: 2 }); assert.equal(hero().jobs[0].have, 0); go('loot', { id: 'l4', level: 2 }); assert.equal(hero().jobs[0].have, 1); assert.throws(() => go('loot', { id: 'l4' }), /you/); const gold = hero().gold; go('payday', { id: hero().jobs[0].id }); assert.ok(hero().gold > gold);
   go('bounty', { kind: 'spy', zone: 'p3', name: 'Listen', level: 2 }); go('deed', { what: 'spy.p4' }); assert.equal(hero().jobs[0].have, 0); go('deed', { what: 'spy.p3' }); go('payday', { id: hero().jobs[0].id });
   go('bounty', { kind: 'trial', zone: 'dex.thieving' }); go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 2 }, { id: 'p1.1', kind: 'raider', level: 2 }] }); go('pocket', { id: 'p1.0' }); assert.throws(() => go('pocket', { id: 'p1.0' }), /nothing left/); go('pocket', { id: 'p1.1' }); assert.equal(hero().jobs[0].have, 2); assert.throws(() => go('pocket', { id: 'p9.0' }), /nobody/);

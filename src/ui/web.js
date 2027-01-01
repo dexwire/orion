@@ -44,7 +44,9 @@ export function createWeb({ input, onPick, onUse }) {
   const web = {
     el, get pick() { return pick; },
     /** The hero whose tree it is. */
-    of(who) { ready(); hero = who; for (const n of nodes) if (n.kind === 'ability') { const s = state(n), was = shown.get(n.id); if (was !== undefined && was < 3 && s === 3) flash.set(n, 1); shown.set(n.id, s); } for (const n of nodes) n.lit = false; for (const n of nodes) if (n.kind === 'ability' && shown.get(n.id) === 3) for (let u = n.up; u; u = u.up) u.lit = true; dirty = true; },
+    of(who) { ready(); hero = who; for (const n of nodes) if (n.kind === 'ability') { const s = state(n), was = shown.get(n.id); if (was !== undefined && was < 3 && s === 3) flash.set(n, 1); shown.set(n.id, s); }
+      if (hero.nodes) { for (const n of nodes) if (n.kind !== 'ability') { const s = n.kind === 'root' || hero.nodes.includes(n.id) ? 3 : canLearn(hero, n.ref) ? 2 : n.open ? 1 : 0, was = shown.get(n.id); if (was !== undefined && was < 3 && s === 3) flash.set(n, 1); shown.set(n.id, s); n.lit = s === 3; } dirty = true; return; }
+      for (const n of nodes) n.lit = false; for (const n of nodes) if (n.kind === 'ability' && shown.get(n.id) === 3) for (let u = n.up; u; u = u.up) u.lit = true; dirty = true; },
     look(id, fly = true, quiet = false) { ready(); const n = byId.get(id); if (!n) return; pick = n; dirty = true; if (fly) { Object.assign(to, { x: n.x, y: n.y, z: Math.max(CLOSE[n.kind] * scale(), n.kind === 'ability' ? Math.min(to.z, 1.3) : 0) * (n.kind === 'ability' && n.in.small < 1 ? 1.35 : 1) }); if (n.kind !== 'ability' && n.kind !== 'root') { const out = { body: 900, disc: 950, group: 800, path: 480 }[n.kind]; to.x += Math.cos(n.a) * out; to.y += Math.sin(n.a) * out; } keep(); } if (!quiet) onPick(n); },
     /** Everything at once, or back to it. */
     whole() { Object.assign(to, { x: 0, y: 0, z: fit() }); dirty = true; }, get far() { return to.z > fit() * 1.25; },
@@ -86,11 +88,11 @@ export function createWeb({ input, onPick, onUse }) {
     if (steered) { g.beginPath(); g.arc(w / 2, h / 2, 5, 0, TAU); g.fillStyle = '#ffffffb0'; g.fill(); }
   }
   function dot(n, x, y, z, pale) {
-    const c = tint(n.hue), s = n.kind === 'ability' ? shown.get(n.id) : n.open ? (n.lit ? 3 : 2) : 0, small = n.kind === 'ability', r = Math.max(small ? 1.6 : 4, n.r * z), f = flash.get(n); g.globalAlpha = pale ? 0.22 : 1;
+    const c = tint(n.hue), s = n.kind === 'ability' || hero.nodes ? shown.get(n.id) : n.open ? (n.lit ? 3 : 2) : 0, small = n.kind === 'ability', r = Math.max(small ? 1.6 : 4, n.r * z), f = flash.get(n); g.globalAlpha = pale ? 0.22 : 1;
     if (s === 3 && small) { g.beginPath(); g.arc(x, y, r * 1.6 + 1, 0, TAU); g.fillStyle = c.fill; g.globalAlpha *= 0.22; g.fill(); g.globalAlpha = pale ? 0.22 : 1; }
     g.beginPath(); if (n.ref.mastery) for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos((i / 6) * TAU + n.a) * r * 1.1, y + Math.sin((i / 6) * TAU + n.a) * r * 1.1); else g.arc(x, y, r, 0, TAU); g.closePath();
-    g.fillStyle = small ? [r < 5 ? '#33433b' : '#18221d', c.dark, r < 5 ? c.fill : c.soft, c.fill][s] : n.id === 'start' ? '#ffc233' : s ? (n.lit ? c.fill : c.soft) : '#1c2722'; g.fill();
-    if (r > 4) { g.lineWidth = Math.max(1, Math.min(4, r * 0.09)); g.strokeStyle = small ? ['#3c4d44', c.line, c.fill, c.ink][s] : s ? c.fill : '#3c4d44'; if (small && !s) g.setLineDash([r * 0.25, r * 0.22]); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = small ? [r < 5 ? '#33433b' : '#18221d', c.dark, r < 5 ? c.fill : c.soft, c.fill][s] : n.id === 'start' ? '#ffc233' : s ? (n.lit ? c.fill : s === 2 ? c.soft : c.dark) : '#1c2722'; g.fill();
+    if (r > 4) { g.lineWidth = Math.max(1, Math.min(4, r * 0.09)); g.strokeStyle = small ? ['#3c4d44', c.line, c.fill, c.ink][s] : s > 1 ? c.fill : s ? c.line : '#3c4d44'; if (small && !s) g.setLineDash([r * 0.25, r * 0.22]); g.stroke(); g.setLineDash([]); }
     if (r > 9) { n.path2d ??= new Path2D(iconPath(small ? (n.ref.mastery ? 'k.mastery' : MOVES.has(n.id) ? (MOVES.get(n.id).do ? n.in.id : 'k.always') : 'k.lock') : n.id)); const q = (r * (small ? 1.15 : 1.2)) / 512; g.save(); g.translate(x - 256 * q, y - 256 * q); g.scale(q, q); g.fillStyle = s === 3 || n.id === 'start' ? '#10201a' : s ? c.ink : '#5d7267'; const l = small && !n.ref.mastery && moveLines(MOVES.get(n.id)); if (l) { n.how ??= new Path2D(l[3]); g.lineWidth = 30; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle; g.stroke(n.how); const marks = MOVES.get(n.id).do === 'wall' ? [[-20, 170], [148, 110], [316, 170]] : [[l[1], l[2]]]; for (const [a, b] of marks) { g.save(); g.translate(a, b); g.scale(l[0], l[0]); g.fill(n.path2d); g.restore(); } } else g.fill(n.path2d); g.restore(); }
     if (n === pick || n === over) { g.globalAlpha = 1; g.beginPath(); g.arc(x, y, r + 5, 0, TAU); g.lineWidth = n === pick ? 3 : 1.6; g.strokeStyle = n === pick ? '#fff' : '#ffffffa0'; g.stroke(); }
     if (f) { g.globalAlpha = f; g.beginPath(); g.arc(x, y, r + (1 - f) * 90, 0, TAU); g.lineWidth = 6 * f; g.strokeStyle = c.ink; g.stroke(); }

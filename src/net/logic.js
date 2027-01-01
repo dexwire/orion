@@ -7,6 +7,7 @@ import { ABILITIES, PATHS } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
 import { BAG, JOBS, SLOTS, jobsOf, canLearn, derive, fitting, learn, levelOf, newHero, ownsLook, priceOf, putOn, readHero, sells, unlearn } from '../rules/hero.js';
 import { LOOKS, STACK, findOf, give, itemById } from '../rules/goods.js';
+import { NODES } from '../rules/tree.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
@@ -121,7 +122,10 @@ function slain(ctx, account, { id, kind, level, at, first }) {
 /** The jobs that can be done without a fight, and whether what they name can exist. */
 const QUIET = { gather: (z) => !!findById(z), steal: (z) => /^(d\d+)?l\d+$/.test(z), spy: (z) => /^(p\d+|d\d+r\d+)$/.test(z), trial: (z) => !!PATHS.get(z) };
 
+/** Goes up when the page has to know whether the database has been published again. */
+export const RULES = 2;
 const ACTS = {
+  version() { no(`Rules ${RULES}`); },
   // ---------------------------------------------------------------- Who you are
   signup(ctx, { name, code }) {
     name = text(name, 16);
@@ -285,8 +289,8 @@ const ACTS = {
   fell(ctx) { const { row, hero } = mine(ctx); hero.gold = Math.floor(hero.gold * 0.92); save(ctx, row, hero); },
 
   // ---------------------------------------------------------------- Growing
-  learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); face(ctx, hero); },
-  unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); face(ctx, hero); },
+  learn(ctx, { id }) { const { row, hero } = mine(ctx), a = ABILITIES.get(id) ?? NODES.get(id); if (!learn(hero, a)) no(a && canLearn(hero, a) ? 'You need more XP.' : 'You cannot learn that yet.'); save(ctx, row, hero); face(ctx, hero); },
+  unlearn(ctx, { id }) { const { row, hero } = mine(ctx); if (!unlearn(hero, ABILITIES.get(id) ?? NODES.get(id))) no('Something else you know builds on that.'); save(ctx, row, hero); face(ctx, hero); },
   slot(ctx, { n, id }) {
     const { row, hero } = mine(ctx);
     if (!(n >= 0 && n < SLOTS) || (id !== null && (!hero.owned.includes(id) || !MOVES.get(id)?.do))) no('That does not go there.');

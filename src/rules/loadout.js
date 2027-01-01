@@ -1,6 +1,6 @@
 // What foes learn. They buy abilities from the same tree as the heroes, at the same prices, and their level is what that cost them, just as for a hero.
 import { foeById } from './foes.js';
-import { canLearn, levelOf, spentOn } from './hero.js';
+import { HEAD, canLearn, levelOf, spentOn } from './hero.js';
 import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
 
@@ -78,7 +78,7 @@ export const suits = (id) => !!(actives(id) ?? passives(id));
 export const WAYS = 4;
 export const wayOf = (id = '') => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ((h ^ (h >>> 7)) >>> 0) % WAYS; };
 
-const TOP_COST = 6 * 21 ** 2;
+const TOP_COST = 6 * 21 ** 2 + HEAD;
 /** Everything one of them learns, in order: what it knows at a level is the first part of this, so it only ever learns more. */
 const course = cached((kind, way) => {
   let seed = (wayOf(kind) + 1) * 7919 + way * 104729; for (const c of kind) seed = (seed * 33 + c.charCodeAt(0)) >>> 0;
@@ -100,7 +100,7 @@ export const slotsAt = (level, boss) => (level < 2 ? 0 : clamp(1 + Math.floor((l
  * It buys until it has spent what a hero of that level has.
  */
 export const loadoutOf = cached((kind, level, way) => {
-  const f = foeById(kind), list = course(kind, way), need = 6 * (level - 1) ** 2, n = need ? list.findIndex(([, spent]) => spent >= need) + 1 || list.length : 0, known = list.slice(0, n).map(([a]) => a), owned = known.map((a) => a.id), sum = [0, 0, 0, 0];
+  const f = foeById(kind), list = course(kind, way), need = level > 1 ? 6 * (level - 1) ** 2 + HEAD : 0, n = need ? list.findIndex(([, spent]) => spent >= need) + 1 || list.length : 0, known = list.slice(0, n).map(([a]) => a), owned = known.map((a) => a.id), sum = [0, 0, 0, 0];
   const usual = f.moves.filter((m) => m[1] > 0), base = usual.reduce((s, m) => s + m[1], 0) / usual.length, moves = [], kinds = {}, slots = slotsAt(level, f.boss || f.big), own = TAUGHT[kind].split(' '), rank = (a) => a.tier + (own.includes(a.path.id) ? 1.5 : 0);
   for (const a of [...known].sort((p, q) => rank(q) - rank(p))) { // the best of what it knows, of its own paths first, but not five of one sort
     const t = actives(a.id); if (!t || moves.length >= slots) continue; const sort = SELF.includes(t[0]) ? 'self' : t[0]; if ((kinds[sort] ?? 0) >= (sort === 'self' ? Math.ceil(slots / 3) : 2) || (sort === 'self' && !moves.length && slots > 1)) continue;
