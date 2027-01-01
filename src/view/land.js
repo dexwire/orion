@@ -6,7 +6,7 @@ import { mix, noise, random, smooth } from '../art/noise.js';
 import { asLight } from '../art/post.js';
 import { windmillSails } from '../art/props.js';
 import { grounded } from '../art/surface.js';
-import { createFrame, createLava, createProps, createWater, still } from './frame.js';
+import { createFrame, createLava, createProps, createWater, seeThrough, still } from './frame.js';
 import { BASE, KINDS, likeOf } from '../world/biomes.js';
 import { caveMaker } from './cave.js';
 
@@ -150,7 +150,7 @@ function openings(land) {
 function createGround(land, { colors, kinds, crag, n, half }) {
   const isOpening = openings(land);
   const group = new THREE.Group();
-  const material = grounded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const material = seeThrough(grounded(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), false);
   const PATCH = 32;
   const normal = new THREE.Vector3();
   for (let pj = 0; pj < land.size; pj += PATCH) {
@@ -450,9 +450,9 @@ export function createLandView(renderer, land) {
   return {
     ...frame, survey,
     update(seconds) { time.value = seconds; for (const s of mills) s.rotation.z = seconds * 0.55; for (const s of smokes) s.update(seconds); },
-    prepare(camera, focus, dt, pixels) {
+    prepare(camera, focus, dt, pixels, hidden = 0) {
       const { x, y, z } = focus, cave = land.within(x, y, z), inside = cave ? cave.caves.sample(x, z).inside : 0;
-      dig(focus, dt); frame.prepare(camera, focus, dt, pixels);
+      dig(focus, dt); frame.prepare(camera, focus, dt, pixels, hidden);
       // Only what can be seen is drawn: a cave from within or in front of its opening, and the hills from everywhere but deep down.
       hills.visible = !cave || inside < 27;
       for (const [zone, v] of veils) v.visible = zone !== cave && !caves.get(zone)?.group.visible;

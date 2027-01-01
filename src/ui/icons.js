@@ -205,12 +205,13 @@ const LINES = {
   nova: [0.5, 128, 128, 'M256 24V84M256 428V488M24 256H84M428 256H488M92 92L134 134M378 378L420 420M420 92L378 134M134 378L92 420'], zone: [0.66, 87, 0, 'M40 420A216 66 0 1 0 472 420A216 66 0 1 0 40 420'], trap: [0.5, 128, 40, 'M30 330C90 480 422 480 482 330M96 392L120 330M188 432L200 366M324 432L312 366M416 392L392 330'],
   rain: [0.54, 118, 0, 'M96 300L66 380M206 320L176 400M316 320L286 400M426 300L396 380M150 410L120 490M260 420L230 500M370 410L340 490'], wall: [0.42, 0, 150, 'M20 420H492'], rush: [0.6, 200, 102, 'M30 130L130 256L30 382M120 130L220 256L120 382'],
   buff: [0.5, 128, 110, 'M256 20L466 92V256C466 390 366 462 256 496C146 462 46 390 46 256V92Z'], heal: [0.62, 0, 176, 'M396 24V212M302 118H490'], strike: [0.62, 0, 176, 'M130 40C330 30 480 180 474 392M250 36C400 70 470 180 474 392'], leap: [0.52, 236, 236, 'M36 470C40 180 180 60 380 150M380 150L300 60M380 150L262 186'],
+  dash: [0.6, 200, 102, 'M20 256H190M60 166H170M60 346H170'], glide: [0.62, 97, 20, 'M30 380C140 470 330 470 482 400M482 400L400 356M482 400L416 470'], fly: [0.6, 102, 190, 'M256 20V170M180 92L256 20L332 92M110 110V180M402 110V180'], dive: [0.6, 102, 10, 'M256 330V490M180 418L256 490L332 418M110 340V410M402 340V410'], sneak: [0.62, 97, 30, 'M40 410H120M196 410H316M392 410H472M110 480H400'],
   chain: [0.5, 0, 10, 'M250 120L330 210L280 270L400 330L350 400L480 490'], blink: [0.58, 200, 100, 'M40 170H150M20 256H170M60 342H150'], pet: [0.72, 72, 0, 'M90 450H422'],
 };
 const drawn = (name, how) => { const l = LINES[how], path = PATHS[name] || PATHS['k.use']; if (!l) return icon(name); const mark = (x, y) => `<path transform="translate(${x} ${y}) scale(${l[0]})" d="${path}"/>`; return `<svg class="icon" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">${how === 'wall' ? mark(-20, 170) + mark(148, 110) + mark(316, 170) : mark(l[1], l[2])}<path d="${l[3]}" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
 /** The icon of an ability: m is its move, or nothing for one that is always on. */
-export const moveIcon = (id, m) => (drawn(id.split('.').slice(0, 2).join('.'), m?.do));
+export const moveIcon = (id, m) => (drawn(id.split('.').slice(0, 2).join('.'), m?.move ?? m?.do));
 /** The same as lines and places, for drawing on a canvas: [scale, x, y, line], or nothing. */
-export const moveLines = (m) => LINES[m?.do];
+export const moveLines = (m) => LINES[m?.move ?? m?.do];
 /** How far up its path an ability is, from 1 to 4, as so many diamonds. */
 export const tierMark = (id) => { const n = ABILITIES.get(id)?.tier ?? 1; return `<em class="tier t${n}" role="img" aria-label="Tier ${n}">${'<i></i>'.repeat(n)}</em>`; };

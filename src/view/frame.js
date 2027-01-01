@@ -68,26 +68,29 @@ function createSky() {
 
 // All still things share one mesh per finish. Each view and each shadow skips what it can't see.
 // Where the hero is, seen from the camera that is drawing now.
-const heroInView = { value: new THREE.Vector3() };
+const heroInView = { value: new THREE.Vector3() }, around = { value: 1 }, hiding = { value: 0 }; // hiding: whether something solid is in between. around: how much wider and higher than the hero one can look through
 
-// Leaves and walls between the camera and its hero turn see-through, dot by dot.
-function seeThrough(finish) {
+/** Leaves, walls and hills between the camera and its hero turn see-through, dot by dot. near: also what is right in front of the lens. */
+export function seeThrough(finish, near = true) {
   const material = finish.clone();
   const own = finish.onBeforeCompile;
-  material.customProgramCacheKey = () => `see-through ${finish.customProgramCacheKey()}`;
+  material.customProgramCacheKey = () => `see-through ${near} ${finish.customProgramCacheKey()}`;
   material.onBeforeCompile = (shader) => {
     own.call(finish, shader);
-    shader.uniforms.uHero = heroInView;
+    shader.uniforms.uHero = heroInView; shader.uniforms.uAround = around; shader.uniforms.uHidden = hiding;
     if (finish.isMeshBasicMaterial) { // the others know this already
       shader.vertexShader = `varying vec3 vViewPosition;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvViewPosition = -mvPosition.xyz;');
       shader.fragmentShader = `varying vec3 vViewPosition;\n${shader.fragmentShader}`;
     }
-    shader.fragmentShader = `uniform vec3 uHero;\n${shader.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    shader.fragmentShader = `uniform vec3 uHero; uniform float uAround, uHidden;\n${shader.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float heroFar = length(uHero);
       vec3 toHero = uHero / heroFar;
       float along = dot(-vViewPosition, toHero);
-      float aside = length(-vViewPosition - toHero * along) / mix(0.5, 1.5, along / heroFar);
-      float solid = max(smoothstep(0.65, 1.0, aside), smoothstep(heroFar - 1.3, heroFar - 0.7, along)) * smoothstep(0.5, 1.6, length(vViewPosition));
+      vec3 off = -vViewPosition - toHero * along;
+      off.x /= uAround; off.y /= off.y > 0.0 ? uAround : ${near ? '1.0' : '0.5'}; // the ground in front of the feet stays
+      float aside = length(off) / mix(0.5, 1.5, along / heroFar);
+      float solid = max(smoothstep(0.65, 1.0, aside), smoothstep(heroFar - 1.3, heroFar - 0.7, along))${near ? ' * smoothstep(0.5, 1.6, length(vViewPosition))' : ''};
+      ${near ? '' : 'solid = mix(1.0, solid, uHidden);'}
       float dots = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
       if (solid < 0.999 && solid <= dots) discard;`);
   };
@@ -384,7 +387,7 @@ export function createFrame(renderer, { moodAt, first = 'meadow', deep = false, 
   return {
     scene, time, mood, sun, weather, sky,
     /** Sets sky, haze, light and shadows for the camera, which looks at (x, y, z). */
-    prepare(camera, { x, y, z }, dt, pixels) {
+    prepare(camera, { x, y, z, grown: size = 1 }, dt, pixels, hidden = 0) {
       const { share, under = 0, ...falling } = moodAt(x, y, z);
       for (const k of COLORS) goal[k].setRGB(0, 0, 0);
       for (const k of NUMBERS) goal[k] = 0;
@@ -402,7 +405,7 @@ export function createFrame(renderer, { moodAt, first = 'meadow', deep = false, 
       started = true;
       for (const key in goal) { if (goal[key].isColor) mood[key].lerp(goal[key], k); else mood[key] = mix(mood[key], goal[key], k); }
       camera.updateMatrixWorld();
-      heroInView.value.set(x, y + 1, z).applyMatrix4(camera.matrixWorldInverse);
+      hiding.value = hidden; around.value = Math.max(1, size) * (1 + 1.6 * hidden); heroInView.value.set(x, y + 1, z).applyMatrix4(camera.matrixWorldInverse);
       setSky(mood);
       sky.position.copy(camera.position);
       scene.fog.color.copy(mood.fog); scene.fog.near = mood.near; scene.fog.far = mood.far;

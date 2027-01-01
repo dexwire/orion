@@ -399,7 +399,6 @@ dd { font-weight: 700; text-align: right; }
 #sneak[hidden] { display: none; }
 #sneak.seen { color: #ff9a7a; }
 #sneak svg { width: 1.3rem; height: 1.3rem; }
-#touch [data-hold='sneak'] { right: 11.4rem; bottom: 5.4rem; width: 2.9rem; height: 2.9rem; }
 .mettle { display: grid; gap: 0.3rem; }
 .mettle p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0; padding: 0.5rem 0.8rem; border-radius: 0.8rem; background: rgb(12 18 15 / 0.5); }
 .mettle b { flex: 0 0 100%; color: #ffb86a; }
@@ -463,7 +462,6 @@ body[data-device='touch'] #buffs { order: 2; justify-content: start; }
 #touch [data-hold='attack'] { width: 5.2rem; height: 5.2rem; right: 1.4rem; bottom: 1.6rem; }
 #touch [data-hold='attack'] svg { width: 2.6rem; height: 2.6rem; }
 #touch [data-hold='jump'] { right: 7.2rem; bottom: 1.2rem; }
-#touch [data-hold='dash'] { right: 7.4rem; bottom: 5.2rem; }
 #touch [data-hold='s0'] { right: 1.2rem; bottom: 7.6rem; }
 #touch [data-hold='s1'] { right: 5.2rem; bottom: 9.2rem; }
 #touch [data-hold='s2'] { right: 1.2rem; bottom: 11.8rem; }
@@ -699,4 +697,10 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 #touch .rank2 { outline: 2px solid #ffe2a0; outline-offset: 2px; }
 #touch .rank3 { outline: 3px dashed #ffce5a; outline-offset: 2px; scale: 1.06; }
 #touch .rank4 { outline: 4px double #ffce5a; outline-offset: 2px; scale: 1.12; }
-#touch [data-hold='s5'] { right: 9.2rem; bottom: 14.8rem; }
+#touch [data-hold='s5'] { right: 8.4rem; bottom: 5.9rem; }
+/* Switched on: bright with a dark picture, so that it stands out without its colour too */
+.disc.active .base { fill: color-mix(in oklab, var(--c) 45%, #fff); }
+.disc.active .pic { color: #10130f; opacity: 1; }
+.disc.active .glow { opacity: 0.75; }
+.disc.active .ring { stroke: #fff; stroke-width: 3.5; }
+#touch > button.active { background: color-mix(in oklab, var(--c) 45%, #fff); color: #10130f; }

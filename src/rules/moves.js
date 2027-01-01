@@ -14,6 +14,7 @@
 //   hits, late          a strike, cone or blast that lands several times, or only after some seconds
 //   stops, give         a zone or wall that foes' shots cannot pass, and stats for everyone inside
 //   form, grow, mount   what you turn into, how big, and what you ride
+//   move                one of MOVING: a way to get about that the hero does, with everything else it gives always on
 // lock: true lets you keep a target in sight.
 import { BULK } from './bulk.js';
 import { OPEN } from './open.js';
@@ -40,7 +41,7 @@ export const STATS = {
   eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
   envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], heavy: ['damage when fully charged', 1], quickcharge: ['faster charging', 1], brace: ['less damage taken while you charge', 1], lungs: ['longer flights', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], haggle: [OPEN.shops ? 'better prices in shops' : 'better prices for what you sell', 1],
 };
-export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home'];
+export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home', 'move'];
 
 const S = 60; // seconds: a mastery's wait
 const DATA = {
@@ -77,7 +78,7 @@ const DATA = {
   'dex.mobility': [
     { speed: 0.1 },
     { softland: true, jump: 0.08, say: 'You land softly from any height.' },
-    { dash: true, say: 'You can dash, and nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
+    { do: 'move', move: 'dash', dash: true, cool: 0.5, el: 'steel', say: 'Dashes the way you run, and nothing can hit you while you do. Each dash takes some breath, which comes back by itself.' },
     { speed: 0.06, wade: true, say: 'Water does not slow you down.' },
     { dodge: 0.06 },
     { do: 'rush', dmg: 10, far: 7, cool: 6, el: 'steel', self: { might: 0.35 }, time: 3 },
@@ -92,11 +93,11 @@ const DATA = {
   'dex.wings': [
     { wings: true, softland: true, jump: 0.08, say: 'You grow wings, in a shape and colour you choose. They let you land softly from any height.' },
     { do: 'cone', dmg: 12, r: 4.5, cool: 7, el: 'storm', fx: { push: 7 } },
-    { glide: true, say: 'Hold jump in the air to glide.' },
-    { fly: true, say: 'Hold jump in the air to climb, and hover where you like. Your wings tire after a while, and rest on the ground.' },
+    { do: 'move', move: 'glide', glide: true, cool: 0.5, el: 'storm', say: 'Spreads your wings in the air, and you glide. Again folds them.' },
+    { do: 'move', move: 'fly', fly: true, cool: 0.5, el: 'storm', say: 'Takes you off the ground, and you hover where you like. Hold jump to climb. Again folds your wings. They tire after a while, and rest on the ground.' },
     { do: 'bolt', dmg: 11, n: 5, far: 14, cool: 5, el: 'steel', look: 'blade' },
     { ranged: 0.1, crit: 0.04 },
-    { dive: true, say: 'In the air, press your last ability button to drop onto your foes. The higher you were, the harder you land.' },
+    { do: 'move', move: 'dive', dive: true, cool: 5, el: 'storm', say: 'Drops you out of the air onto your foes. The higher you were, the harder you land.' },
     { lungs: 0.6 },
     { swift: true, speed: 0.05, say: 'You fly 30% faster.' },
     { do: 'buff', time: 5, cool: 20, el: 'steel', noshots: true, self: { guard: 0.4 } },
@@ -379,7 +380,7 @@ const FX = { stun: (t) => `stuns for ${secs(t)}`, slow: (t) => `slows for ${secs
   venom: (t) => `poisons for ${secs(t)}`, bleed: (t) => `makes foes bleed for ${secs(t)}`, sleep: (t) => `puts foes to sleep for ${secs(t)}, or until something hurts them`, soft: (t) => `halves the damage foes deal for ${secs(t)}`, charm: (t) => `turns foes against each other for ${secs(t)}` };
 /** What the things say that are on or off. Left out where an ability says it in its own words. */
 export const FLAGS = {
-  sneak: () => 'You can sneak. Foes see only half as far, hardly notice what is behind them, and a blow they did not see coming does half as much again.', pockets: () => 'Sneak up behind a foe to pick its pocket.', goods: () => 'You can take stolen goods out of camps and dungeons, and no hand in a pocket is ever felt again.',
+  sneak: () => 'You sneak until you use it again. Foes see only half as far, hardly notice what is behind them, and a blow they did not see coming does half as much again.', pockets: () => 'Sneak up behind a foe to pick its pocket.', goods: () => 'You can take stolen goods out of camps and dungeons, and no hand in a pocket is ever felt again.',
   sight: () => 'You see foes on the map.', softland: () => 'You land softly from any height.', wade: () => 'Water does not slow you down.', steady: () => 'You are never slowed or shoved.', timid: () => 'Weak foes leave you alone unless you start it.', runhit: () => 'Attacks no longer slow your steps.',
   climb: () => 'You can climb any wall or cliff: walk into it and hold jump. It takes breath.', cap: (v) => `No single hit can take more than ${pct(v)} of your health.`, aura: (v) => `Friends near you take ${pct(v)} less damage.`, auraMight: (v) => `Friends near you deal ${pct(v)} more damage.`, petguard: (v) => `While a helper is with you, you take ${pct(v)} less damage.`,
   ward: (v) => `The first hit after ${v} quiet seconds does nothing.`, killspeed: (v) => `When a foe falls, you run 30% faster for ${v} seconds.`, still: (v) => `While you stand still, every hit does ${v} less damage.`, calm: () => 'You start to heal by yourself sooner after a fight, and twice as fast.', rescue: () => 'You help friends back on their feet twice as fast.', free: () => 'Burns, poison and frost leave you sooner.',
@@ -419,12 +420,14 @@ const WHAT = {
   blink: (m) => `Takes you ${m.far} metres away in a flash${m.dmg ? ` and hits what is ${m.leave ? 'around the spot you left' : 'there'} for ${m.dmg} damage` : ''}`,
   strike: (m) => (m.dmg ? `Strikes one foe${m.far ? ` up to ${m.far} metres away` : ''} for ${m.dmg} damage` : `Reaches one foe${m.far ? ` up to ${m.far} metres away` : ''}`),
 };
+/** What a way to move gives all the time, apart from the move itself. */
+const always = ({ cool, body, ...m }) => ({ ...m, ...body });
 /** An ability in words: what it does here. */
 export function describe(id) {
   const m = MOVES.get(id);
   if (!m) return '';
   const out = [];
-  if (m.do) {
+  if (m.do && m.do !== 'move') {
     out.push(`${WHAT[m.do](m)}.`); if (m.hits) out.push(`It lands ${m.hits} times.`); if (m.late) out.push(`The damage comes ${secs(m.late)} later.`); if (m.do === 'strike' && m.r) out.push(`So does everything within ${m.r} metres of it.`.replace('So does', 'It also hits'));
     if (m.fx) { const text = list(Object.entries(m.fx).map(([k, v]) => FX[k](v))), one = !m.r && (m.do === 'strike' || (m.do === 'bolt' && !m.n)); out.push(`It ${one ? text.replace('foes deal', 'it deals').replace('foes against each other', 'it against its friends').replace('foes together', 'it to you').replace('hurts them', 'hurts it').replaceAll('foes', 'it') : text}.`); }
     if (m.drain) out.push(`${m.share ? 'Friends near you heal' : 'You heal'} by ${m.drain < 1 ? `${pct(m.drain)} of that` : 'as much'}.`);
@@ -432,14 +435,15 @@ export function describe(id) {
     if (m.body) out.push(`Knowing it gives ${list(statLine(m.body))}, all the time.`);
     if (m.self && m.do !== 'buff') out.push(`For ${secs(m.time)} it gives ${list(statLine(m.self))}.`);
   } else {
-    const gives = statLine(m);
-    if (gives.length) out.push(`Gives ${list(gives)}.`);
-    if (m.say) out.push(m.say);
+    const gives = statLine(m.move ? always(m) : m);
+    if (m.move && m.say) out.push(m.say); if (gives.length && !m.move) out.push(`Gives ${list(gives)}.`);
+    if (m.say && !m.move) out.push(m.say);
     for (const k in FLAGS) if (m[k] && !m.says?.includes(k) && !(m.say && Object.keys(m).filter((q) => FLAGS[q]).length === 1)) out.push(FLAGS[k](m[k], m));
   }
+  if (m.move && statLine(always(m)).length) out.push(`Knowing it gives ${list(statLine(always(m)))}, all the time.`);
   if (m.lock) out.push('Lets you lock on to a target with shots and spells.');
   return out.join(' ');
 }
 /** What it costs to use, in a few words. */
-export const costLine = (id) => { const m = MOVES.get(id); return m?.do ? [m.mp && `${m.mp} mana`, `ready every ${secs(m.cool)}`].filter(Boolean).join(', ') : ''; };
+export const costLine = (id) => { const m = MOVES.get(id); return m?.move && m.move !== 'dive' ? (m.move === 'dash' ? 'takes breath' : 'on and off') : m?.do ? [m.mp && `${m.mp} mana`, `ready every ${secs(m.cool)}`].filter(Boolean).join(', ') : ''; };
 export const abilityOf = (id) => ABILITIES.get(id);

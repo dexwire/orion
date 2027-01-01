@@ -17,12 +17,17 @@ export const WINGED = 'dex.wings.fledgling';
 export const JOBS = 5;
 export const jobsOf = (hero) => hero.jobs ?? (hero.bounty ? [{ id: 'j0', ...hero.bounty }] : []);
 /** Brings a hero from an older version up to date. Nobody loses anything they had. */
+/** The button with the same way to move, learned elsewhere, or -1. Wings that fly can glide too. */
+export const sameMove = (hero, id) => { const m = MOVES.get(id)?.move; return !m ? -1 : hero.slots.findIndex((q) => { const o = q && q !== id && MOVES.get(q)?.move; return o && (o === m || (m === 'glide' && o === 'fly')); }); };
+/** Puts something new on a free button. Flight takes the place of gliding, as it does both. */
+function toButton(hero, id) { if (sameMove(hero, id) >= 0) return; const old = MOVES.get(id).move === 'fly' ? hero.slots.findIndex((q) => MOVES.get(q)?.move === 'glide') : -1, n = old >= 0 ? old : hero.slots.indexOf(null); if (n >= 0) hero.slots[n] = id; }
 export function modern(hero) {
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
   if (!hero.nodes && OPEN.nodes) { hero.nodes = wayTo(hero.owned); hero.earned = (hero.earned ?? hero.xp) + hero.nodes.length * NODE_COST; if (!hero.owned.length && hero.xp < START_XP) { hero.earned += START_XP - hero.xp; hero.xp = START_XP; } } // what leads to what they know is theirs already
   while (hero.slots.length < SLOTS) hero.slots.push(null);
+  if (!hero.moves) { hero.moves = true; for (const id of ['dex.mobility.dash', 'dex.wings.flight', ...hero.owned]) if (hero.owned.includes(id) && MOVES.get(id)?.move && !hero.slots.includes(id) && sameMove(hero, id) < 0) toButton(hero, id); } // dashing, sneaking and the like once had keys of their own
   return hero;
 }
 export const readHero = (text) => modern(JSON.parse(text));
@@ -63,7 +68,7 @@ export function learn(hero, a) {
   if (isNode(a)) { hero.xp -= NODE_COST; hero.nodes.push(a.id); return true; }
   const bare = !inHand(hero).stage;
   hero.xp -= costOf(hero, a); hero.owned.push(a.id); if (bare) hero.arm = givenBy(a.id) ?? hero.arm; dress(hero);
-  if (MOVES.get(a.id).do) { const free = hero.slots.indexOf(null); if (free >= 0) hero.slots[free] = a.id; }
+  if (MOVES.get(a.id).do) toButton(hero, a.id);
   if (a.id === WINGED) hero.look.wings ??= 'usual';
   return true;
 }
@@ -93,8 +98,8 @@ export function derive(hero) {
     if (!m) continue;
     if (m.lock) s.lock = true;
     if (m.body) add(m.body); // a big body stays big
-    if (m.do) continue;
-    const { id: _, name, say, ...stats } = m;
+    if (m.do && !m.move) continue;
+    const { id: _, name, say, cool, body, ...rest } = m, stats = m.move ? rest : { ...rest, ...(cool && { cool }) };
     add(stats);
     if (m.last) { s.last = s.last ? Math.min(s.last, m.last) : m.last; if (m.wake) s.wake = true; if (m.burst) s.burst = m.burst; }
   }
