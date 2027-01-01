@@ -75,7 +75,7 @@ export function createHud({ input, net, audio }) {
   const flat = (x, y, z) => { v.set(x, y, z).project(game.camera); return v.z < 1 ? [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] : null; };
   const plate = new Map();
   function drawPlates() {
-    const { me, foes, people, folk } = game.place, want = new Map(), locked = game.locked;
+    const { me, foes, people, folk } = game.place, want = new Map(), locked = game.locked ?? game.soft;
     for (const f of foes.near(me.x, me.z, 30)) if (!f.kindOf.boss && !f.kindOf.big && (f.shown > 0 || f === locked)) want.set(f, { name: f.kindOf.name, sub: f.level, rank: rankOf(f), share: f.hp / f.most, foe: true, up: f.tall + 0.35 + (f.hop ?? 0) });
     for (const o of people.list()) want.set(o, { name: o.name, share: o.hp / (o.most || 1), friend: true, down: o.hp <= 0, up: (o.tall ?? 1.6) + 0.35 }); for (const f of folk.all) if (f.model && Math.hypot(f.x - me.x, f.z - me.z) < (f.role === 'folk' ? 6 : 24)) want.set(f, { name: f.name, sub: roleOf(f), up: (f.tall ?? 1.5) + 0.32 });
     for (const [who, el] of plate) if (!want.has(who)) { el.remove(); plate.delete(who); }

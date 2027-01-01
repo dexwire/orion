@@ -403,7 +403,8 @@ function createSmoke(crater) {
 
 const NEAR = 100, FAR = 190; // metres from the opening where a cave is made ready, and where it is forgotten again
 
-export function createLandView(renderer, land) {
+/** warm(what, camera, scene): gets materials ready, see post.js. */
+export function createLandView(renderer, land, warm = () => {}) {
   const { biomes, lands } = land;
   const frame = createFrame(renderer, {
     sky: land.sky,
@@ -435,7 +436,7 @@ export function createLandView(renderer, land) {
   scene.add(...lamps);
   // From afar an opening is only dark
   const gloom = new THREE.MeshBasicMaterial({ color: '#0c0a10', side: THREE.BackSide }), round = new THREE.BoxGeometry(6.4, 4.9, 4.4), veils = new Map(land.caves.map(({ cave, cave: { mouth: m } }) => { const v = new THREE.Mesh(round, gloom); v.position.set(m.x + m.dx, m.y + 1.85, m.z + m.dz); v.rotation.y = Math.atan2(m.dx, m.dz); scene.add(v); return [cave, v]; }));
-  const caves = new Map(); let work = null, warm = false;
+  const caves = new Map(); let work = null;
   const begin = (cave) => { work = { cave, steps: caveMaker(cave, survey, time, gone) }; }, toMouth = (cave, x, z) => Math.hypot(cave.mouth.x - x, cave.mouth.z - z);
   const finish = (part) => { caves.set(part.zone, part); part.group.visible = false; scene.add(part.group); };
   /** Makes the caves that somebody comes close to, a little in every picture, long before they get there. */
@@ -458,7 +459,7 @@ export function createLandView(renderer, land) {
       for (const [zone, v] of veils) v.visible = zone !== cave && !caves.get(zone)?.group.visible;
       for (const [zone, part] of caves) {
         const { mouth: m } = zone, seen = zone === cave || (!cave && toMouth(zone, x, z) < 60 && (camera.position.x - m.x) * m.dx + (camera.position.z - m.z) * m.dz < 9);
-        if (!part.warm) { part.group.visible = true; part.warm = true; renderer.compile(scene, camera); } // its materials get ready before they are needed
+        if (!part.warm) { part.group.visible = true; part.warm = true; warm(part.group, camera, scene); } // its materials get ready before they are needed
         part.group.visible = seen; if (seen) part.show(camera, frame.mood.far, dt);
       }
       const part = caves.get(cave), close = part ? part.lights.filter((l) => Math.abs(l.x - x) < 20 && Math.abs(l.z - z) < 20).map((l) => ({ l, far: Math.hypot(l.x - x, l.y - y - 1, l.z - z) })).sort((a, b) => a.far - b.far) : [];

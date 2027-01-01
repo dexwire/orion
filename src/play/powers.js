@@ -28,14 +28,14 @@ export function createPowers(w) {
   }
   /** A blow of the weapon in hand, on every frame it is out. */
   function blow(me, s, hurts, power) {
-    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', fly = arm.shot, base = me.base.damage * hurts, reach = 1 + me.stat('reach') + Math.max(0, (me.big ?? 1) - 1) * 0.5, el = power >= 1 ? 'shadow' : me.base.el ?? arm.el, as = hitWith(me.weapon, me.base.el ?? arm.el), path = me.weapon === 3 ? skillWith(me.hero, 3)?.path?.id : me.base.stage ? arm.from[0] : undefined;
+    const arm = ARMS[me.weapon], sort = arm.far ? 'ranged' : 'melee', fly = arm.shot, base = me.base.damage * hurts, reach = 1 + me.stat('reach') + Math.max(0, (me.big ?? 1) - 1) * 0.5, el = me.base.el ?? arm.el, as = hitWith(me.weapon, me.base.el ?? arm.el), path = me.weapon === 3 ? skillWith(me.hero, 3)?.path?.id : me.base.stage ? arm.from[0] : undefined;
     if (s.shot) {
       if (me.shot) return; me.shot = true; if (power >= 1) w.deed('full');
       const many = 1 + (me.stat('shots') | 0);
       shoot({ el, look: fly.look, back: fly.back, n: many, spread: many > 1 ? 0.22 * (many - 1) : 0, dmg: (base * (many > 2 ? 0.5 : many > 1 ? 0.62 : 1)) / me.base.scale, sort, far: fly.far * (1 + me.stat('far')), pierce: (me.stat('pierce') | 0) + (fly.pierce ?? 0) + (power >= 1 ? 3 : 0), size: (fly.size ?? 1) * (me.combo === 2 ? 1.3 : 1) + power * 1.1, r: power >= 1 ? 2.2 : 0, speed: fly.v, soft: true, path, as });
       w.sound(fly.sound, me); return;
     }
-    const swish = swingOfArm(me.weapon); if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; hear([swish[0], (swish[1] ?? 1) * (1 - me.combo * 0.08)], me); if (power >= 1) { w.deed('full'); const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, 'shadow'); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow', s: 'finisher' }); w.shake(0.6); } }
+    const swish = swingOfArm(me.weapon); if (!me.shot) { me.shot = true; me.vx += -Math.sin(me.yaw) * s.lunge; me.vz += -Math.cos(me.yaw) * s.lunge; hear([swish[0], (swish[1] ?? 1) * (1 - me.combo * 0.08)], me); if (power >= 1) { w.deed('full'); const at = { x: me.x - Math.sin(me.yaw), y: me.y, z: me.z - Math.cos(me.yaw) }; effects.ring(at, 3.4, el); w.sound('finisher', me); w.cast({ k: 'ring', at: spot(at), r: 3.4, el: 'shadow', s: 'finisher' }); w.shake(0.6); } }
     const r = s.reach * reach * (1 + (power >= 1 ? 0.7 : 0)), arc = power >= 1 ? -1 : s.arc;
     for (const f of w.foes.near(me.x, me.z, r + 2.5)) {
       if (me.struck.has(f)) continue;
@@ -49,16 +49,16 @@ export function createPowers(w) {
 
   /** Sends shots off. Others only see them. */
   function shoot(o) {
-    const me = w.me, target = w.target(me, o.far + 4), twin = o.sort === 'spell' && me.has('twin') && !o.lob ? 1 : 0, n = (o.n ?? 1) + twin, from = { x: me.x - Math.sin(me.yaw) * 0.6, y: me.y + 1.05, z: me.z - Math.cos(me.yaw) * 0.6 };
+    const me = w.me, target = w.target(me, o.far + 2, true), twin = o.sort === 'spell' && me.has('twin') && !o.lob ? 1 : 0, n = (o.n ?? 1) + twin, from = { x: me.x - Math.sin(me.yaw) * 0.6, y: me.y + 1.05, z: me.z - Math.cos(me.yaw) * 0.6 };
     const at = target ? mid(target) : null, yaw = at ? Math.atan2(from.x - at.x, from.z - at.z) : w.camYaw(), flat = at ? Math.hypot(at.x - from.x, at.z - from.z) : 0, up = at ? Math.atan2(at.y - from.y, Math.max(1, flat)) : 0, all = o.home ? w.foes.near(me.x, me.z, o.far).filter((f) => f.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)) : [];
-    const wide = o.spread ?? (n > 1 ? 0.18 * (n - 1) : 0), shots = Array.from({ length: n }, (_, i) => { const a = yaw + (n > 1 ? (i / (n - 1) - 0.5) * wide : 0); return { a: round(a), aim: o.home || (o.seek && target) ? (all.length && o.home ? all[i % all.length] : target)?.id : undefined, half: twin && i === n - 1 }; });
-    const v = o.speed ?? (o.fast ? 46 : 24), d = { k: 'shots', p: spot(from), up: round(up), v, el: o.el, look: o.look, size: round(o.size ?? 1), s: o.s ?? (o.look && ARMS[w.me.weapon].shot?.sound), far: round(o.far), list: shots.map((s) => [s.a, s.aim ?? 0]), lob: o.lob ? round(at ? flat : o.far * 0.6) : 0, r: o.r ?? 0, ...(o.back && o.look === 'rang' && { back: 1 }) };
+    const soft = target && !o.lob && !o.home && !o.seek, wide = o.spread ?? (n > 1 ? 0.18 * (n - 1) : 0), shots = Array.from({ length: n }, (_, i) => { const a = yaw + (n > 1 ? (i / (n - 1) - 0.5) * wide : 0); return { a: round(a), aim: o.home || (o.seek && target) ? (all.length && o.home ? all[i % all.length] : target)?.id : soft && i === Math.floor(n / 2) ? target.id : undefined, half: twin && i === n - 1 }; });
+    const v = o.speed ?? (o.fast ? 46 : 24), d = { k: 'shots', p: spot(from), up: round(up), v, el: o.el, look: o.look, size: round(o.size ?? 1), s: o.s ?? (o.look && ARMS[w.me.weapon].shot?.sound), far: round(o.far), list: shots.map((s) => [s.a, s.aim ?? 0]), lob: o.lob ? round(at ? flat : o.far * 0.6) : 0, r: o.r ?? 0, ...(o.lob && at && { h: round(at.y - from.y) }), ...(soft && { g: 1 }), ...(o.back && o.look === 'rang' && { back: 1 }) };
     launch(d, { ...o, shots }, w.me); w.cast(d);
   }
   function launch(d, mine, who) { // who: whoever sent it off, for what comes back to them
     d.list.forEach(([a, aim], i) => {
-      const s = { x: d.p[0], y: d.p[1], z: d.p[2], a, v: d.v, el: d.el, far: d.far, gone: 0, aim, r: d.r, size: d.size, look: d.look, model: effects.flying.make(d.look, d.el, d.size), hit: new Set(), mine: mine ? { ...mine, dmg: mine.dmg * (mine.shots[i].half ? 0.5 : 1) } : null, pierce: mine?.pierce ?? 0, spin: d.look === 'blade' || d.look === 'rock' || d.look === 'flask', back: d.back ? who : null };
-      if (d.lob) { const t = Math.max(0.35, d.lob / 17); s.vy = 9 * t + ((mine ? 0 : 0) - 0.6) / t; s.vx = -Math.sin(a) * (d.lob / t); s.vz = -Math.cos(a) * (d.lob / t); s.lob = true; }
+      const s = { x: d.p[0], y: d.p[1], z: d.p[2], a, v: d.v, el: d.el, far: d.far, gone: 0, aim, gentle: d.g, r: d.r, size: d.size, look: d.look, model: effects.flying.make(d.look, d.el, d.size), hit: new Set(), mine: mine ? { ...mine, dmg: mine.dmg * (mine.shots[i].half ? 0.5 : 1) } : null, pierce: mine?.pierce ?? 0, spin: d.look === 'blade' || d.look === 'rock' || d.look === 'flask', back: d.back ? who : null };
+      if (d.lob) { const t = Math.max(0.35, d.lob / 17); s.vy = 9 * t + (d.h ?? -0.6) / t; s.vx = -Math.sin(a) * (d.lob / t); s.vz = -Math.cos(a) * (d.lob / t); s.lob = true; }
       else { s.vx = -Math.sin(a) * Math.cos(d.up) * d.v; s.vz = -Math.cos(a) * Math.cos(d.up) * d.v; s.vy = Math.sin(d.up) * d.v; }
       flying.push(s);
     });
@@ -84,8 +84,8 @@ export function createPowers(w) {
       if (m.pay) { const pay = Math.min(m.pay, me.hp - 1); me.hp -= pay; w.text(me, `-${Math.round(pay)}`, '#ff8a7a'); } if (m.mana) me.mp = Math.min(me.base.mp, me.mp + m.mana); if (m.brew) { const was = me.potions; me.potions = Math.max(was, Math.min(me.base.potions, was + m.brew)); }
       if (m.do !== 'again' && m.do !== 'home') me.before = m; for (let i = 1; i < (m.hits ?? 1); i++) after(i * 0.14, () => cast(m, power, true));
     }
-    const big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power) * (power >= 1 ? 1 + me.stat('heavy') : 1), el = power >= 1 ? 'shadow' : m.el, sort = sortOf(m);
-    const far = (m.far ?? 0) * (1 + me.stat('far')), t = w.target(me, Math.max(far, 6)), aimed = () => { if (t && Math.hypot(t.x - me.x, t.z - me.z) < far + 3) return { x: t.x, y: t.y, z: t.z }; const d = Math.min(far, 7), a = w.camYaw(), at = { x: me.x - Math.sin(a) * d, z: me.z - Math.cos(a) * d }; return { ...at, y: ground(at.x, at.z, me.y) }; };
+    const big = 1 + 0.35 * power, dmg = (m.dmg ?? 0) * me.base.scale * (1 + 1.3 * power) * (power >= 1 ? 1 + me.stat('heavy') : 1), el = m.el, sort = sortOf(m);
+    const far = (m.far ?? 0) * (1 + me.stat('far')), t = w.target(me, Math.max(far, 6), !!far && !['leap', 'rush', 'blink'].includes(m.do)), aimed = () => { if (t && Math.hypot(t.x - me.x, t.z - me.z) < far + 3) return { x: t.x, y: t.y, z: t.z }; const d = Math.min(far, 7), a = w.camYaw(), at = { x: me.x - Math.sin(a) * d, z: me.z - Math.cos(a) * d }; return { ...at, y: ground(at.x, at.z, me.y) }; };
     const path = m.id.split('.').slice(0, 2).join('.'), as = hitOf(m.el, sort), run = { fx: m.fx, el, drain: m.drain, share: m.share, path, as, plain: m.plain || ['leap', 'rush', 'blink'].includes(m.do) };
     // Heard here, and told to others with the first thing that they see of it
     let said = soundOf(m, power); hear(said, me, again ? 0.6 : 1); const tell = (d) => { if (said && !d.s) d.s = said; said = null; w.cast(d); };
@@ -161,7 +161,7 @@ export function createPowers(w) {
         const k = 1 - Math.exp(-9 * dt), v = s.v * 1.15; s.vx += ((dx / l) * v - s.vx) * k; s.vy += ((dy / l) * v - s.vy) * k; s.vz += ((dz / l) * v - s.vz) * k;
       } else if (s.back && s.gone > s.far * 0.6) { const k = Math.exp(-5 * dt); s.vx *= k; s.vy *= k; s.vz *= k; } // it slows down before it turns
       if (s.lob) s.vy -= 18 * dt;
-      else if (s.aim) { const f = w.foes.get(s.aim); if (f && f.hp > 0) { const p = mid(f), dx = p.x - s.x, dy = p.y - s.y, dz = p.z - s.z, l = Math.hypot(dx, dy, dz) || 1, k = 1 - Math.exp(-7 * dt); s.vx += ((dx / l) * s.v - s.vx) * k; s.vy += ((dy / l) * s.v - s.vy) * k; s.vz += ((dz / l) * s.v - s.vz) * k; } }
+      else if (s.aim) { const f = w.foes.get(s.aim); if (f && f.hp > 0) { const p = mid(f), dx = p.x - s.x, dy = p.y - s.y, dz = p.z - s.z, l = Math.hypot(dx, dy, dz) || 1, k = s.gentle ? (dx * s.vx + dz * s.vz < 0 || s.hit.has(f) || s.home ? 0 : 1 - Math.exp(-4 * dt)) : 1 - Math.exp(-7 * dt); s.vx += ((dx / l) * s.v - s.vx) * k; s.vy += ((dy / l) * s.v - s.vy) * k; s.vz += ((dz / l) * s.v - s.vz) * k; } }
       const steps = Math.max(1, Math.ceil((Math.hypot(s.vx, s.vy, s.vz) * dt) / 0.5));
       for (let j = 0; j < steps && !done; j++) {
         s.x += (s.vx * dt) / steps; s.y += (s.vy * dt) / steps; s.z += (s.vz * dt) / steps;
