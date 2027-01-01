@@ -16,7 +16,9 @@
 //   form, grow, mount   what you turn into, how big, and what you ride
 // lock: true lets you keep a target in sight.
 import { ABILITIES, PATHS } from './traits.js';
+import { BODY } from './paths/body.js';
 import { MAGIC } from './paths/magic.js';
+import { WEAPONS } from './paths/weapons.js';
 
 export const ELEMENTS = {
   fire: ['#ff7a1c', '#ffe08a'], ice: ['#5cc8ff', '#effbff'], storm: ['#6a8cff', '#e8f0ff'], force: ['#e8b86a', '#fff4d8'], steel: ['#c8d4e8', '#ffffff'], life: ['#5cf08a', '#efffe0'],
@@ -327,7 +329,7 @@ const DATA = {
 
 /** What each ability does, by its id. Ones that are missing do not work yet. */
 export const MOVES = new Map();
-for (const [id, list] of Object.entries({ ...DATA, ...MAGIC })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
+for (const [id, list] of Object.entries({ ...DATA, ...BODY, ...MAGIC, ...WEAPONS })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
 export const works = (id) => MOVES.has(id);
 
 const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`, num = (v) => String(Math.round(v * 10) / 10), secs = (v) => `${num(v)} second${v === 1 ? '' : 's'}`;
@@ -388,7 +390,7 @@ export function describe(id) {
   if (m.do) {
     out.push(`${WHAT[m.do](m)}.`); if (m.hits) out.push(`It lands ${m.hits} times.`); if (m.late) out.push(`The damage comes ${secs(m.late)} later.`); if (m.do === 'strike' && m.r) out.push(`So does everything within ${m.r} metres of it.`.replace('So does', 'It also hits'));
     if (m.fx) { const text = list(Object.entries(m.fx).map(([k, v]) => FX[k](v))), one = !m.r && (m.do === 'strike' || (m.do === 'bolt' && !m.n)); out.push(`It ${one ? text.replace('foes deal', 'it deals').replace('foes against each other', 'it against its friends').replace('foes together', 'it to you').replace('hurts them', 'hurts it').replaceAll('foes', 'it') : text}.`); }
-    if (m.drain) out.push(m.share ? 'Friends near you heal by as much.' : 'You heal by as much.');
+    if (m.drain) out.push(`${m.share ? 'Friends near you heal' : 'You heal'} by ${m.drain < 1 ? `${pct(m.drain)} of that` : 'as much'}.`);
     if (m.stops) out.push('Arrows and bolts of foes cannot pass.'); if (m.say && m.do !== 'buff') out.push(m.say); if (m.heal && m.brew) out.push(`It also puts ${m.brew > 1 ? `${m.brew} potions` : 'a potion'} in your belt.`); if (m.pay) out.push(`It costs you ${m.pay} health.`); if (m.mana) out.push(`It gives you ${m.mana} mana.`);
     if (m.self && m.do !== 'buff') out.push(`For ${secs(m.time)} it gives ${list(statLine(m.self))}.`);
   } else {

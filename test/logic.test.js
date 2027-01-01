@@ -81,7 +81,6 @@ test('XP buys moves and abilities in order, and can be taken back', () => {
   assert.throws(() => a.go('learn', { id: 'mag.fire.fire-tornado' }), /cannot/);
   a.go('learn', { id: 'mag.fire.spark' }); a.go('learn', { id: 'mag.fire.fire-tornado' }); assert.deepEqual(heroOf(db, a).slots.slice(0, 2), ['mag.fire.spark', 'mag.fire.fire-tornado']);
   assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);
-  assert.throws(() => a.go('learn', { id: 'str.grappling.iron-grip' }), Refusal); // not open yet
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('technique', { id: 'glide' }); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
 

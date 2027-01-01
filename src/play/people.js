@@ -1,4 +1,5 @@
 // Everyone who is neither the hero nor a foe: the heroes of other players, and the folk of towns and villages.
+import { SADDLE, createMount } from '../art/mount.js';
 import { formLook, petLook } from '../rules/moves.js';
 import { CREATURES, PARTS, COLORS, createCharacter, loadLook, plainLook } from '../art/character.js';
 
@@ -15,7 +16,7 @@ export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round
 export function createOthers(scene, w) {
   const all = new Map();
   const dress = (o) => { const text = o.lookText; loadLook(JSON.parse(text)).then(() => { if (o.lookText !== text || !all.has(o.id)) return; const old = o.model; o.model = createCharacter(JSON.parse(text)); o.tall = o.model.tall; scene.add(o.model.root); if (old) { scene.remove(old.root); old.dispose(); } }).catch((e) => console.error(e)); };
-  const drop = (o) => { for (const m of [o, ...(o.pets ?? [])]) if (m.model) { scene.remove(m.model.root); m.model.dispose(); } };
+  const drop = (o) => { if (o.horse) { scene.remove(o.horse.root); o.horse.dispose(); o.horse = null; } for (const m of [o, ...(o.pets ?? [])]) if (m.model) { scene.remove(m.model.root); m.model.dispose(); } };
   return {
     list: () => [...all.values()], get: (id) => all.get(id),
     row(r) {
@@ -32,7 +33,8 @@ export function createOthers(scene, w) {
         if (!o.to) continue; const d = Math.hypot(o.to.x - o.x, o.to.z - o.z), k = d > 8 ? 1 : 1 - Math.exp(-11 * dt), b = o.bits;
         o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? (b & 256 ? 'call' : 'throw') : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
         if (o.attackTime >= 0 && (o.attackTime += dt) > 0.75) o.attackTime = -1;
-        if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; const was = o.model.grown ?? 1, size = was + ((o.grow ?? 1) - was) * Math.min(1, dt * 5); if (Math.abs(size - was) > 1e-4) { o.model.root.scale.multiplyScalar(size / was); o.model.grown = size; } o.model.pose(o, dt, time); o.model.root.position.set(o.x, o.y, o.z); o.model.root.rotation.y = o.yaw; }
+        if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; const was = o.model.grown ?? 1, size = was + ((o.grow ?? 1) - was) * Math.min(1, dt * 5); if (Math.abs(size - was) > 1e-4) { o.model.root.scale.multiplyScalar(size / was); o.model.grown = size; } const horse = o.hp > 0 && !o.gliding ? o.mount || null : null; if (o.horse && o.horse.color !== horse) { scene.remove(o.horse.root); o.horse.dispose(); o.horse = null; } if (horse && !o.horse) { o.horse = Object.assign(createMount(horse), { color: horse }); scene.add(o.horse.root); }
+          let up = 0; if (o.horse) { up = o.horse.pose(o.speed, dt, o.grounded) + SADDLE; o.horse.root.position.set(o.x, o.y, o.z); o.horse.root.rotation.y = o.yaw; } o.model.pose(up ? Object.assign(Object.create(o), { speed: 0, grounded: true }) : o, dt, time); o.model.root.position.set(o.x, o.y + up, o.z); o.model.root.rotation.y = o.yaw; }
         const rows = o.petRows ?? []; while (o.pets.length > rows.length) { const p = o.pets.pop(); drop(p); }
         rows.forEach(([sort, x, y, z, yaw], i) => { let p = o.pets[i]; if (!p || p.sort !== sort) { if (p) drop(p); p = o.pets[i] = Object.assign(still(), { sort, x, y, z }); const look = petLook(sort, o.own); if (look) loadLook(look).then(() => { if (o.pets[i] === p) { p.weapon = look.weapon ?? 0; p.model = createCharacter(look); scene.add(p.model.root); } }); } const q = 1 - Math.exp(-9 * dt); p.speed = damp(p.speed, Math.hypot(x - p.x, z - p.z) * 5, 8, dt); p.x += (x - p.x) * q; p.y += (y - p.y) * q; p.z += (z - p.z) * q; p.yaw = wrap(p.yaw + wrap(yaw - p.yaw) * q); if (p.model) { p.model.pose(p, dt, time); p.model.root.position.set(p.x, p.y, p.z); p.model.root.rotation.y = p.yaw; } });
       }
