@@ -24,7 +24,7 @@ const STRANGE = Object.keys(KINDS).filter((k) => !BASE.includes(k));
 /** Works out the colour of the ground and what grows there, once for every metre. */
 function surveyGround(land) {
   const { size, biomes, lands, trodden } = land, strange = STRANGE.filter((k) => land.kinds.includes(k));
-  const half = size / 2, n = size + 1, fires = land.villages.map((v) => [v, v.r > 15 ? 8 : 6]);
+  const half = size / 2, n = size + 1, fires = [...land.villages.map((v) => [v, v.r > 15 ? 8 : 6]), ...land.places.filter((p) => p.hold).map((p) => [p, 8])];
   const colors = new Float32Array(n * n * 3), kinds = new Float32Array(n * n * 8); // for kinds, see GROUNDS in surface.js
   const crag = new Float32Array(n * n); // how much bare cliff there is
   const cover = { grass: new Float32Array(n * n), fern: new Float32Array(n * n), flower: new Float32Array(n * n) };
