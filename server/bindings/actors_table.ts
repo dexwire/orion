@@ -21,4 +21,6 @@ export default __t.row({
   hp: __t.f64(),
   most: __t.f64(),
   at: __t.f64(),
+  page: __t.string(),
+  who: __t.string(),
 });

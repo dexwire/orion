@@ -42,7 +42,7 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
         else if (d.t < d.time) { progress(d.t / d.time); if (d.n.o && Math.random() < dt * 14) effects.trail({ x: d.n.o.x, y: d.n.o.y + 0.3, z: d.n.o.z }, d.n.o.loot ? 'gold' : SHINE[d.n.o.f.sort], 1.3); }
         else {
           doing = null; me.bent = false; progress(0); w.sound('pickup', me);
-          if (f) { if (!nimble() && Math.random() < 0.15) { f.angry = w.id(); f.look = 0; f.shown = 5; toast('It felt your hand in its pocket.'); } else act('pocket', { id: f.id }).then(() => toast('It did not notice a thing.')).catch((e) => toast(e.message)); }
+          if (f) { if (!nimble() && Math.random() < 0.15) { f.angry = w.id(); f.look = 0; f.shown = 5; toast('It felt your hand in its pocket.'); } else act('pocket', { id: f.id, level: f.level }).then(() => toast('It did not notice a thing.')).catch((e) => toast(e.message)); }
           else { const { o } = d.n; asked.add(o.id); view.hide(o.id, true); effects.lift(o, o.loot ? 'gold' : SHINE[o.f.sort]); act(o.loot ? 'loot' : 'gather', o.loot ? { id: o.id, level: zone.levelAt(o.x, o.z, o.y + 0.6) } : { id: o.id, kind: o.kind }).catch((e) => toast(e.message)).finally(() => { asked.delete(o.id); refresh(); }); }
         }
       }

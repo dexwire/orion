@@ -1,5 +1,6 @@
 // Moves a hero. Every number of a pose is a small spring that chases the pose the hero should be in now.
 // That gives weight: moves start gently, overshoot a little and settle, and a blow simply kicks the springs.
+import { farOf } from './far.js';
 import * as THREE from 'three';
 import { DASH, HOP, NOVA, SPIN, ROLL, swingOf } from './shape.js';
 import { DRESSED, SKIN } from './sculpt.js';
@@ -259,10 +260,10 @@ export function createRig(index, color, model) {
     weapon,
     /** Where the weapon hand and the other one are, in the world. */
     hands(out, second = false) { return bones[second ? 'handL' : 'handR'].getWorldPosition(out); },
-    dispose() { root.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.skeleton?.dispose(); if (o.material?.isShaderMaterial) o.material.dispose(); }); },
+    dispose() { this.detail(true); root.traverse((m) => { if (m.userData.far && m.userData.far !== m.geometry) m.userData.far.dispose(); }); root.traverse((o) => { if (o.userData.own) o.geometry?.dispose(); o.skeleton?.dispose(); if (o.material?.isShaderMaterial) o.material.dispose(); }); },
     /** Draws fewer details from far away. */
     detail(close) {
-      if (skin) skin.castShadow = close;
+      root.traverse((m) => { if (!m.isMesh || !m.geometry.index || m.material.isShaderMaterial || m.isInstancedMesh) return; const d = m.userData; d.near ??= m.geometry; m.geometry = close ? d.near : (d.far ??= farOf(d.near)); });
       for (const part of small) part.visible = close;
     },
     /** wearing: slot -> item id, see cosmetics.js. */

@@ -56,12 +56,19 @@ It is plain JavaScript without a build step. `npm start` and open http://127.0.0
 | `src/art`, `src/view` | Models, textures and light, and drawing a place |
 | `src/play` | Moving, fighting, foes, camera, controls and sound |
 | `src/ui` | Everything that is shown over the picture |
-| `src/net` | `logic.js` has the rules of the shared worlds. `local.js` runs them in the page, `cloud.js` asks the database |
+| `src/net` | `logic.js` has the rules of the shared worlds. `local.js` runs them in the page for someone alone, `cloud.js` asks the database for what lasts, `live.js` and `lines.js` join the browsers of those who play together |
 | `server` | The SpacetimeDB database around `logic.js` |
 
 `src/art/bodies` is made by `npm run bake` from the models in `src/art`.
 
 ## The shared worlds
+
+The database keeps what lasts: names, friends, heroes, worlds, and who is in which. Everything that happens many times a second (moving, blows, foes) goes straight from browser to browser over WebRTC and never touches it, so the free plan is enough.
+
+- Whoever has been in a world the longest keeps it: their browser settles blows and foes for everyone there. If they leave, the next one goes on.
+- Foes are worked out by someone close to them. Players who are far apart each have their own, and hardly hear of the others'.
+- There is no relay. Some networks let no direct line through. Then a player is told so, plays in a copy of the world, and the game keeps trying. XP and gear count all the same.
+- Browsers that are joined can see each other's internet address, as with any direct line. The letters that say how to reach a browser can only be read by the one they are for.
 
 They need a [SpacetimeDB](https://spacetimedb.com) database, published once from your own login:
 
@@ -77,7 +84,7 @@ If the name is taken, choose another and put it in `src/net/config.js`. Publish 
 
 To try it on one computer: `spacetime start`, publish with `--server local`, and open `http://127.0.0.1:8080/?host=http://127.0.0.1:3000`.
 
-Recovery codes are kept only as a hash and nobody can read them. Player names, heroes, worlds and who is friends with whom can be read by anyone who looks at the database directly. Moving and aiming are worked out in each player's browser, so this is made for playing with friends, not against cheaters.
+Recovery codes are kept only as a hash and nobody can read them. Player names, heroes, worlds and who is friends with whom can be read by anyone who looks at the database directly. Moving, aiming and which foes fell are worked out in each player's browser, so this is made for playing with friends, not against cheaters.
 
 ## Credits
 

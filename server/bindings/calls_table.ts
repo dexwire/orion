@@ -12,13 +12,10 @@ import {
 
 export default __t.row({
   id: __t.string().primaryKey(),
-  zone: __t.string(),
-  kind: __t.string(),
-  level: __t.f64(),
-  hp: __t.f64(),
-  most: __t.f64(),
-  keeper: __t.string(),
-  state: __t.string(),
-  dead: __t.f64(),
-  hitters: __t.string(),
+  who: __t.identity(),
+  page: __t.string(),
+  from: __t.string(),
+  back: __t.string(),
+  data: __t.string(),
+  at: __t.f64(),
 });
