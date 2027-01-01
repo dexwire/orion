@@ -135,6 +135,32 @@ function folk(hips, shoulder, out) {
 }
 export const FOLK_POSES = { 0: folk(0.62, 1.05, 0.3), 1: folk(0.7, 1.2, 0.42), 2: folk(0.48, 0.86, 0.3), 3: folk(0.4, 0.72, 0.29) };
 
+// ---- Abilities, see ACTS in manner.js. Of each, how it is wound up (0) and how it goes off (1).
+const open = pose(blinxReady, { two: 0, roll: 0, yaw: -0.4, hy: 0, cy: 0, ny: 0 });
+const two = (name, before, after) => ({ [`${name}0`]: pose(open, before), [`${name}1`]: pose(open, after) });
+/** Both hands alike, x metres from the middle. */
+const both = (x, y, z, rest = {}) => ({ x, y, z, lx: -x, ly: y, lz: z, ...rest });
+export const ACT_POSES = {
+  ...two('cast', { x: 0.34, y: 0.8, z: 0.02, pitch: 0.6, lx: -0.24, ly: 0.98, lz: 0.02, dip: 0.1, sz: 0.06, hy: 0.25, cy: 0.5, cp: 0.05, ny: -0.5, rz: 0.14, fz: -0.1 }, { x: 0.38, y: 0.82, z: 0.14, pitch: 0.5, lx: -0.03, ly: 1.12, lz: -0.68, dip: 0.12, sz: -0.12, hy: -0.3, cy: -0.55, cp: -0.14, ny: 0.55, rz: 0.24, fz: -0.3 }),
+  ...two('aim', { x: 0.1, y: 1.12, z: -0.5, pitch: 0.06, yaw: 0, lx: -0.08, ly: 1.12, lz: -0.14, hy: 0.35, cy: 0.5, ny: -0.75, dip: 0.08, rz: -0.18, fz: 0.18 }, { x: 0.1, y: 1.2, z: -0.4, pitch: 0.42, yaw: 0, lx: -0.36, ly: 1.1, lz: 0.16, hy: 0.35, cy: 0.62, ny: -0.8, cp: 0.1, sz: 0.08, dip: 0.06, rz: -0.16, fz: 0.22 }),
+  ...two('sweep', { x: 0.36, y: 0.8, z: 0.04, lx: 0.16, ly: 1.02, lz: -0.3, dip: 0.14, hy: -0.35, cy: -0.65, cp: -0.08, ny: 0.6, rz: 0.14, fz: -0.16 }, { x: 0.4, y: 0.84, z: 0.1, lx: -0.62, ly: 1.1, lz: -0.28, dip: 0.1, sz: -0.1, hy: 0.35, cy: 0.5, cp: -0.06, ny: -0.35, rz: 0.2, fz: -0.28 }),
+  ...two('breathe', both(0.42, 0.92, 0.12, { pitch: 0.2, dip: 0.02, sz: 0.1, cp: 0.34, np: 0.25, rz: 0.1, fz: -0.16 }), both(0.46, 0.74, 0.24, { pitch: -0.2, dip: 0.16, sz: -0.16, cp: -0.44, np: 0.5, rz: 0.22, fz: -0.34 })),
+  ...two('burst', { x: 0.02, y: 1.0, z: -0.34, pitch: 1.3, yaw: 0.9, lx: -0.04, ly: 1.06, lz: -0.38, dip: 0.24, cp: -0.34, np: -0.1, rx: 0.06, fx: -0.06 }, both(0.64, 1.28, -0.06, { pitch: 1.0, yaw: -0.9, dip: -0.02, cp: 0.24, np: 0.22, rx: 0.12, fx: -0.12, rz: 0.04, fz: -0.04 })),
+  ...two('roar', both(0.2, 0.86, -0.26, { pitch: 0.9, dip: 0.24, cp: -0.42, np: -0.15, rx: 0.08, fx: -0.08 }), both(0.56, 0.82, 0.16, { pitch: 0.1, yaw: -0.8, dip: 0.14, sz: -0.08, cp: 0.16, np: 0.42, rx: 0.14, fx: -0.14, rz: 0.1, fz: -0.16 })),
+  ...two('raise', both(0.26, 0.56, -0.34, { pitch: 0.3, dip: 0.22, cp: -0.34, np: 0.1, rx: 0.06, fx: -0.06 }), both(0.36, 1.62, -0.2, { pitch: 1.5, yaw: 0, dip: -0.06, cp: 0.2, np: 0.32, rx: 0.06, fx: -0.06, fz: -0.08 })),
+  ...two('plant', { x: 0.36, y: 0.82, z: 0.02, lx: -0.28, ly: 1.24, lz: -0.2, dip: 0.14, cp: 0.05, rz: 0.1, fz: -0.16 }, { x: 0.42, y: 0.66, z: 0.06, pitch: 0.5, lx: -0.1, ly: 0.2, lz: -0.46, dip: 0.34, sz: -0.06, cp: -0.62, np: 0.45, cy: -0.25, rz: 0.3, fz: -0.26 }),
+  ...two('bless', { x: 0.1, y: 1.0, z: -0.26, pitch: 1.5, yaw: 0.2, lx: -0.06, ly: 1.02, lz: -0.28, dip: 0.08, cp: -0.14, np: -0.18 }, both(0.44, 1.14, -0.42, { pitch: 1.35, yaw: -0.4, dip: 0, cp: 0.1, np: 0.14, fz: -0.12 })),
+  ...two('mend', { x: 0.34, y: 0.72, z: -0.04, lx: -0.34, ly: 0.84, lz: -0.28, dip: 0.04 }, { x: 0.36, y: 0.7, z: 0.0, lx: 0.02, ly: 1.04, lz: -0.25, dip: 0.08, cp: -0.1, np: -0.2, cy: -0.12 }),
+  ...two('flex', both(0.24, 0.66, -0.26, { pitch: 0.4, dip: 0.2, cp: -0.3, np: -0.1, rx: 0.08, fx: -0.08 }), both(0.5, 1.3, -0.1, { pitch: 1.5, yaw: 0.3, dip: 0.08, cp: 0.18, np: 0.16, rx: 0.12, fx: -0.12 })),
+  ...two('ward', both(0.34, 0.86, -0.1, { pitch: 0.8, dip: 0.08 }), { x: 0.14, y: 1.12, z: -0.38, pitch: 1.5, yaw: 0.6, lx: -0.14, ly: 1.18, lz: -0.4, dip: 0.2, sz: 0.04, cp: -0.16, np: -0.05, rx: 0.1, fx: -0.1, rz: 0.12, fz: -0.16 }),
+  ...two('rally', { x: 0.34, y: 0.78, z: -0.02, pitch: 0.6, lx: -0.3, ly: 0.8, lz: -0.2, dip: 0.14, cy: -0.3, cp: -0.1 }, { x: 0.2, y: 1.72, z: -0.14, pitch: 1.55, yaw: 0, lx: -0.5, ly: 1.0, lz: -0.2, dip: -0.05, cy: 0.15, cp: 0.16, np: 0.25, rz: 0.1, fz: -0.16 }),
+  ...two('point', { x: 0.34, y: 0.74, z: -0.02, lx: -0.28, ly: 1.16, lz: -0.14, cy: 0.25, ny: -0.25, dip: 0.04 }, { x: 0.35, y: 0.74, z: 0.02, lx: -0.1, ly: 1.24, lz: -0.66, cy: -0.3, hy: -0.15, ny: 0.3, cp: -0.06, np: 0.05, dip: 0.05, sz: -0.06, fz: -0.16, rz: 0.1 }),
+  ...two('pull', { x: 0.34, y: 0.82, z: 0.04, lx: -0.06, ly: 1.1, lz: -0.68, dip: 0.1, sz: -0.12, hy: -0.25, cy: -0.5, cp: -0.14, ny: 0.5, rz: 0.2, fz: -0.28 }, { x: 0.3, y: 0.86, z: -0.12, lx: -0.34, ly: 0.9, lz: 0.16, dip: 0.22, sz: 0.14, hy: 0.3, cy: 0.6, cp: 0.16, ny: -0.55, rz: 0.16, fz: -0.3 }),
+  ...two('hide', { x: 0.3, y: 0.8, z: -0.06, lx: -0.44, ly: 1.1, lz: -0.1, dip: 0.08, cp: 0.04 }, { x: 0.28, y: 0.62, z: -0.02, pitch: -0.3, lx: 0.08, ly: 1.16, lz: -0.34, dip: 0.3, cy: -0.4, cp: -0.42, np: 0.25, ny: 0.3, rz: 0.16, fz: -0.16 }),
+  ...two('spring', both(0.36, 0.72, 0.26, { pitch: -0.2, dip: 0.3, sz: -0.04, cp: -0.48, np: 0.5, rz: 0.14, fz: -0.14 }), {}),
+  toss0: GIMPERS.windThrow, toss1: GIMPERS.throw, slam0: SLEDGE.call, slam1: SLEDGE.storm,
+};
+
 // ---- Weapons that none of the four carry. All on the body of Blinx.
 const bare = { two: 0, roll: 0 }, easy = pose(blinx, { ...bare, x: 0.31, y: 0.66, z: -0.05, pitch: 0, yaw: 0.2, lx: -0.31, ly: 0.66, lz: -0.05 });
 const guard = pose(blinxReady, { ...bare, x: 0.17, y: 0.98, z: -0.34, pitch: 0.3, yaw: 0.3, lx: -0.13, ly: 1.04, lz: -0.42 });

@@ -301,7 +301,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
   function ping(a, b) {
     const { pings } = game.place; if (!chart || a < 0 || b < 0 || a > 1 || b > 1) return; const mine = pings.mine && pings.list().find((p) => p.mine);
     if (mine && mine.cave === chart.cave) { const [pa, pb] = chart.part(mine.x, mine.z); if (Math.hypot(pa - a, pb - 0.012 - b) < 0.03) { pings.clear(); audio.ui('close'); return; } }
-    const at = pings.spot(...chart.spot(a, b), chart.cave); if (!at) { audio.ui('poor'); return; } pings.set(at); audio.ui('accept');
+    const at = pings.spot(...chart.spot(a, b), chart.cave); if (!at) { audio.ui('poor'); return; } pings.set(at); audio.ui('ping');
   }
   /** The map: a finger on the pad walks, dragging the map looks round, the wheel comes closer. */
   function wireMap() {

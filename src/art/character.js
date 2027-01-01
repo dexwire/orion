@@ -6,7 +6,7 @@ import { OUTFITS, clothOf } from './clothes.js';
 import { armOf } from './arms.js';
 import { modelOf } from './heroes.js';
 import { Kit, ball, limb, plume, ring } from './kit.js';
-import { ARM_POSES, POSES } from './poses.js';
+import { ACT_POSES, ARM_POSES, POSES } from './poses.js';
 import { ELEMENTS } from '../rules/moves.js';
 import { createRig } from './rig.js';
 import { growthOf } from '../rules/hero.js';
@@ -121,6 +121,7 @@ function fitted(pose, from, to, twoHands) {
   if (!twoHands) out.two = 0;
   return out;
 }
+const ALL = { ...ACT_POSES, fly: POSES[1].fly };
 function posesFor(body, weapon) {
   const to = measure(body), poses = {};
   const take = (hero, names, set = POSES[hero]) => {
@@ -128,7 +129,7 @@ function posesFor(body, weapon) {
     for (const name of names) { const pose = set[name]; poses[name] = name === 'swings' ? pose.map((s) => ({ ...s, windup: fit(s.windup), middle: fit(s.middle), end: fit(s.end) })) : fit(pose); }
   };
   const [whose, own] = ARM_POSES[weapon]; take(whose, ['idle', 'ready', 'run', 'air', 'swings'], own);
-  take(0, ['dash', 'spin']); take(1, ['fly', 'call', 'storm']); take(2, ['windThrow', 'throw']); take(3, ['block']);
+  take(0, ['dash', 'spin']); take(1, ['fly', 'slam0', 'slam1'], ALL); take(2, ['toss0', 'toss1'], ALL); take(3, ['block']); take(0, Object.keys(ACT_POSES).filter((n) => !/^(slam|toss)/.test(n)), ALL);
   return poses;
 }
 

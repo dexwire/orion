@@ -18,6 +18,7 @@ const ease = (from, to, dt, rate) => from + (to - from) * (1 - Math.exp(-rate * 
 const hill = (t) => Math.sin(Math.PI * clamp(t, 0, 1));
 
 const FLIP = 0.45; // seconds
+const GENTLE = new Set(['bless', 'mend', 'point', 'hide', 'rally', 'flex']), LOUD = new Set(['raise', 'burst', 'slam', 'roar', 'rally', 'flex']); // abilities without a jolt, and those for which hats and tails fly up
 const FIGHT = 2.6; // seconds a hero stays on guard after a fight
 
 /** The turn that takes one direction (and the way its joint bends) to another. */
@@ -397,20 +398,16 @@ export function createRig(index, color, model) {
         }
         for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], planted * (f.grounded ? 1 : 0.6));
       }
-      // Casting: drawn back for as long as it is held, then let go. f.act: 'throw' or 'call'. f.actTime: seconds since it began. f.actOut: seconds since it was let go, below 0 before.
-      const throwing = f.act === 'throw', calling = f.act === 'call';
-      if (throwing) {
-        const feet = goal.slice(N.rx);
-        goal.set(f.actOut < 0 ? poses.windThrow : poses.throw);
-        strength = f.actOut < 0 ? 26 : 55; bounce = f.actOut < 0 ? 1 : 0.7; fight = FIGHT;
-        for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], f.grounded ? planted : 0.3);
-      }
-      if (calling) {
-        const feet = goal.slice(N.rx), down = f.actOut >= 0;
-        goal.set(down ? poses.storm : poses.call);
-        strength = down ? 60 : 24; bounce = down ? 0.65 : 0.9; fight = FIGHT;
-        const still = f.grounded ? planted : 0.3;
-        for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], still);
+      // An ability: wound up for as long as it is held, then let go. f.act: one of ACTS in manner.js. f.actTime: seconds since it began. f.actOut: seconds since it was let go, below 0 before.
+      const acting = f.act === 'strike' ? (f.actOut < 0 ? poses.swings[2]?.windup : null) : f.act === 'spring' && f.actOut >= 0 ? null : poses[`${f.act}${f.actOut < 0 ? 0 : 1}`], low1 = f.act === 'plant' || f.act === 'hide';
+      if (f.act && acting) {
+        const feet = goal.slice(N.rx), out = f.actOut >= 0, hard = out && !GENTLE.has(f.act);
+        goal.set(acting);
+        if (!f.grounded && goal[N.dip] > 0.1) goal[N.dip] = 0.1;
+        strength = out ? (hard ? 58 : 34) : 30; bounce = out ? (hard ? 0.68 : 0.85) : 0.95; fight = FIGHT;
+        if (f.act === 'roar' && out) { const shake = Math.exp(-f.actOut * 4); goal[N.ny] += Math.sin(f.actOut * 60) * 0.12 * shake; goal[N.ly] += Math.sin(f.actOut * 70) * 0.03 * shake; goal[N.y] -= Math.sin(f.actOut * 70) * 0.03 * shake; }
+        const share = f.grounded ? (low1 ? Math.max(planted, 0.5) : planted) : 0.3;
+        for (let i = 0; i < 6; i++) goal[N.rx + i] = mix(feet[i], goal[N.rx + i], share);
       }
       const whirling = f.spin > 0 && poses.spin;
       if (whirling) {
@@ -458,7 +455,7 @@ export function createRig(index, color, model) {
         level = ease(level, smooth((9 - f.vy) / 10), dt, 6);
         bank = ease(bank, clamp(motion.turn / 2.8, -1, 1) * 0.5 * fly, dt, 5);
         // Lies flat in the air like a bird, and straightens up to swing the hammer.
-        middle.rotation.x = -fly * (0.55 + level * 0.6) * (calling ? 0.3 : attacking ? 0.55 : 1);
+        middle.rotation.x = -fly * (0.55 + level * 0.6) * (f.act ? 0.3 : attacking ? 0.55 : 1);
         middle.rotation.z = bank;
       }
       if (f.down > 0) {
@@ -495,7 +492,7 @@ export function createRig(index, color, model) {
       const cos = Math.cos(sway * relaxed), sin = Math.sin(sway * relaxed);
       const drop = hipsY - clay.bones.hips.at[1]; // the hands go up and down with the hips
       hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8);
-      const loosely = stride * relaxed * (1 - onGuard * 0.55) * (1 - low * 0.4) * (1 - Math.max(talk, fly, air, f.riding === true || f.stun > 0 ? 1 : 0)) * (throwing || calling ? 0 : 1);
+      const loosely = stride * relaxed * (1 - onGuard * 0.55) * (1 - low * 0.4) * (1 - Math.max(talk, fly, air, f.riding === true || f.stun > 0 ? 1 : 0)) * (f.act ? 0 : 1);
       from.copy(shoulders[0]).applyQuaternion(chestTurn).add(chestAt);
       swingArm(0, hand, loosely * (1 - clamp(v('two'), 0, 1)), cycle, run, reach, sway);
       if (curl) hand.lerp(grip.set(0.16, centre, -0.2), curl);
@@ -580,7 +577,7 @@ export function createRig(index, color, model) {
         const up = Math.cos(beat);
         const falling = Math.sin(beat); // the tips trail behind the stroke
         // A plain jump half opens them, for balance. So does a heavy swing.
-        const hop = Math.max(air * (1 - fly), calling || (attacking && f.combo === 2) ? 0.8 : attacking ? 0.3 : 0);
+        const hop = Math.max(air * (1 - fly), LOUD.has(f.act) || (attacking && f.combo === 2) ? 0.8 : attacking ? 0.3 : 0);
         for (const { arm, tip } of wings) {
           const to = [0.12 * (1 - air), -0.55 + hop * 0.35 + fly * (0.38 - up * depth), -0.92 - breathe * 0.02 + hop * (0.75 + Math.sin(time * 9) * 0.12) + fly * 1.2];
           const k = 1 - Math.exp(-(fly > 0.3 ? 40 : 12) * dt);
@@ -611,7 +608,7 @@ export function createRig(index, color, model) {
       if (bolts) {
         // Crackles now and then, and all the time while fighting.
         const tick = Math.floor(time * 16);
-        const on = attacking || calling || flip > 0 || tick % 23 < 7;
+        const on = attacking || LOUD.has(f.act) || flip > 0 || tick % 23 < 7;
         bolts.forEach((bolt, i) => { bolt.visible = on && tick % bolts.length === i; });
       }
     },
