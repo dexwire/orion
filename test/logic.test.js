@@ -11,7 +11,9 @@ import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
 import { OPEN } from '../src/rules/open.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { ITEMS, UNDYED, findOf } from '../src/rules/goods.js';
-import { canLearn, derive, fitting, growthOf, learn, newHero, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
+import { FOE_IDS, TOP, foeById } from '../src/rules/foes.js';
+import { WAYS, healthOf, learnsFrom, loadoutOf, slotsAt, suits, wayOf, xpOf } from '../src/rules/loadout.js';
+import { canLearn, derive, fitting, growthOf, learn, newHero, levelOf, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
 const CODE = 'ABCD-EFGH-JKMN';
 /** A server with some people on it. */
@@ -64,7 +66,7 @@ test('a foe that falls gives XP to everyone who fought it, once', () => {
   const id = `${world}/land/p1.0`, foe = db.foes.get(id); assert.equal(foe.keeper, a.account); assert.equal(foe.level, 4); assert.ok(foe.hp > 46);
   b.go('steer', { list: [['p1.0', '[9,9,9]']] }); assert.equal(db.foes.get(id).state, '[1,0,1]');
   b.go('hit', { list: [['p1.0', 10]] }); a.go('hit', { list: [['p1.0', 3000]] }); a.go('hit', { list: [['p1.0', 3000]] });
-  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 5); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
+  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 6); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
   a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.ok(db.foes.get(id).dead > 0, 'it stays down for a while');
   clock.now += 6 * 60e3; for (const p of [a, b]) p.go('move', { s: '[0,0,0,0]', hp: 100, most: 100 });
   b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.equal(db.foes.get(id).dead, 0); assert.equal(db.foes.get(id).keeper, b.account);
@@ -188,4 +190,31 @@ test('bare fists are slow, and learning to fight with them makes them fast', () 
 test('whoever walks or runs swings the hand farther than the elbow, and one foot is always down while walking', () => {
   for (const run of [0, 1]) { const arms = [], legs = []; for (let i = 0; i < 60; i++) { const a = armAt({}, i / 60, run, 1); const e = [Math.sin(a.arm), Math.cos(a.arm)]; arms.push([e, [e[0] + Math.sin(a.arm + a.elbow), e[1] + Math.cos(a.arm + a.elbow)]]); legs.push([0, 0.5].map((k) => legAt({}, i / 60 + k, run, 1).load)); }
     const span = (k) => Math.max(...arms.flatMap((a) => arms.map((b) => Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1])))); assert.ok(span(1) > span(0) * 1.5); if (!run) assert.ok(legs.every(([a, b]) => Math.max(a, b) > 0.95)); }
+});
+
+test('foes buy abilities from the tree like heroes, and their level is what those cost', () => {
+  const used = new Set();
+  for (const kind of FOE_IDS) for (let way = 0; way < WAYS; way++) {
+    let before = [];
+    for (let level = 1; level <= TOP; level++) {
+      const k = loadoutOf(kind, level, way); assert.equal(k.level, level, `${kind} ${way} ${level}`); assert.equal(levelOf({ owned: k.owned }), level);
+      assert.deepEqual(k.owned.slice(0, before.length), before, 'it only ever learns more'); before = k.owned;
+      assert.ok(k.moves.length <= slotsAt(level, true)); if (level > 3) assert.ok(k.moves.length, `${kind} ${way} ${level}`);
+      for (const [move, damage, wait, rest, reach, more] of k.moves) { assert.ok(k.owned.includes(more.id)); assert.ok(wait >= 0.65 && rest > 0 && reach > 0 && damage >= 0 && more.cool > 0, more.id); assert.ok(['cone', 'line', 'boon', 'mend', ...foeMoves].includes(move)); if (move === 'call') assert.ok(foeById(more.kind)); used.add(more.id); }
+    }
+    const pupil = { owned: [], xp: 1e9 }; for (const id of before) { assert.ok(canLearn(pupil, ABILITIES.get(id)), `a hero could buy it too: ${id}`); pupil.owned.push(id); }
+    assert.ok(loadoutOf(kind, TOP, way).moves.length > loadoutOf(kind, 5, way).moves.length, kind);
+  }
+  assert.ok(used.size > 150, `${used.size} abilities`);
+  for (const a of ABILITIES.values()) { const m = MOVES.get(a.id); if (m.mount || m.form || m.revive || m.brew || ['home', 'again', 'wall', 'trap'].includes(m.do)) assert.ok(!suits(a.id), `${a.id} makes no sense for a foe`); } assert.equal(wayOf('p3.1'), wayOf('p3.1')); assert.ok(healthOf('brute', 9) > healthOf('brute', 8));
+});
+const foeMoves = ['bite', 'slam', 'shoot', 'charge', 'leap', 'pool', 'call', 'ring'];
+
+test('XP goes by how a foe compares with who beats it', () => {
+  assert.deepEqual([-9, -4, -3, -1, 0, 1, 2, 4, 9].map((d) => learnsFrom(10, 10 + d)), [0, 0, 0.25, 0.75, 1, 1, 1.3, 2, 2]); assert.equal(learnsFrom(40, TOP), 1, 'nobody runs out of foes to learn from');
+  assert.ok(xpOf('denlair', 5) > xpOf('rockgiant', 5) && xpOf('rockgiant', 5) > xpOf('raider', 5));
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
+  const row = db.heroes.get(a.hero), path = ABILITIES.get('mag.fire.spark').path; db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), owned: path.abilities.map((q) => q.id) }) }); const level = levelOf(heroOf(db, a)); assert.equal(level, 5);
+  const beat = (n, id, lv) => { const was = heroOf(db, a).xp; for (let i = 0; i < n; i++) { a.go('claim', { list: [{ id: `${id}${i}.0${id === 'c' ? '+1' : ''}`, kind: 'raider', level: lv }] }); a.go('hit', { list: [[`${id}${i}.0${id === 'c' ? '+1' : ''}`, 4000]] }); } return heroOf(db, a).xp - was; };
+  assert.equal(beat(20, 'a', 1), 0, 'nothing from those far below'); const same = beat(20, 'b', 5), above = beat(20, 'd', 8); assert.ok(Math.abs(same - 20 * xpOf('raider', 5)) <= 1, `${same}`); assert.ok(above > same * 1.5); assert.equal(beat(5, 'c', 5), 0, 'nor from those who were called to help');
 });

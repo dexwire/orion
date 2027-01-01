@@ -9,7 +9,8 @@ import { BAG, JOBS, SLOTS, jobsOf, canLearn, derive, fitting, learn, levelOf, ne
 import { LOOKS, STACK, findOf, give, itemById } from '../rules/goods.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
-import { TOP, denOf, foeById, healthOf, livesIn, xpOf } from '../rules/foes.js';
+import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
+import { healthOf, learnsFrom, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
 import { sha256 } from './sha256.js';
@@ -90,7 +91,7 @@ function reward(ctx, account, zone, gain, from) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
   const hero = readHero(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
-  if (gain.foe && s.study) gain.xp = Math.floor(gain.xp * (1 + s.study) + ctx.random());
+  if (gain.foe) { const part = (hero.part ?? 0.5) + gain.xp * (1 + (s.study ?? 0)); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {
@@ -212,7 +213,7 @@ const ACTS = {
         const keeper = was.keeper !== a.id && around.some((o) => o.id === was.keeper);
         if (keeper && !was.dead) continue;
       }
-      const wanted = num(Math.round(w.level), 1, TOP), fresh = !was || was.dead > 0 || (was.hp >= was.most && (was.level !== wanted || was.kind !== w.kind)), level = fresh ? wanted : was.level, most = healthOf(w.kind, level, Math.min(5, around.length || 1));
+      const wanted = num(Math.round(w.level), 1, TOP), fresh = !was || was.dead > 0 || (was.hp >= was.most && (was.level !== wanted || was.kind !== w.kind)), level = fresh ? wanted : was.level, most = healthOf(w.kind, level, Math.min(5, around.length || 1), text(w.id, 24));
       ctx.db.foes.put({ id, zone: a.zone, kind: w.kind, level, hp: fresh ? most : was.hp, most: fresh ? most : was.most, keeper: a.id, state: fresh ? text(w.state, 200) : was.state, dead: 0, hitters: fresh ? '' : was.hitters });
     }
   },
@@ -221,7 +222,7 @@ const ACTS = {
     if (!a || !Array.isArray(list)) return;
     for (const [id, state, hp] of list.slice(0, 60)) {
       const f = ctx.db.foes.get(`${a.zone}/${id}`);
-      if (f && f.keeper === a.id && !f.dead && typeof state === 'string' && state.length < 200) ctx.db.foes.put({ ...f, state, hp: hp === 'full' ? f.most : f.hp, hitters: hp === 'full' ? '' : f.hitters });
+      if (f && f.keeper === a.id && !f.dead && typeof state === 'string' && state.length < 200) ctx.db.foes.put({ ...f, state, hp: hp === 'full' ? f.most : Math.min(f.most, f.hp + Math.round(num(hp ?? 0, 0, f.most * 0.3))), hitters: hp === 'full' ? '' : f.hitters });
     }
   },
   /** Blows that landed: [foe, damage, what else it does to it, from where]. */
@@ -238,11 +239,11 @@ const ACTS = {
       const kind = foeById(f.kind), den = denOf(id), spot = spotOf(f);
       ctx.db.foes.put({ ...f, hp: 0, hitters: '', dead: ctx.now + (kind.boss ? BACK.boss : kind.big ? BACK.big : den ? BACK.cave : BACK.foe) });
       if (kind.boss && den) { const name = `cleared:${den}`; ctx.db.marks.put({ id: `${a.world}/${name}`, world: a.world, name, value: markOf(ctx, a.world, name) + 1 }); }
-      const xp = xpOf(f.kind, f.level);
+      const worth = id.includes('+') ? 0 : xpOf(f.kind, f.level); // those who were called to help teach nothing
       for (const o of here(ctx, a.zone)) {
         const at = spotOf(o);
         if (!hitters.split(',').includes(o.id) && Math.hypot(at.x - spot.x, at.z - spot.z) > REACH) continue;
-        const own = ctx.db.heroes.get(o.hero), luck = own ? derive(readHero(own.data)).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.8 : 0.1) * (1 + luck);
+        const own = ctx.db.heroes.get(o.hero), mind = own && readHero(own.data), xp = mind ? worth * learnsFrom(levelOf(mind), f.level, TOP) : 0, luck = mind ? derive(mind).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.8 : 0.1) * (1 + luck);
         reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), finds: lucky ? [...(kind.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: f.kind, den, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
       }
     }

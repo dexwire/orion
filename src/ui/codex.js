@@ -1,5 +1,8 @@
 // What the codex says about every foe.
-import { FOE_IDS, foeById, healthOf, homesOf, hurtsOf, xpOf } from '../rules/foes.js';
+import { FOE_IDS, foeById, homesOf } from '../rules/foes.js';
+import { WAYS, healthOf, hurtsOf, learnsFrom, loadoutOf, xpOf } from '../rules/loadout.js';
+import { ABILITIES } from '../rules/traits.js';
+import { MOVES } from '../rules/moves.js';
 import { KINDS } from '../world/biomes.js';
 import { mettle } from '../rules/hits.js';
 
@@ -77,19 +80,26 @@ const LORE = {
   tomblair: ['r.Mummy', 'Took his gold, his servants and his temper with him.', 'The ground bursts in five places at once. Look for the gap, then run to him.'],
 };
 const HOMES = { ...Object.fromEntries(Object.entries(KINDS).map(([b, k]) => [b, k.name])), icecave: 'Ice caves', magma: 'Fire caves', goldmine: 'Gold mines', grotto: 'Grottoes', shrooms: 'Mushroom caverns', crystal: 'Crystal caves', crypt: 'Crypts', roots: 'Root hollows', tomb: 'Desert tombs' };
-const metres = (n) => `${Math.round(n)} metre${Math.round(n) === 1 ? '' : 's'}`, EL = { force: 'stone', shadow: 'shadow', poison: 'poison', fire: 'fire', ice: 'ice', gold: 'gold', life: 'roots' };
+const metres = (n) => `${Math.round(n)} metre${Math.round(n) === 1 ? '' : 's'}`, EL = { force: 'stone', shadow: 'shadow', poison: 'poison', fire: 'fire', ice: 'ice', gold: 'gold', life: 'roots', storm: 'lightning', steel: 'steel', rage: 'rage', water: 'water', stone: 'stone', light: 'light', moon: 'moonlight', sound: 'sound', time: 'time', mind: 'dreams', blood: 'blood' };
+const cap = (s) => s[0].toUpperCase() + s.slice(1), pct = (v) => `${Math.round(v * 100)}%`, list = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+const AFTER = { root: 'holds you in place', ice: 'slows you', weak: 'makes blows hurt you more', soft: 'makes your blows weaker', hush: 'keeps you from using abilities', poison: 'poisons you', fire: 'burns you', blood: 'makes you bleed' };
+const after = (fx) => { const l = Object.keys(fx ?? {}).map((k) => AFTER[k]).filter(Boolean); return l.length ? ` It ${list(l)}${fx.root || fx.ice || fx.soft || fx.weak || fx.hush ? ' for a moment' : ''}.` : ''; };
 const ATTACKS = {
   bite: ['Strike', 'k.hurt', (r) => `A blow up close, within ${metres(r)}.`], slam: ['Slam', 'str.might', (r) => `Hits everything within ${metres(r)} of it.`],
   shoot: ['Shot', 'wpn.throwing', (r, m) => `${m.n > 1 ? `${m.n} bolts of ${EL[m.el]}${m.all ? ' in every direction' : ' at once'}` : `A bolt of ${EL[m.el]}`}, up to ${metres(r)}.`], charge: ['Charge', 'quick', (r) => `Runs straight through you, up to ${metres(r)}.`],
   leap: ['Leap', 'dex.mobility', (r) => `Jumps on you from up to ${metres(r)} away.`], pool: ['Eruption', 'elements', (r, m) => `${m.n > 1 ? `${m.n} circles` : 'A circle'} of ${EL[m.el]} on the ground, and it bursts a moment later.`],
   call: ['Call', 'cha.leadership', (r, m) => `Brings ${m.n} ${foeById(m.kind).name.toLowerCase().replace(/man$/, 'men').replace(/y$/, 'ie').replace(/men$/, 'men ').trim()}${/man$/.test(foeById(m.kind).name) ? '' : 's'} to help.`], ring: ['Wave', 'waves', (r) => `A wave runs outwards for ${metres(r)}. Jump over it.`],
+  cone: ['Sweep', 'waves', (r, m) => `${cap(EL[m.el])} bursts out in front of it, up to ${metres(r)}. Step to its side.`], line: ['Line', 'quick', (r, m) => `A line of ${EL[m.el]}, ${metres(r)} long. Step to one side.`],
+  boon: ['Strength', 'str.fury', (r, m) => `For ${Math.round(m.time)} seconds ${m.all ? 'it and its friends near it' : 'it'} ${list([m.guard && `take${m.all ? '' : 's'} ${pct(m.guard)} less damage`, m.might && `deal${m.all ? '' : 's'} ${pct(m.might)} more`, m.speed && `run${m.all ? '' : 's'} faster`, m.quick && `strike${m.all ? '' : 's'} more often`].filter(Boolean))}.`],
+  mend: ['Healing', 'con.regeneration', (r, m) => `When hurt, it heals ${m.all ? 'itself and its friends near it' : 'itself'} by ${pct(m.share)}. Hit it hard before that, or stun it.`],
 };
 export const GROUPS = [['Wild folk', (f) => !f.rock && !f.boss], ['Living stone', (f) => f.rock && !f.boss], ['Lords of the dungeons', (f) => f.boss]].map(([name, is]) => ({ name, list: FOE_IDS.map(foeById).filter(is) }));
 export const TOTAL = FOE_IDS.length;
 export const foeIcon = (id) => LORE[id][0];
-/** Everything the page shows about one foe at a level. */
-export function pageOf(id, level) {
-  const f = foeById(id), [, about, tip] = LORE[id], { wild, caves } = homesOf(id);
-  return { f, about, tip, ...mettle(id), homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level), xp: xpOf(id, level), pace: f.speed < 3 ? 'Slow' : f.speed < 4 ? 'Steady' : f.speed < 5 ? 'Quick' : 'Very quick',
-    attacks: f.moves.map(([move, dmg, wait, , reach, more = {}]) => ({ move, name: ATTACKS[move][0], icon: ATTACKS[move][1], text: ATTACKS[move][2](reach, { el: 'force', ...more }), damage: Math.round(dmg * hurtsOf(level)), wait })) };
+/** Everything the page shows about one foe at a level. way: foes of one kind do not all learn the same. hero: the level of who reads it. */
+export function pageOf(id, level, way = 0, hero = level) {
+  const f = foeById(id), [, about, tip] = LORE[id], { wild, caves } = homesOf(id), knows = loadoutOf(id, level, way % WAYS), speed = f.speed * (1 + knows.pace), born = f.moves.length;
+  return { f, about, tip, ...mettle(id), homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level, 1, way % WAYS), pace: speed < 3 ? 'Slow' : speed < 4 ? 'Steady' : speed < 5 ? 'Quick' : 'Very quick',
+    xp: Math.round(xpOf(id, level) * learnsFrom(hero, level) * 10) / 10, spent: knows.spent, others: knows.others.map((a) => ABILITIES.get(a).name),
+    attacks: [...f.moves, ...knows.moves].map((m, i) => { const [move, dmg, , , reach, more = {}] = m; return { m, born: i < born, name: more.id ? MOVES.get(more.id).name : ATTACKS[move][0], icon: ATTACKS[move][1], path: more.id && ABILITIES.get(more.id).path.name, text: ATTACKS[move][2](reach, { el: 'force', ...more }) + after(more.fx), damage: Math.round(dmg * hurtsOf(id, level, way % WAYS)) }; }) };
 }
