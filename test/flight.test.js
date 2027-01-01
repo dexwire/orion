@@ -15,7 +15,7 @@ test('flying, gliding and dashing into hills', () => {
     const held = way === 'climb' ? 'jump' : way === 'fly' ? 'none' : 'jump', input = { move: { x: 0, y: 1 }, look: { x: 0, y: 0 }, held: (k) => k === held, pressed: (k) => way === 'dash' && k === 'dash' };
     for (let t = 0; t < 240; t++) {
       if (way === 'fly' || way === 'climb') { me.gliding = me.flying = true; me.wind = 100; me.grounded = false; } if (way === 'fly' && t === 0) me.vy = 3; if (way === 'glide') me.wind = 0;
-      me.update(1 / 30, input, yaw); deepest = Math.max(deepest, zone.height(me.x, me.z) - me.y);
+      me.update(1 / 30, input, yaw); deepest = Math.max(deepest, zone.height(me.x, me.z, me.y + 0.5) - me.y);
     }
     runs++; if (Math.hypot(me.x - x, me.z - z) < 1) stuck++; assert.ok(Number.isFinite(me.x + me.y + me.z));
   }

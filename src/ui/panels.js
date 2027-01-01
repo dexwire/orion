@@ -8,7 +8,7 @@ import { OPEN } from '../rules/open.js';
 import { ABILITIES, PATHS, TIER_COSTS } from '../rules/traits.js';
 import { BAG, JOBS, RARE, jobsOf, SLOTS, WINGED, backFor, damageWith, canLearn, canUnlearn, costOf, derive, itemLines, levelOf, missing, ownsLook, priceOf, putOn, sells, sizedLook } from '../rules/hero.js';
 import { PROJECTS } from '../net/logic.js';
-import { TOP, bossOf, foeById, insideOf, livesIn, membersOf } from '../rules/foes.js';
+import { TOP, foeById, membersOf, nameOf } from '../rules/foes.js';
 import { ROLES } from '../play/people.js';
 import { esc } from './hud.js';
 import { icon, moveIcon } from './icons.js';
@@ -92,8 +92,8 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
       return `<header><div class="who"><h2>${own ? 'Your wardrobe' : esc(more.who?.name ?? '')}</h2><p>${own ? '' : ROLES[at.shop]}</p></div>${purse()}${cross()}</header><div class="body"><div class="main-side scroll foes"><p class="lead">${own ? 'Everything you have to wear. It changes only how you look.' : at.shop === 'tailor' ? 'Old shorts are not a look. Try something on.' : 'Hats, scarves, and things for your face. They do nothing at all, beautifully.'}</p>${at.shop === 'tailor' ? clothes : at.shop === 'hatter' ? small : clothes + small}</div><aside class="about" id="about">${about()}</aside></div>${foot([padful() ? 'A' : 'Click', own ? 'Try it on, then wear it' : 'Try it on, then buy it'], [padful() ? 'Right stick' : 'Drag', 'Turn around'], [padful() ? 'B' : 'Esc', 'Back'])}`;
     },
     map() {
-      const z = game.place.zone, me = game.me, list = z.kind === 'land' ? z.dungeons.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)) : [];
-      return `${head()}<div class="body"><div class="chart"><canvas width="1200" height="1200"></canvas><p>${esc(z.kind === 'land' ? game.world.name : z.name)}</p></div>${list.length ? `<aside class="about places scroll"><h4>Dungeons</h4>${list.map((d) => { const done = net.row('marks', `${game.world.id}/cleared:${d.id}`); return `<button type="button" class="place ${done ? 'done' : ''} ${at.goal === d.id ? 'on' : ''}" data-do="goal" data-id="${d.id}" style="--c:${KINDS[d.kind]}"><b>${done ? '✓' : icon(foeIcon(bossOf(d).id))}</b><span>${esc(d.name)}<small>${done ? 'Cleared' : `${Math.round(Math.hypot(d.x - me.x, d.z - me.z))} metres away`}</small></span></button>`; }).join('')}</aside>` : ''}</div>`;
+      const me = game.me, z = game.place.zone, cave = z.under(me), list = z.dungeons.slice().sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      return `${head()}<div class="body"><div class="chart"><canvas width="1200" height="1200"></canvas><p>${esc(cave?.name ?? game.world.name)}</p></div>${list.length ? `<aside class="about places scroll"><h4>Dungeons</h4>${list.map((d) => { const done = net.row('marks', `${game.world.id}/cleared:${d.id}`); return `<button type="button" class="place ${done ? 'done' : ''} ${at.goal === d.id ? 'on' : ''}" data-do="goal" data-id="${d.id}" style="--c:${KINDS[d.kind]}"><b>${done ? '✓' : icon(foeIcon(d.lord))}</b><span>${esc(d.name)}<small>${done ? 'Cleared' : `${Math.round(Math.hypot(d.x - me.x, d.z - me.z))} metres away`}</small></span></button>`; }).join('')}</aside>` : ''}</div>`;
     },
     friends() { return `${head()}<div class="body narrow"><div class="main-side scroll">${friendList()}</div></div>`; },
     worlds() { return `<header><h2>The Worldglass</h2>${cross()}</header><div class="body narrow"><div class="main-side scroll">${worldList(game.world)}</div></div>`; },
@@ -199,16 +199,16 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
   };
   /** The work somebody has: a crier knows what is near, a scout knows one biome, and a warden one dungeon. */
   function jobs(zone, who) {
-    const out = [], best = zone.span[1], add = (j) => { if (!out.some((q) => q.kind === j.kind && q.zone === j.zone)) out.push(j); }, level = (p) => zone.levelAt(p.x, p.z), near = (list) => list.slice().sort((a, b) => Math.hypot(a.x - who.x, a.z - who.z) - Math.hypot(b.x - who.x, b.z - who.z));
-    const hunt = (p, place = way(who, p)) => { const m = membersOf(p)[0], f = foeById(m.kind); add({ kind: m.kind, name: `${f.name} trouble`, text: `Beat 6 of them. They camp ${place}.`, level: level(p) }); };
-    const lord = (d) => { const b = bossOf(d); add({ kind: 'boss', name: who.dungeon ? `Bring down ${b.name.replace(/^The /, 'the ')}` : `Clear ${d.name.replace(/^The /, 'the ')}`, zone: d.id, text: `Bring down ${b.name} in its lair, ${who.dungeon ? 'at the far end of this place' : way(who, d)}.`, level: best }); };
+    const out = [], best = zone.span[1], wild = zone.packs.filter((p) => !p.cave), add = (j) => { if (!out.some((q) => q.kind === j.kind && q.zone === j.zone)) out.push(j); }, level = (p) => zone.levelAt(p.x, p.z), near = (list) => list.slice().sort((a, b) => Math.hypot(a.x - who.x, a.z - who.z) - Math.hypot(b.x - who.x, b.z - who.z));
+    const hunt = (p, place = way(who, p)) => { const m = membersOf(p)[0]; add({ kind: m.kind, name: `${nameOf(m.kind, zone.clan)} trouble`, text: `Beat 6 of them. They camp ${place}.`, level: level(p) }); };
+    const lord = (d) => { const b = foeById(d.lord); add({ kind: 'boss', name: who.dungeon ? `Bring down ${b.name.replace(/^The /, 'the ')}` : `Clear ${d.name.replace(/^The /, 'the ')}`, zone: d.id, text: `Bring down ${b.name} in its lair, ${who.dungeon ? 'at the far end of this place' : way(who, d)}.`, level: best }); };
     if (who.dungeon) {
-      const d = zone.dungeons.find((q) => q.id === who.dungeon), one = foeById(livesIn(insideOf(d))[0]); lord(d); add({ kind: 'any', zone: d.id, name: 'Thin them out', text: 'Beat 10 of anything that moves in there.', level: best }); add({ kind: one.id, name: `${one.name} trouble`, text: `Beat 6 of them. ${d.name} is full of them.`, level: best });
+      const d = zone.dungeons.find((q) => q.id === who.dungeon), one = foeById(d.lives[0]); lord(d); add({ kind: 'any', zone: d.id, name: 'Thin them out', text: 'Beat 10 of anything that moves in there.', level: best }); add({ kind: one.id, name: `${one.name} trouble`, text: `Beat 6 of them. ${d.name} is full of them.`, level: best });
     } else if (who.biome && who.role === 'scout') {
-      const land = near(zone.packs.filter((p) => p.biome === who.biome)), giant = land.find((p) => p.giant), g = giant && foeById(membersOf(giant)[0].kind), cave = near(zone.dungeons.filter((d) => d.biome === who.biome))[0];
+      const land = near(wild.filter((p) => p.biome === who.biome)), giant = land.find((p) => p.giant), g = giant && foeById(membersOf(giant)[0].kind), cave = near(zone.dungeons.filter((d) => d.biome === who.biome))[0];
       for (const p of land) if (!p.giant && out.length < 2) hunt(p); add({ kind: 'wild', zone: who.biome, name: `Safer roads in ${who.land.replace(/^The /, 'the ')}`, text: 'Beat 10 of anything wild that lives there.', level: land[0] ? level(land[0]) : best });
       if (giant) add({ kind: g.id, name: `Bring down ${g.name.replace(/^The /, 'the ').replace(/^Rock/, 'a rock')}`, text: `It was seen ${way(who, giant)}. Take your time with it.`, level: level(giant) + 1 }); if (cave) lord(cave);
-    } else { for (const p of near(zone.packs)) if (!p.giant && out.length < 2) hunt(p); const all = near(zone.dungeons); lord(all.find((d) => !net.row('marks', `${game.world.id}/cleared:${d.id}`)) ?? all[0]); }
+    } else { for (const p of near(wild)) if (!p.giant && out.length < 2) hunt(p); const all = near(zone.dungeons); lord(all.find((d) => !net.row('marks', `${game.world.id}/cleared:${d.id}`)) ?? all[0]); }
     return out;
   }
   const way = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z), names = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east']; return `${Math.round(l / 10) * 10} metres ${names[(Math.round(Math.atan2(b.z - a.z, b.x - a.x) / (Math.PI / 4)) + 8) % 8]} of here`; };

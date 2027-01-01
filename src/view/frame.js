@@ -17,6 +17,13 @@ export const MOODS = {
   canyon: { fog: '#dba67c', near: 38, far: 155, top: '#3f7fb4', middle: '#a4c4c8', low: '#f8c896', sun: '#ffd09a', power: 3.7, fill: 0.65 },
   volcano: { fog: '#96604e', near: 24, far: 120, top: '#4a3c50', middle: '#a0604e', low: '#f0a05c', sun: '#ffae78', power: 2.8, fill: 0.7 },
   desert: { fog: '#ecc890', near: 45, far: 165, top: '#3f86b8', middle: '#9cc8cc', low: '#fbdc9c', sun: '#ffd890', power: 3.7, fill: 0.65 },
+  // And the stranger lands
+  blossom: { fog: '#f0d4d4', near: 34, far: 140, top: '#5a9ac4', middle: '#c4d0e0', low: '#fbd8d4', sun: '#ffe2cc', power: 3.3, fill: 0.75 },
+  autumn: { fog: '#dcb684', near: 24, far: 112, top: '#5f8fa4', middle: '#c8c0a0', low: '#f6c888', sun: '#ffc880', power: 3.6, fill: 0.85 },
+  jungle: { fog: '#8fb48a', near: 14, far: 88, top: '#3f8f9c', middle: '#8cc49c', low: '#d8e8a4', sun: '#fff0b0', power: 3.5, fill: 1.05 },
+  fungal: { fog: '#6f6a9c', near: 10, far: 88, top: '#2f2f62', middle: '#5f62a0', low: '#a88cc0', sun: '#d0c4ff', power: 1.9, fill: 1.0 },
+  shard: { fog: '#a8a0d8', near: 28, far: 128, top: '#3a3a8a', middle: '#8a86cc', low: '#e4c4ec', sun: '#f0e0ff', power: 3.0, fill: 0.85 },
+  gloom: { fog: '#7c868a', near: 8, far: 76, top: '#3f4a58', middle: '#77848c', low: '#a8aca4', sun: '#d8e0e4', power: 1.7, fill: 0.95 },
   // Up on the owls' island, with a view over the whole valley
   sky: { fog: '#c2d9e8', near: 60, far: 185, top: '#2f6fb8', middle: '#8cc4e8', low: '#f4e6cc', sun: '#fff0cc', power: 3.5, fill: 0.75 },
   // Below the ground, the sun stands for a faint light from above.
@@ -90,13 +97,15 @@ function seeThrough(finish) {
 const NEARBY = 28; // metres
 const SMALL = new Set(['mushroom', 'glowshroom', 'bush', 'drybush', 'barrel', 'log', 'bones', 'railing', 'lantern', 'fence', 'torch', 'bouncecap', 'icicle', 'reeds', 'lilypads', 'stump']);
 
-export function createProps(list) {
+export const createProps = (list) => { const work = propsMaker(list); let step; do step = work.next(); while (!step.done); return step.value; };
+/** The same in small steps, for a place that is made while the game runs. */
+export function* propsMaker(list) {
   const models = new Map();
   const totals = new Map();
   const uses = [];
   for (const prop of list) {
     const key = [prop.kind, prop.seed, prop.look, prop.w, prop.d, prop.wide, prop.kind === 'ruin' ? prop.tall : ''].join();
-    if (!models.has(key)) models.set(key, PROPS[prop.kind](prop).geometries(true));
+    if (!models.has(key)) { models.set(key, PROPS[prop.kind](prop).geometries(true)); yield; }
     uses.push({ prop, key });
   }
   const count = (finish) => {
@@ -127,7 +136,9 @@ export function createProps(list) {
   const m = new THREE.Object3D();
   const tint = new THREE.Color();
   const rand = random(88);
+  let placed = 0;
   for (const { prop, key } of uses) {
+    if (++placed % 60 === 0) yield;
     if (!ids.has(key)) ids.set(key, new Map([...models.get(key)].map(([finish, g]) => [finish, meshes.get(finish).addGeometry(g)])));
     m.position.set(prop.x, prop.y, prop.z);
     m.rotation.set(prop.hangs ? Math.PI : prop.tilt ?? 0, prop.yaw, 0, prop.tilt ? 'YXZ' : 'XYZ');
@@ -342,7 +353,8 @@ export function still(group) {
 const COLORS = ['fog', 'top', 'middle', 'low', 'sun'], NUMBERS = ['near', 'far', 'power', 'fill', 'shine'];
 
 /** A scene with sky, sun, haze and weather. moodAt(x, y, z): the share of each mood there, and what falls from the sky. */
-export function createFrame(renderer, { moodAt, first = 'meadow', deep = false }) {
+export function createFrame(renderer, { moodAt, first = 'meadow', deep = false, sky: climate = null }) {
+  const veil = climate && new THREE.Color(climate.tint[0]);
   const scene = new THREE.Scene(), time = { value: 0 }, { sky, uniforms: skyColors } = createSky();
   const setSky = (m) => { skyColors.uTop.value.copy(m.top); skyColors.uMiddle.value.copy(m.middle); skyColors.uLow.value.copy(m.low); };
   // Everything is lit from the sky itself, so metal and eyes have something to reflect.
@@ -371,13 +383,17 @@ export function createFrame(renderer, { moodAt, first = 'meadow', deep = false }
     scene, time, mood, sun, weather, sky,
     /** Sets sky, haze, light and shadows for the camera, which looks at (x, y, z). */
     prepare(camera, { x, y, z }, dt, pixels) {
-      const { share, ...falling } = moodAt(x, y, z);
+      const { share, under = 0, ...falling } = moodAt(x, y, z);
       for (const k of COLORS) goal[k].setRGB(0, 0, 0);
       for (const k of NUMBERS) goal[k] = 0;
       for (const [name, s] of Object.entries(share)) {
         const m = MOODS[name];
         for (const k of COLORS) { goal[k].r += m[k].r * s; goal[k].g += m[k].g * s; goal[k].b += m[k].b * s; }
         for (const k of NUMBERS) goal[k] += m[k] * s;
+      }
+      if (climate) { // the light over this world, which does not reach into its caves
+        const open = 1 - under, by = climate.tint[1] * open; for (const k of COLORS) goal[k].lerp(veil, k === 'sun' ? by * 0.7 : by);
+        goal.power *= mix(1, climate.power, open); goal.fill *= mix(1, climate.fill, open); goal.far *= mix(1, climate.far, open); goal.near *= mix(1, climate.far, open);
       }
       Object.assign(goal, falling);
       const k = started ? 1 - Math.exp(-1.6 * dt) : 1;

@@ -22,7 +22,15 @@ export class Zone {
   /** How far into the wild a spot is, from 0 to 1. */
   deep = () => 0;
   /** Foes near the way in are a match for the weakest hero, and those furthest away for the strongest. */
-  levelAt(x, z) { return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z)); }
+  levelAt(x, z, y) { return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z, y)); }
+  /** The cave that a point is in, if any. In there, everything goes by the cave: floor, walls, roof and what stands around. */
+  within() { return null; }
+  /** The height of the ground, or with y, of the floor of the cave at that height. */
+  height(x, z, y) { return ((y !== undefined && this.within(x, y, z)) || this).ground(x, z); }
+  /** The cave that someone is down in, and not only at its opening. */
+  under({ x, y, z }) { const cave = this.within(x, y + 0.6, z); return cave?.caves.sample(x, z).roofed ? cave : null; }
+  /** Whether rock lies between two, one on the hills and one below them. */
+  apart(a, b) { return Math.abs(a.y - b.y) > 5 && this.within(a.x, a.y + 0.6, a.z) !== this.within(b.x, b.y + 0.6, b.z); }
   #cells = new Map();
 
   /**
@@ -30,7 +38,7 @@ export class Zone {
    * endless: too high to stand on. peak: a pointed roof, this high in the middle. thin: the camera looks past it. off: not there now.
    */
   constructor(parts) {
-    Object.assign(this, { props: [], colliders: [], waters: [], pools: [], packs: [], chests: [], exits: [], folk: [], radius: 1e6 }, parts);
+    Object.assign(this, { props: [], colliders: [], waters: [], pools: [], packs: [], chests: [], folk: [], radius: 1e6 }, parts);
     this.props = this.props.filter((p) => !closed(p.kind)); this.colliders = this.colliders.filter((c) => !closed(c.of)); if (!OPEN.chests) this.chests = [];
     for (const c of this.colliders) this.#list(c);
   }
@@ -53,7 +61,8 @@ export class Zone {
 
   /** The highest thing to stand on below y + step. */
   floor(x, z, y, step = 0.35, r = 0.3) {
-    let best = this.height(x, z);
+    const cave = this.within(x, y, z); if (cave) return cave.floor(x, z, y, step, r);
+    let best = this.ground(x, z);
     for (const c of this.near(x, z)) {
       if (c.endless || c.off) continue;
       const top = topOf(c, x, z);
@@ -64,6 +73,7 @@ export class Zone {
 
   /** The lowest thing overhead. */
   roof(x, z, y, tall) {
+    const cave = this.within(x, y, z); if (cave) return cave.roof(x, z, y, tall);
     let low = this.ceiling?.(x, z) ?? Infinity;
     for (const c of this.near(x, z)) if (!c.off && c.bottom !== undefined && c.bottom >= y + tall * 0.7 && c.bottom < low && edgeOf(c, x, z).dist < 0.15) low = c.bottom;
     return low;
@@ -71,6 +81,7 @@ export class Zone {
 
   /** Moves someone out of walls and obstacles. Returns true if something was in the way. */
   push(p, r, tall, step = 0.35) {
+    if (this.within(p.x, p.y, p.z)?.caves.sample(p.x, p.z).roofed) return this.within(p.x, p.y, p.z).push(p, r, tall, step);
     let hit = false;
     for (let round = 0; round < 3; round++) {
       let moved = false;
@@ -92,8 +103,9 @@ export class Zone {
 
   /** True where a ball touches the ground, a wall or an obstacle. see: for a camera, which looks past thin things. */
   solid(x, y, z, size, see = false) {
+    const cave = this.within(x, y, z), low = (cave ?? this).ground(x, z); if (cave?.caves.sample(x, z).roofed) return cave.solid(x, y, z, size, see);
     if (this.rock?.(x, y, z, size)) return true;
-    if (y - size < this.height(x, z)) return true;
+    if (y - size < low) return true;
     for (const c of this.near(x, z)) if (!c.off && !(see && c.thin) && y - size < topOf(c, x, z) && y + size > (c.bottom ?? -1e9) && edgeOf(c, x, z).dist < size) return true;
     return false;
   }
@@ -109,8 +121,8 @@ export class Zone {
   }
 
   /** In lava. */
-  burns(x, y, z) { return this.pools.some((p) => y < p.y + 0.3 && Math.hypot(x - p.x, z - p.z) < p.r); }
+  burns(x, y, z) { const cave = this.within(x, y, z); return cave ? cave.burns(x, y, z) : this.pools.some((p) => y < p.y + 0.3 && Math.hypot(x - p.x, z - p.z) < p.r); }
 
   /** How deep someone stands in water, in metres. */
-  wet(x, y, z) { for (const w of this.waters) if (y < w.y && Math.hypot(x - w.x, z - w.z) < w.r) return w.y - y; return 0; }
+  wet(x, y, z) { const cave = this.within(x, y, z); if (cave) return cave.wet(x, y, z); for (const w of this.waters) if (y < w.y && Math.hypot(x - w.x, z - w.z) < w.r) return w.y - y; return 0; }
 }

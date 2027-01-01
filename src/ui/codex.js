@@ -1,5 +1,6 @@
 // What the codex says about every foe.
 import { FOE_IDS, foeById, healthOf, homesOf, hurtsOf, xpOf } from '../rules/foes.js';
+import { KINDS } from '../world/biomes.js';
 
 /** [icon, a few words about it, how to deal with it] */
 const LORE = {
@@ -30,6 +31,24 @@ const LORE = {
   perched: ['r.Gargoyle', 'Sat so still for so long that someone built a tower under it.', 'It drops on you from afar. Leave the circle, then hit it while it folds its wings.'],
   ashscale: ['r.Dragonborn', 'Says its grandmother was a dragon. Everyone here says that.', 'Three flames spread out as they fly. Near it there is no gap, far away there is.'],
   boneguard: ['r.Skeleton', 'Died on duty and did not think that was a reason to stop.', 'Quick with a blade, but light. Every good blow throws it back.'],
+  hareblade: ['r.Rabbitfolk', 'Nobody expects the rabbit. That is how it got the sword.', 'It bounds in and out. Strike the moment it lands.'],
+  petalwitch: ['mag.growth', 'Pretty, sweet-smelling, and it will bury you under the roses.', 'Step off the flowers before they open, then run at it.'],
+  leafblade: ['r.Foxfolk', 'You hear the leaves rustle. Then you hear it laugh.', 'It dashes past you. Turn round first, it needs a breath.'],
+  tusker: ['r.Elephantfolk', 'The jungle has paths because this one walks through it.', 'Never stand in front of it. Go round and hit it from the side.'],
+  stalker: ['r.Catfolk', 'It has watched you since the last clearing, and it is no longer curious.', 'It leaps from far off. One step back, and it lands within your reach.'],
+  mossback: ['r.Trollkin', 'Sat down in the wet a hundred years ago. Something is growing on it.', 'Keep off the green puddles. It is strong, but you walk faster.'],
+  capbrute: ['r.Mushroomfolk', 'What happens when nobody picks them.', 'A slow hop, then a slow slam. Strike between the two.'],
+  shardguard: ['mag.sound', 'Cut from one piece, and told to stand there. It is good at that.', 'Four splinters fly in a fan. Close to it you have only the blade to mind.'],
+  nightfang: ['r.Wolffolk', 'The moor is quiet because this one is listening.', 'It comes out of the dark in one leap. Keep your back to a wall.'],
+  gravecaller: ['mag.shadow', 'Knows everyone who is buried here by name, and wakes them one by one.', 'Go for the caller, not for the bones. It is frail.'],
+  oldpetal: ['mag.growth', 'Every spring begins with her. She has opinions on who gets to see it.', 'Five beds of flowers burst at once. Find the gap, then it is your turn.'],
+  oldreaper: ['r.Scarecrow', 'Comes when the harvest is in, and counts what is left standing.', 'Five flames in a fan. Stand close to it, and leave when the scythe goes up.'],
+  oldivory: ['r.Elephantfolk', 'Remembers every traveller. None of them fondly.', 'Get out of its way, let it pass, and jump when the ground shakes.'],
+  oldcap: ['r.Mushroomfolk', 'The first one. All the others are its ideas.', 'It is slow in everything but the jump. Watch for the wide circle.'],
+  oldbarrow: ['r.Skeleton', 'He was buried with his sword, his shield and all of his guards.', 'Lead the bones away from him, and do not let him catch you in a straight line.'],
+  oldhorn: ['r.Goatfolk', 'The avalanche is its voice. What follows is its head.', 'Jump over the cold wave, and step aside from everything else.'],
+  olddune: ['r.Lizardfolk', 'Owns as far as it can see, and it sits on the highest dune.', 'It is fast for its size. Dodge the charge, then stay on its back.'],
+  oldember: ['r.Dragonborn', 'The mountain went out. This one did not.', 'Near it, its fire has gaps too small to use. Keep to the side and strike after the slam.'],
   oldstraw: ['r.Scarecrow', 'Every field had one. This one had every field.', 'The strawmen it calls are quick to burn. Clear them, then jump away from its slam.'],
   oldbark: ['r.Treefolk', 'Older than the road, the gate and the town. It has complaints about all three.', 'Watch for the ring that runs outwards, and jump. It hardly moves, so you can.'],
   oldjaw: ['r.Crocfolk', 'They named the swamp after someone it ate.', 'It charges further than you think. Keep a tree between you and it.'],
@@ -45,9 +64,17 @@ const LORE = {
   goldlair: ['cha.fame', 'Greed, piled up for so long that it stood up by itself.', 'It runs at you. Put yourself where it will miss, then strike its back.'],
   firelair: ['mag.fire', 'Somebody lit it to forge a sword for a king. Nobody put it out.', 'Watch the ground more than the monster. Jump when the fire runs outwards.'],
   cryptlair: ['r.Skeleton', 'He kept the graves in good order. Then he ran out of graves.', 'He calls the dead to help him. Lead them away from him first.'],
+  rimelair: ['mag.ice', 'She asked the winter to stay for one more dance. It has been a long one.', 'Six circles of ice. Keep walking in a curve, and strike while her hands are down.'],
+  drakelair: ['r.Dragonborn', 'Took the throne by sitting on it. Nobody could sit there afterwards.', 'When he goes up, run. When he comes down, he is yours for a moment.'],
+  foremanlair: ['r.Dwarf', 'The shift never ends, because he has the only clock.', 'Rocks come down in five places. Stay near him and there is room between them.'],
+  drownedlair: ['r.Crocfolk', 'The well was deep enough for it once. It has grown.', 'It runs the whole length of the lair. Stand by a wall, and step aside late.'],
+  rotlair: ['r.Treefolk', 'A king of the forest, until something moved in under the bark.', 'Jump over the wave of spores, and clear away the slimes before they pile up.'],
+  oraclelair: ['r.Genie', 'Sees everything that will happen, and enjoys telling you about the last part.', 'Shots fly out on all sides. Go near and slip through between two of them.'],
+  ravenlair: ['r.Ravenfolk', 'Has sung at every funeral since the first. It is only waiting for one more.', 'A wide fan of bolts, then a dive. Use a pillar for one and your feet for the other.'],
+  jackallair: ['r.Wolffolk', 'Weighs every heart that comes in. None has been light enough so far.', 'He charges, then he strikes. Dodge both, and only then answer.'],
   tomblair: ['r.Mummy', 'Took his gold, his servants and his temper with him.', 'The ground bursts in five places at once. Look for the gap, then run to him.'],
 };
-const HOMES = { meadow: 'Meadows', forest: 'Forests', swamp: 'Swamps', snow: 'Snowfields', desert: 'Deserts', canyon: 'Canyons', volcano: 'Ashlands', icecave: 'Ice caves', magma: 'Fire caves', goldmine: 'Gold mines', grotto: 'Grottoes', shrooms: 'Mushroom caverns', crystal: 'Crystal caves', crypt: 'Crypts', tomb: 'Desert tombs' };
+const HOMES = { ...Object.fromEntries(Object.entries(KINDS).map(([b, k]) => [b, k.name])), icecave: 'Ice caves', magma: 'Fire caves', goldmine: 'Gold mines', grotto: 'Grottoes', shrooms: 'Mushroom caverns', crystal: 'Crystal caves', crypt: 'Crypts', tomb: 'Desert tombs' };
 const metres = (n) => `${Math.round(n)} metre${Math.round(n) === 1 ? '' : 's'}`, EL = { force: 'stone', shadow: 'shadow', poison: 'poison', fire: 'fire', ice: 'ice', gold: 'gold', life: 'roots' };
 const ATTACKS = {
   bite: ['Strike', 'k.hurt', (r) => `A blow up close, within ${metres(r)}.`], slam: ['Slam', 'str.might', (r) => `Hits everything within ${metres(r)} of it.`],
@@ -61,6 +88,6 @@ export const foeIcon = (id) => LORE[id][0];
 /** Everything the page shows about one foe at a level. */
 export function pageOf(id, level) {
   const f = foeById(id), [, about, tip] = LORE[id], { wild, caves } = homesOf(id);
-  return { f, about, tip, homes: wild.length > 6 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level), xp: xpOf(id, level), pace: f.speed < 3 ? 'Slow' : f.speed < 4 ? 'Steady' : f.speed < 5 ? 'Quick' : 'Very quick',
+  return { f, about, tip, homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level), xp: xpOf(id, level), pace: f.speed < 3 ? 'Slow' : f.speed < 4 ? 'Steady' : f.speed < 5 ? 'Quick' : 'Very quick',
     attacks: f.moves.map(([move, dmg, wait, , reach, more = {}]) => ({ move, name: ATTACKS[move][0], icon: ATTACKS[move][1], text: ATTACKS[move][2](reach, { el: 'force', ...more }), damage: Math.round(dmg * hurtsOf(level)), wait })) };
 }

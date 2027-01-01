@@ -9,7 +9,7 @@ import { BAG, JOBS, SLOTS, jobsOf, canLearn, derive, fitting, learn, levelOf, ne
 import { LOOKS, STACK, findOf, give, itemById } from '../rules/goods.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
-import { TOP, foeById, healthOf, livesIn, xpOf } from '../rules/foes.js';
+import { TOP, denOf, foeById, healthOf, livesIn, xpOf } from '../rules/foes.js';
 import { sha256 } from './sha256.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
@@ -72,7 +72,7 @@ const cleanLook = (look) => {
   return out;
 };
 /** Whether a foe that fell counts for a job. kind: one sort of foe, 'boss' and 'any' of a dungeon, or 'wild' for all that live in a biome. */
-const counts = (j, gain, zone) => (j.kind === 'boss' ? gain.boss && zone === j.zone : j.kind === 'any' ? zone === j.zone : j.kind === 'wild' ? zone === 'land' && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
+const counts = (j, gain) => (j.kind === 'boss' ? gain.boss && gain.den === j.zone : j.kind === 'any' ? gain.den === j.zone : j.kind === 'wild' ? !gain.den && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
 function reward(ctx, account, zone, gain, from) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
@@ -82,7 +82,7 @@ function reward(ctx, account, zone, gain, from) {
   for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {
     hero.kills++; (hero.slain ??= {})[gain.foe] = (hero.slain[gain.foe] ?? 0) + 1; hero.best = Math.max(hero.best, gain.level);
-    for (const j of jobsOf(hero)) if (j.have < j.need && j.world === actor.world && counts(j, gain, zone.split('/')[1])) j.have++;
+    for (const j of jobsOf(hero)) if (j.have < j.need && j.world === actor.world && counts(j, gain)) j.have++;
   }
   save(ctx, row, hero);
   tell(ctx, zone, from ?? account, { k: 'gain', to: account, xp: gain.xp, gold, finds: gain.finds, at: gain.at });
@@ -155,12 +155,12 @@ const ACTS = {
     for (const zone of ['land', ...Array.from({ length: 24 }, (_, i) => `d${i}`)]) for (const f of ctx.db.foes.where('zone', `${w.id}/${zone}`)) ctx.db.foes.del(f.id);
     ctx.db.worlds.del(w.id);
   },
-  /** Steps into a world, or from one part of it into another. */
+  /** Steps into a world. */
   enter(ctx, { world, zone, hero: id, state }) {
     const account = me(ctx), w = ctx.db.worlds.get(String(world)), { row, hero } = mine(ctx, String(id));
     if (!w) no('That world is gone.');
     if (!friendly(ctx.db, account, w.owner)) no('Only friends can come into this world.');
-    if (!/^(land|d(1?[0-9]|2[0-3]))$/.test(zone)) no('There is no such place.');
+    if (zone !== 'land') no('There is no such place.');
     goHome(ctx, account);
     const s = derive(hero);
     ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: shown(hero), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now });
@@ -187,7 +187,7 @@ const ACTS = {
   claim(ctx, { list }) {
     const a = ctx.db.actors.get(me(ctx));
     if (!a || !Array.isArray(list)) return;
-    const around = here(ctx, a.zone), cave = !a.zone.endsWith('/land');
+    const around = here(ctx, a.zone);
     for (const w of list.slice(0, 40)) {
       const kind = foeById(w?.kind), id = `${a.zone}/${text(w?.id, 24)}`, was = ctx.db.foes.get(id);
       if (!kind) continue;
@@ -196,10 +196,9 @@ const ACTS = {
         const keeper = was.keeper !== a.id && around.some((o) => o.id === was.keeper);
         if (keeper && !was.dead) continue;
       }
-      const wanted = num(Math.round(w.level), 1, TOP), fresh = !was || was.dead > 0 || (was.hp >= was.most && was.level !== wanted), level = fresh ? wanted : was.level, most = healthOf(w.kind, level, Math.min(5, around.length || 1));
+      const wanted = num(Math.round(w.level), 1, TOP), fresh = !was || was.dead > 0 || (was.hp >= was.most && (was.level !== wanted || was.kind !== w.kind)), level = fresh ? wanted : was.level, most = healthOf(w.kind, level, Math.min(5, around.length || 1));
       ctx.db.foes.put({ id, zone: a.zone, kind: w.kind, level, hp: fresh ? most : was.hp, most: fresh ? most : was.most, keeper: a.id, state: fresh ? text(w.state, 200) : was.state, dead: 0, hitters: fresh ? '' : was.hitters });
     }
-    if (cave) sweep(ctx, a.zone);
   },
   steer(ctx, { list }) {
     const a = ctx.db.actors.get(me(ctx));
@@ -220,15 +219,15 @@ const ACTS = {
       const hp = Math.max(0, f.hp - num(damage, 0, 4000)), hitters = f.hitters.split(',').includes(a.id) ? f.hitters : [...f.hitters.split(',').filter(Boolean), a.id].join(',');
       if (more || damage > 0) fx.push([id, more ?? 0, Math.round(num(x, -999, 999) * 10) / 10, Math.round(num(z, -999, 999) * 10) / 10]);
       if (hp > 0) { ctx.db.foes.put({ ...f, hp, hitters }); continue; }
-      const kind = foeById(f.kind), cave = !a.zone.endsWith('/land'), spot = spotOf(f);
-      ctx.db.foes.put({ ...f, hp: 0, hitters: '', dead: ctx.now + (kind.boss ? BACK.boss : kind.big ? BACK.big : cave ? BACK.cave : BACK.foe) });
-      if (kind.boss) { const name = `cleared:${a.zone.split('/')[1]}`; ctx.db.marks.put({ id: `${a.world}/${name}`, world: a.world, name, value: markOf(ctx, a.world, name) + 1 }); }
+      const kind = foeById(f.kind), den = denOf(id), spot = spotOf(f);
+      ctx.db.foes.put({ ...f, hp: 0, hitters: '', dead: ctx.now + (kind.boss ? BACK.boss : kind.big ? BACK.big : den ? BACK.cave : BACK.foe) });
+      if (kind.boss && den) { const name = `cleared:${den}`; ctx.db.marks.put({ id: `${a.world}/${name}`, world: a.world, name, value: markOf(ctx, a.world, name) + 1 }); }
       const xp = xpOf(f.kind, f.level);
       for (const o of here(ctx, a.zone)) {
         const at = spotOf(o);
         if (!hitters.split(',').includes(o.id) && Math.hypot(at.x - spot.x, at.z - spot.z) > REACH) continue;
         const own = ctx.db.heroes.get(o.hero), luck = own ? derive(readHero(own.data)).loot ?? 0 : 0, lucky = ctx.random() < (kind.boss ? 1 : kind.big ? 0.8 : 0.1) * (1 + luck);
-        reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), finds: lucky ? [...(kind.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: f.kind, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
+        reward(ctx, o.id, a.zone, { xp, gold: Math.round((2 + f.level * 1.6) * (0.6 + ctx.random() * 0.8) * (kind.boss ? 12 : kind.big ? 5 : 1)), finds: lucky ? [...(kind.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: f.kind, den, boss: kind.boss, level: f.level, at: [Math.round(spot.x * 10) / 10, Math.round(spot.z * 10) / 10] }, a.id);
       }
     }
     if (fx.length) { sweep(ctx, a.zone); tell(ctx, a.zone, a.id, { k: 'fx', list: fx }); }

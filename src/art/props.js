@@ -23,11 +23,16 @@ const covered = (color, from = 0.6, amount = 0.85) => (p, n, c) => { if (n.y > f
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 
 // Great oak: about 15 m tall. The lowest leaves are over 6 m up, so heroes and cameras pass below.
-function oak({ seed }) {
+/** Leaves in other lands. The rest are green. */
+const LEAVES = {
+  blossom: [['#c8708c', '#ffd0dc'], ['#d88aa4', '#fff0f2'], ['#b85a80', '#f4a8c0'], ['#d89aa0', '#ffe4dc']], autumn: [['#a83a1c', '#f08a34'], ['#b8701c', '#f4c04a'], ['#8f2f20', '#e0602c'], ['#a8862a', '#f0dc6a']],
+  jungle: [['#1f5a2c', '#5fae3c'], ['#2a6a2a', '#86c04a'], ['#1a4f34', '#4f9f5a'], ['#3a6a1f', '#a0c03c']], gloom: [['#3a4038', '#6f7868'], ['#34383c', '#66706f'], ['#42403a', '#78746a'], ['#3a3a44', '#6a6a78']],
+};
+function oak({ seed, look }) {
   const rand = random(seed * 13 + 5);
   const kit = new Kit();
   const BARK = '#5a4331', BARK_LIGHT = '#8a6c4c';
-  const [low, high] = [['#35592a', '#7f9f3f'], ['#3f6330', '#94ad48'], ['#46602a', '#a8a840'], ['#2f5531', '#6f9a48']][seed];
+  const [low, high] = [['#35592a', '#7f9f3f'], ['#3f6330', '#94ad48'], ['#46602a', '#a8a840'], ['#2f5531', '#6f9a48']].map((c, i) => LEAVES[look]?.[i] ?? c)[seed];
   const bark = (p, n, c) => {
     const ridge = Math.sin(Math.atan2(p.z, p.x) * 11 + noise(p.x * 2 + 9, p.y * 0.8 + 9, p.z * 2 + 9) * 5);
     c.multiplyScalar(0.82 + ridge * 0.16);
@@ -61,10 +66,10 @@ function oak({ seed }) {
   return kit;
 }
 
-function tree({ seed }) {
+function tree({ seed, look }) {
   const rand = random(seed * 7 + 90);
   const kit = new Kit();
-  const [low, high] = [['#4d7a35', '#a3bf55'], ['#5a8038', '#b5c65a'], ['#a8752c', '#e6b84e'], ['#447339', '#8fb552']][seed];
+  const [low, high] = [['#4d7a35', '#a3bf55'], ['#5a8038', '#b5c65a'], ['#a8752c', '#e6b84e'], ['#447339', '#8fb552']].map((c, i) => LEAVES[look]?.[i] ?? c)[seed];
   kit.add(limb([[0, -0.4, 0], [0.15, 1.5, 0.05], [-0.05, 3.6, 0.1]], [0.36, 0.22, 0.14], 9), '#6b4d36', { skin: 'bark', top: '#8a6a4a' });
   for (let i = 0; i < 7; i++) {
     const a = i * 2.4, d = i ? 1.05 : 0, w = (i ? 1.15 : 1.6) * (0.85 + rand() * 0.3);
@@ -157,10 +162,10 @@ function mushroom({ seed }) {
   return kit;
 }
 
-function bush({ seed }) {
+function bush({ seed, look }) {
   const rand = random(seed + 200);
   const kit = new Kit();
-  const [low, high] = [['#3f6b33', '#8db04c'], ['#4a7434', '#a0b850'], ['#39623a', '#7fa552']][seed];
+  const [low, high] = [['#3f6b33', '#8db04c'], ['#4a7434', '#a0b850'], ['#39623a', '#7fa552']].map((c, i) => LEAVES[look]?.[i] ?? c)[seed];
   if (!DETAILED) for (let i = 0; i < 4; i++) kit.add(boulder(rand() * 50, 1, 0.4), low, { at: [Math.cos(i * 1.7) * 0.5, 0.35 + rand() * 0.2, Math.sin(i * 1.7) * 0.5], scale: [0.65, 0.55, 0.65], top: high, finish: 'stone' });
   else for (let i = 0; i < 4; i++) crown(kit, rand, [Math.cos(i * 1.7) * 0.5, 0.35 + rand() * 0.2, Math.sin(i * 1.7) * 0.5], [0.66, 0.56], low, high, { count: 46, size: 0.72 });
   if (seed !== 1) for (let i = 0; i < 14; i++) kit.add(ball(6, 4), seed ? '#d8455a' : '#f2e6ff', { at: [Math.cos(i * 2.4) * 0.85, 0.45 + rand() * 0.45, Math.sin(i * 2.4) * 0.85], scale: 0.055 });

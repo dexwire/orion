@@ -5,9 +5,7 @@ import { HORSE, SADDLE, createMount } from '../art/mount.js';
 import { loadBodies } from '../art/bodies.js';
 import { createCharacter, loadLook } from '../art/character.js';
 import { createLand } from '../world/land.js';
-import { createDungeon } from '../world/dungeon.js';
 import { createLandView } from '../view/land.js';
-import { createCaveView } from '../view/cave.js';
 import { ELEMENTS, formLook } from '../rules/moves.js';
 import { createCamera } from './camera.js';
 import { createEffects } from './effects.js';
@@ -25,32 +23,28 @@ const pause = () => new Promise((r) => setTimeout(r, 30));
 export function createGame({ canvas, input, audio, net, ui, settings }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.setScissorTest(true);
   const post = createPost(renderer), cam = createCamera(), { camera } = cam; let ratio = 1, place = null, token = 0, time = 0, frames = 0, slow = 0, stop = null;
-  const ready = new Map(); // places that are made already: the land of the world one is in, and the last dungeon. By seed and id: { zone, view }
-  const placeKey = (seed, id) => `${seed}/${id}`, landOf = (seed) => ready.get(placeKey(seed, 'land'))?.zone;
-  const drop = (key) => { ready.get(key)?.view?.dispose(); ready.delete(key); };
-  /** Works out a place. The slow parts come one by one, so that there can be a picture in between. */
-  function* making(seed, id) {
-    const key = placeKey(seed, id); for (const k of [...ready.keys()]) if (!k.startsWith(`${seed}/`) || (id !== 'land' && k !== key && !k.endsWith('/land') && ready.get(k).zone !== place?.zone)) drop(k);
-    if (!landOf(seed)) { ready.set(placeKey(seed, 'land'), { zone: createLand(seed), view: null }); yield; } const land = landOf(seed);
-    let it = ready.get(key); if (!it) { const door = land.dungeons.find((d) => d.id === id); if (!door) throw new Error('There is no such place.'); it = { zone: createDungeon(seed, { ...door, out: land.exits.find((e) => e.to === id)?.out ?? {} }), view: null }; ready.set(key, it); yield; }
-    if (!it.view) { it.view = id === 'land' ? createLandView(renderer, it.zone) : createCaveView(renderer, it.zone); it.own = new Set(it.view.scene.children); yield; }
-    if (it.zone.gate) { it.zone.gate.wall.off = false; } it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
+  const ready = new Map(); // the land of the world one is in, by its seed: { zone, view }
+  const drop = (seed) => { ready.get(seed)?.view?.dispose(); ready.delete(seed); };
+  /** Works out a world. The slow parts come one by one, so that there can be a picture in between. */
+  function* making(seed) {
+    for (const k of [...ready.keys()]) if (k !== seed) drop(k); let it = ready.get(seed); if (!it) { it = { zone: createLand(seed), view: null }; ready.set(seed, it); yield; }
+    if (!it.view) { it.view = createLandView(renderer, it.zone); it.own = new Set(it.view.scene.children); yield; }
+    for (const { cave } of it.zone.dungeons) if (cave.gate) cave.gate.wall.off = false; it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
   }
   function resize() { const most = { low: 0.7, medium: 1, high: 1.6 }[settings.detail] ?? 1; ratio = Math.min(devicePixelRatio, most) * (game.scale ?? 1); renderer.setPixelRatio(1); const x = Math.max(2, Math.round(innerWidth * ratio)), y = Math.max(2, Math.round(innerHeight * ratio)); renderer.setSize(x, y, false); post.resize(x, y, 1); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); game.size = [x, y]; }
 
   const game = {
     me: null, renderer, camera, cam, place: null, world: null, scale: 1, talking: null, locked: null, lockOn: true,
     get hero() { return net.hero; }, id: () => net.account, time: () => time,
-    /** Goes into a part of a world. at: { x, z, yaw } to arrive there instead of at its entrance. */
-    async enter(world, zoneId, at = null, walked = false) {
-      const mine = ++token; if (!walked) ui.loading(zoneId === 'land' ? `Shaping ${world.name}` : 'Going down'); ui.near(null); if (!walked) await pause(); leavePlace(); const seed = world.seed;
-      for (const _ of making(seed, zoneId)) { if (!walked) await pause(); if (mine !== token) return; } const { zone, view } = ready.get(placeKey(seed, zoneId));
-      const aside = net.alone || at || zoneId !== 'land' ? 0 : (Math.random() - 0.5) * 5, spot = at ?? { ...zone.spawn, x: zone.spawn.x + Math.cos(zone.spawn.yaw ?? 0) * aside, z: zone.spawn.z - Math.sin(zone.spawn.yaw ?? 0) * aside }, y = zone.floor(spot.x, spot.z, zone.height(spot.x, spot.z) + 2, 0.4);
+    /** Goes into a world. at: { x, y, z, yaw } to arrive there instead of in the town. */
+    async enter(world, zoneId = 'land', at = null) {
+      const mine = ++token, { seed } = world; ui.loading(`Shaping ${world.name}`); ui.near(null); await pause(); leavePlace();
+      for (const _ of making(seed)) { await pause(); if (mine !== token) return; } const { zone, view } = ready.get(seed), aside = net.alone || at ? 0 : (Math.random() - 0.5) * 5, s = zone.spawn, spot = at ?? { ...s, x: s.x + Math.cos(s.yaw) * aside, z: s.z - Math.sin(s.yaw) * aside }, y = zone.floor(spot.x, spot.z, (spot.y ?? zone.height(spot.x, spot.z)) + 2, 0.4);
       await net.act('enter', { world: world.id, zone: zoneId, hero: net.heroId, state: JSON.stringify([spot.x, y, spot.z, spot.yaw ?? 0, 0]) }); if (mine !== token) return;
       if (game.world?.id !== world.id) game.goal = null; game.world = world; build(zone, zoneId, view, { ...spot, y }); await net.watchZone(world.id, `${world.id}/${zoneId}`); if (mine !== token) return; for (const r of net.rows('actors')) onActor(r); for (const r of net.rows('foes')) onFoe(r); gates();
-      spread(); await wear(); if (!walked) await pause(); cam.snap(walked ? at.look : spot.yaw ?? 0); if (walked) { cam.pitch = at.pitch; game.me.speed = at.speed; } view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world, walked && zoneId === 'land'); audio.sound(zone.kind === 'cave' ? 'rumble' : 'open', null, { gain: 0.4 }); loop();
+      spread(); await wear(); await pause(); cam.snap(spot.yaw ?? 0); view.update(time); view.prepare(camera, game.me, 1, innerHeight); ui.loading(null); ui.arrive(zone, world); audio.sound('open', null, { gain: 0.4 }); loop();
     },
-    leave() { token++; leavePlace(); for (const k of [...ready.keys()]) if (!k.endsWith('/land')) drop(k); else { ready.get(k).view?.dispose(); ready.get(k).view = null; } game.world = null; },
+    leave() { token++; leavePlace(); for (const it of ready.values()) { it.view?.dispose(); it.view = null; } game.world = null; },
     dress: () => wear(), resize, picture: () => { draw(0); return canvas.toDataURL('image/jpeg', 0.8); },
     use, near: () => near, frame: (dt) => frame(dt), place_: () => place, lock(on) { game.lockOn = on; if (!on) game.locked = null; },
   };
@@ -68,7 +62,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null,
     };
     w.id = () => net.account; const me = game.me && !game.me.dead ? game.me : new Me(w); me.world = w; me.reset(); w.me = game.me = me; me.blessing = 0; me.become(net.hero); me.place(spot.x, spot.y, spot.z, spot.yaw ?? 0); if (me.hp <= 0) me.hp = me.stat('hp') * 0.6;
-    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); game.locked = null; w.blows = 0; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
+    const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); game.locked = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
     blessing();
   }
   function blessing() { if (place) { place.me.blessing = 0.08 * (net.row('marks', `${game.world.id}/town:shrine`)?.value ?? 0); } }
@@ -83,29 +77,14 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   }
   /** The levels of everyone in here. The foes go by them. */
   function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
-  /** Makes the dungeon whose mouth is near, a bit at a time, so that one can simply walk in. */
-  let maker = null;
-  function foresee() {
-    const { me, zone } = place, { seed } = game.world; if (maker) { const m = maker; maker = { ...m, rest: m.rest - 1 }; if (maker.rest > 0) return; maker.rest = 2; if (m.seed !== seed || m.work.next().done) maker = null; return; }
-    const door = zone.exits.filter((e) => Math.hypot(e.x - me.x, e.z - me.z) < 34).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]; if (door && !ready.get(placeKey(seed, door.to))?.view) maker = { seed, rest: 2, work: making(seed, door.to) };
-  }
-  /** Walking through a mouth: on the other side one goes on the same way. */
-  function thresholds() {
-    const { me, zone } = place; if (me.hp <= 0 || net.moving || me.ride) return; const way = (e) => [Math.sin(e.yaw), Math.cos(e.yaw)];
-    for (const e of zone.exits) {
-      const [ix, iz] = way(e), dx = me.x - e.x, dz = me.z - e.z, deep = dx * ix + dz * iz; if (deep < -0.85 || deep > 3 || Math.abs(dx * iz - dz * ix) > 3 || Math.abs(me.y - e.y) > 4) continue;
-      const world = game.world, from = place.id_, side = Math.max(-1, Math.min(1, dx * iz - dz * ix)), { yaw, speed } = me, look = cam.yaw, { pitch } = cam; net.moving = true; ui.shade(true); audio.sound('whoosh', null, { gain: 0.3 });
-      setTimeout(async () => {
-        try {
-          for (const _ of making(world.seed, e.to)); const { zone: next } = ready.get(placeKey(world.seed, e.to)), o = next.exits.find((q) => q.to === from) ?? next.exits[0], [ox, oz] = way(o), turn = o.yaw - e.yaw - Math.PI;
-          await game.enter(world, e.to, { x: o.x - ox * 3 - oz * side, z: o.z - oz * 3 + ox * side, yaw: wrap(yaw + turn), look: wrap(look + turn), pitch, speed }, true);
-        } catch (x) { console.error(x); ui.toast(x.message || 'That did not work.'); game.onKicked?.(); } finally { net.moving = false; ui.shade(false); }
-      }, 190);
-      return;
+  /** The seal of a lair is gone once its guards have fallen. */
+  function gates() {
+    const now = Date.now(), { zone, me, foes } = place;
+    for (const { cave } of zone.dungeons) {
+      if (!cave.gate || cave.gate.wall.off) continue; const all = foes.packs.filter((p) => cave.seals.includes(p.id)).flatMap((p) => p.members); if (!all.length || !all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) continue;
+      cave.gate.wall.off = true; if (time - place.since > 0.5 && zone.within(me.x, me.y + 0.6, me.z) === cave) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); }
     }
   }
-  /** The seal of a lair is gone once its guards have fallen. */
-  function gates() { const z = place?.zone; if (!z?.gate || z.gate.wall.off) return; const now = Date.now(), all = place.foes.packs.filter((p) => z.seals.includes(p.id)).flatMap((p) => p.members); if (all.length && all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) { z.gate.wall.off = true; if (time - (place.since ??= time) > 0.5) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); } } }
 
   // ---------------------------------------------------------------- From the server
   function onActor(r) { if (!place || r.zone !== `${game.world.id}/${place.id_}` || r.id === net.account) return; const fresh = !place.people.get(r.id); place.people.row(r); if (fresh) { ui.toast(`${r.name} is here.`); audio.ui('accept'); } }
@@ -124,7 +103,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     if (row.from === net.account) return; if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });
   net.on('heroes', (row) => { if (row && row.id === net.heroId && game.me && place) { game.me.become(net.hero); wear(); ui.hero(); } });
-  function gain(d) { const me = game.me; if (d.at) place.effects.gold({ x: d.at[0], z: d.at[1], y: place.zone.height(d.at[0], d.at[1]) }, Math.min(12, 2 + Math.round(d.gold / 6))); if (me.stat('killheal') && d.at) me.heal(me.stat('killheal'), true); if (me.has('killspeed') && d.at) me.fast = me.base.killspeed;
+  function gain(d) { const me = game.me; if (d.at) place.effects.gold({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, Math.min(12, 2 + Math.round(d.gold / 6))); if (me.stat('killheal') && d.at) me.heal(me.stat('killheal'), true); if (me.has('killspeed') && d.at) me.fast = me.base.killspeed;
     if (d.at && me.base.killcool) for (const id in me.cool) me.cool[id] = Math.max(0, me.cool[id] - me.base.killcool); if (d.at && me.base.killburst && place) place.powers.burst({ x: d.at[0], z: d.at[1], y: place.zone.floor(d.at[0], d.at[1], me.y + 2) }, 3.4, me.base.killburst * me.base.scale, 'shadow'); ui.gain(d); audio.sound('pickup', null, { gain: 0.5 }); if (d.finds) audio.ui('pay'); }
 
   // ---------------------------------------------------------------- Aiming
@@ -160,10 +139,10 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function travel(world, zone, at) { net.moving = true; return game.enter(world, zone, at).catch((e) => { console.error(e); ui.loading(null); ui.toast(e.message || 'That did not work.'); game.onKicked?.(); }).finally(() => { net.moving = false; }); }
   game.travel = travel;
   function fell() { ui.fallen(true); }
-  /** Back to where one comes in. */
+  /** Back to the town. */
   function home() { const { me, zone } = place, s = zone.spawn; place.effects.lift(me, 'time'); me.cancel(); me.place(s.x, zone.floor(s.x, s.z, zone.height(s.x, s.z) + 1), s.z, s.yaw ?? 0); me.heal(me.stat('hp')); me.cure(); cam.snap(s.yaw ?? 0); place.effects.lift(me, 'time'); }
-  /** Wakes up again after a fall. */
-  game.wake = () => { const { me, zone } = place; if (!me.fallen) return; ui.fallen(false); net.act('fell', {}).catch(() => {}); const s = zone.spawn; me.place(s.x, zone.floor(s.x, s.z, zone.height(s.x, s.z) + 1), s.z, s.yaw ?? 0); me.rise(1); place.foes.pets.clear(); cam.snap(s.yaw ?? 0); };
+  /** Wakes up again after a fall: in town, or in front of the dungeon one fell in. */
+  game.wake = () => { const { me, zone } = place; if (!me.fallen) return; ui.fallen(false); net.act('fell', {}).catch(() => {}); const s = zone.within(me.x, me.y + 0.6, me.z)?.spawn ?? zone.spawn; me.place(s.x, zone.floor(s.x, s.z, (s.y ?? zone.height(s.x, s.z)) + 1), s.z, s.yaw ?? 0); me.rise(1); place.foes.pets.clear(); cam.snap(s.yaw ?? 0); };
 
   // ---------------------------------------------------------------- Every frame
   function loop() { stop?.(); let last = performance.now(), on = true; const tick = (now) => { if (!on) return; requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (dt <= 0) return; pace(dt); try { frame(dt); } catch (e) { console.error(e); if (++game.faults > 200) throw e; } }; game.faults = 0; stop = () => { on = false; }; requestAnimationFrame(tick); }
@@ -175,14 +154,14 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       time += dt; if (input.pressed('use')) use(); if (input.pressed('tree')) ui.open('tree'); if (input.pressed('bag')) ui.open('bag'); if (input.pressed('map')) ui.open('map'); if (input.pressed('codex')) ui.open('codex'); if (input.pressed('pause')) ui.open('pause'); if (!place) return;
       if (near?.kind === 'help' && input.held('use')) { helping += dt * (me.stat('rescue') || 1); ui.help(helping / TUNE.revive); if (helping > TUNE.revive) { helping = 0; place.cast({ k: 'help', at: [near.friend.x, near.friend.z], r: 2.5, el: 'life', wake: 1 }); effects.lift(near.friend, 'life'); } } else if (helping) { helping = 0; ui.help(0); }
       const swung = me.attackTime; me.update(dt, input, cam.yaw); if (me.attackTime >= 0 && (swung < 0 || me.attackTime < swung)) place.blows = (place.blows + 1) % 100;
-      if (me.hp > 0 && zone.haven(me.x, me.z) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); foes.update(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
+      if (me.hp > 0 && zone.haven(me.x, me.z, me.y + 0.6) && me.potions < me.base.potions) { me.potions = me.base.potions; ui.toast('The potions in your belt are filled up.'); } locking(); foes.update(dt); people.update(dt, time); folk.update(dt, time); powers.update(dt); if (!place) return;
       const turned = me.hp > 0 ? me.buffs.find((b) => b.form)?.form ?? null : null; if (turned !== form) { form = turned; wear(); }
       if (figure) { const grown = (me.buffs.find((b) => b.grow)?.grow ?? 1) * (form?.size === undefined ? growthOf(me.base.hp) : 1); figure.grown ??= 1; if (!figure.fitted) { figure.fitted = true; figure.root.scale.multiplyScalar(me.big ?? grown); figure.grown = me.big ?? grown; } const g = figure.grown + (grown - figure.grown) * Math.min(1, dt * 5); if (Math.abs(g - figure.grown) > 1e-4 || grown !== figure.grown) { figure.root.scale.multiplyScalar(g / figure.grown); figure.grown = g; } me.big = figure.grown; const up = riding(me, dt); figure.pose(up ? Object.assign(Object.create(me), { speed: 0, grounded: true, riding: true }) : me, dt, time); figure.root.position.set(me.x, me.y + up, me.z); figure.root.rotation.y = me.yaw; figure.root.visible = !me.hidden() || Math.sin(time * 9) > 0; }
       for (const c of zone.chests) if (!place.opened.has(c.id) && Math.random() < dt * 3 && Math.hypot(c.x - me.x, c.z - me.z) < 40) effects.trail({ x: c.x + (Math.random() - 0.5), y: zone.height(c.x, c.z) + 0.6 + Math.random() * 0.6, z: c.z + (Math.random() - 0.5) }, 'gold', 1);
-      if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) { look(); spread(); foresee(); } thresholds(); effects.update(dt, time);
+      if (foes.near(me.x, me.z, 20).some((f) => f.target && (f.mine ? f.target === me : f.shown > 0))) audio.fight?.(); if (frames % 6 === 0) { look(); spread(); } effects.update(dt, time);
       place.tell += dt; if (place.tell > TELL) { place.tell = 0; net.send('move', { s: packState(me, foes.pets.list, place.blows), hp: Math.round(me.hp), most: Math.round(me.stat('hp')) }); }
-      me.wet = zone.wet(me.x, me.y, me.z); me.paved = zone.kind !== 'cave' && zone.town && Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const share = zone.biomes?.(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
-      audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: zone.kind === 'cave' ? zone.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: zone.kind === 'cave', share });
+      me.wet = zone.wet(me.x, me.y, me.z); me.paved = Math.hypot(me.x - zone.town.x, me.z - zone.town.z) < 36; const cave = zone.under(me), share = cave ? undefined : zone.biomes(me.x, me.z), top = share && Object.entries(share).sort((a, b) => b[1] - a[1])[0]?.[0];
+      audio.update(dt, { x: me.x, y: me.y, z: me.z, look: cam.yaw }, [me, ...people.list(), ...foes.near(me.x, me.z, 22)], { name: cave ? cave.look : zone.haven(me.x, me.z) ? 'village' : top === 'meadow' ? 'village' : top, cave: !!cave, share });
     }
     if (!game.hold) { if (game.backdrop) { game.backdrop.fit(...game.size); game.backdrop.frame(dt); } else draw(dt); } ui.update(dt, time);
   }

@@ -4,6 +4,7 @@ import { createPost } from '../art/post.js';
 import { createCharacter, loadLook, plainLook } from '../art/character.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { foeById, lookOf } from '../rules/foes.js';
+import { likeOf, stoneOf } from '../world/biomes.js';
 import { MOODS, createFrame, createProps } from '../view/frame.js';
 
 /** What stands around: a camp at the edge of a wood. */
@@ -20,18 +21,20 @@ function camp() {
 const LANDS = {
   meadow: ['#7c8f56'], forest: ['#5f7a3f'], swamp: ['#5a6340', [['deadtree', 1], ['pine', 0.8], ['boulder', 1, 'moss'], ['mushroom', 1.4], ['log', 0.8]]], snow: ['#dfe8f2', [['snowpine', 1.1], ['snowpine', 1.4], ['boulder', 1.1], ['deadtree', 0.8]]],
   desert: ['#d9b577', [['cactus', 1.1], ['boulder', 1.2], ['drybush', 1], ['bones', 0.9], ['cactus', 0.8]]], canyon: ['#b8683e', [['boulder', 1.8], ['drybush', 1], ['boulder', 1], ['deadtree', 0.8]]], volcano: ['#4a3f40', [['deadtree', 1], ['boulder', 1.4], ['basalt', 1], ['deadtree', 0.8]]],
+  blossom: ['#8ea060', [['tree', 1.1, 'blossom'], ['bush', 1, 'blossom'], ['oak', 0.9, 'blossom'], ['bush', 0.8, 'blossom']]], autumn: ['#9a7236', [['oak', 1, 'autumn'], ['bush', 1, 'autumn'], ['tree', 1.1, 'autumn'], ['mushroom', 1.3]]], jungle: ['#3f7030', [['palm', 1], ['bush', 1.3, 'jungle'], ['oak', 1, 'jungle'], ['palm', 1.2]]],
+  fungal: ['#5c6078', [['giantshroom', 0.8], ['glowshroom', 1.4], ['mushroom', 1.5], ['giantshroom', 0.55]]], shard: ['#77709c', [['crystals', 1.1], ['boulder', 1.3], ['crystals', 0.6], ['crystals', 1.5]]], gloom: ['#565c56', [['deadtree', 1.1], ['boulder', 1], ['deadtree', 0.8], ['drybush', 1], ['bones', 0.9]]],
   icecave: ['#9fc4e0', [['icespikes', 1.1], ['boulder', 1.3], ['icespikes', 0.8]]], magma: ['#3a2c2a', [['basalt', 1.1], ['boulder', 1.4], ['basalt', 0.8]]], goldmine: ['#6a5038', [['boulder', 1.4], ['barrel', 1], ['boulder', 0.9], ['lantern', 1]]], grotto: ['#4a6a62', [['boulder', 1.3], ['mushroom', 1.6], ['boulder', 0.8]]],
   shrooms: ['#4f6a5c', [['giantshroom', 0.7], ['glowshroom', 1.4], ['mushroom', 1.6], ['giantshroom', 0.5]]], crystal: ['#5a4f86', [['boulder', 1.4], ['glowshroom', 1.3], ['boulder', 0.9]]], crypt: ['#4c5058', [['lantern', 1], ['boulder', 1], ['deadtree', 0.9], ['bones', 1]]],
 };
-const CAVES = { icecave: 'icecave', magma: 'magma', goldmine: 'goldmine', grotto: 'grotto', shrooms: 'shrooms', crystal: 'crystal', crypt: 'crypt' }, ROCK = { meadow: 'forest', crypt: 'crystal' };
-const STONES = { snow: 'snow', icecave: 'snow', volcano: 'volcano', magma: 'volcano', desert: 'desert', canyon: 'canyon' };
+const CAVES = { icecave: 'icecave', magma: 'magma', goldmine: 'goldmine', grotto: 'grotto', shrooms: 'shrooms', crystal: 'crystal', crypt: 'crypt' };
+const STONES = { snow: 'snow', icecave: 'snow', volcano: 'volcano', magma: 'volcano', desert: 'desert', canyon: 'canyon', gloom: 'volcano' };
 function wild(kinds, land) {
   const list = []; for (let i = 0; i < 26; i++) { const [kind, scale, look] = kinds[i % kinds.length], a = -Math.PI / 2 + ((i * 0.618) % 1 - 0.5) * 2.7, d = 7 + ((i * 7.3) % 21); list.push({ kind, x: Math.cos(a) * d * 1.15, y: 0, z: Math.sin(a) * d, yaw: i * 2.4, scale: scale * (0.85 + ((i * 3) % 5) * 0.09), seed: i % 2, tall: 2 + (i % 3), look: kind === 'boulder' ? STONES[land] ?? 'moss' : look }); } return createProps(list).group;
 }
 
 export function createStage(renderer) {
   let land = 'meadow'; const share = () => (CAVES[land] ? { [MOODS[CAVES[land]] ? CAVES[land] : 'tunnel']: 0.55, meadow: 0.45 } : { [land]: 1 });
-  const post = createPost(renderer), { scene, prepare } = createFrame(renderer, { moodAt: () => ({ share: share(), snowing: land === 'snow' ? 0.6 : 0, burning: land === 'volcano' || land === 'magma' ? 0.6 : 0, leaves: 0, dust: 0 }) }), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+  const post = createPost(renderer), { scene, prepare } = createFrame(renderer, { moodAt: () => ({ share: share(), snowing: land === 'snow' ? 0.6 : 0, burning: likeOf(land) === 'volcano' || land === 'magma' ? 0.6 : 0, leaves: 0, dust: 0 }) }), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7c8f56', roughness: 1 })), plate = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, 0.16, 48), new THREE.MeshStandardMaterial({ color: '#8d857a', roughness: 0.85 })); ground.position.y = -0.16; plate.position.y = -0.08; for (const m of [ground, plate]) m.receiveShadow = true; plate.castShadow = true; const around = new Map([['meadow', camp()]]); scene.add(ground, plate, around.get('meadow'));
   const blank = () => ({ kind: 'player', weapon: 0, combo: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, grounded: true, airJumps: 0, attackTime: -1, blockedFlash: 0, charge: 0, domeless: 0, stun: 0, down: 0, stats: { downTime: 3, windup: 0.5, active: 0.2, recover: 0.4 }, freeze: 0, hearts: 9, dash: 0, dashKind: 'dash', dashX: 0, dashZ: 0, spin: 0, act: null, actTime: 0, actOut: -1, pushX: 0, pushZ: 0, taunter: null });
   let f = { ...blank(), hearts: 5 }, on = false, figure = null, shown = '', turn = Math.PI + 0.35, size = [1, 1], last = 0, time = 0, wait = 3, tall = 1.5, swing = false, foe = null, move = null, dark = null;
@@ -44,7 +47,7 @@ export function createStage(renderer) {
     /** One of the foes, at home. hidden: only its shape can be seen. */
     async showFoe(id, seed, at, hidden) {
       stage.land(at); const text = `${id} ${seed} ${at}`; if (text === shown) { veil(hidden); return; } shown = text; const k = foeById(id); let next, weapon = 0;
-      if (k.rock) next = createRockMonster(seed % 3, k.boss ? (ROCK[at] ?? at) : ROCK[at] ?? at, k.boss ? id : null); else { const look = plainLook(lookOf(id, seed)); weapon = look.weapon ?? 0; await loadLook(look); if (text !== shown) return; next = createCharacter(look); }
+      if (k.rock) next = createRockMonster(seed % 3, stoneOf(at), k.boss ? id : null); else { const look = plainLook(lookOf(id, seed)); weapon = look.weapon ?? 0; await loadLook(look); if (text !== shown) return; next = createCharacter(look); }
       foe = k; move = null; turn = Math.PI + 0.35; f = { ...blank(), kind: k.rock ? 'rock' : 'foe', type: id, kindOf: k, weapon, boss: k.boss }; if (k.boss && k.rock) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; put(next, k.scale ?? 1); tall = heightOf(); veil(hidden);
     },
     /** Shows one of its attacks. */
