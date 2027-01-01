@@ -378,7 +378,7 @@ const ACTS = {
 };
 const market = (ctx, row) => markOf(ctx, ctx.db.actors.get(row.account)?.world, 'town:forge');
 /** What others get to see of a hero. The level is for the foes, which are as strong as those who come. */
-function shown(hero) { return JSON.stringify({ ...hero.look, level: levelOf(hero) }); }
+function shown(hero) { return JSON.stringify({ ...hero.look, level: levelOf(hero), bulk: derive(hero).bulk }); }
 /** Shows others how a hero looks now. */
 function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: shown(hero) }); }
 function offline(ctx, account) { const p = ctx.db.players.get(account); if (p) ctx.db.players.put({ ...p, online: false, place: '', at: ctx.now }); }

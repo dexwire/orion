@@ -8,6 +8,7 @@ import { sha256 } from '../src/net/sha256.js';
 import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
 import { armAt, legAt } from '../src/art/gait.js';
 import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
+import { BULK } from '../src/rules/bulk.js';
 import { OPEN } from '../src/rules/open.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { ITEMS, UNDYED, findOf } from '../src/rules/goods.js';
@@ -180,6 +181,9 @@ test('everyone starts out tiny and grows with their health, and nobody grows wit
   for (const hp of [120, 200, 300, 500, 2000, 9000]) { const now = growthOf(hp); assert.ok(now > last && now < 2.46); last = now; }
   const size = (n, key) => growthOf(derive({ ...newHero('x', { kind: 'bull' }), owned: [...ABILITIES.keys()].filter((id) => id.startsWith(key)).slice(0, n) }).hp);
   assert.ok(size(60, 'mag.') < 0.9, 'others stay small'); assert.ok(size(14, 'con.') < 0.95); assert.ok(size(45, 'con.') > 1.5 && size(98, 'con.') > 2, 'much Constitution makes giants');
+  for (const [id, b] of BULK) { const m = MOVES.get(id); assert.ok(ABILITIES.has(id) && b.bulk > 0, id); assert.match(describe(id), /bigger body/, id); assert.ok(m.do ? m.body : m.bulk, id); }
+  const body = (key) => { const s = derive({ ...newHero('x', { kind: 'bull' }), owned: [...ABILITIES.keys()].filter((id) => id.startsWith(key)) }); return { hp: s.hp, size: growthOf(s.hp, s.bulk) }; }, giant = body('str.giant-blood.'), all = body('str.'), con = body('con.');
+  assert.ok(giant.size > 0.66 * 1.2, `${giant.size}`); assert.ok(all.size > giant.size * 1.1 && all.hp > body('dex.').hp + 50); assert.ok(con.size > all.size * 1.3 && con.hp > all.hp * 1.5, 'Constitution is still the way to become a giant');
 });
 
 test('bare fists are slow, and learning to fight with them makes them fast', () => {

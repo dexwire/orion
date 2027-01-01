@@ -36,7 +36,7 @@ const wingsOf = (look) => (look.wings === 'usual' ? usualWings(look.kind) : look
 
 /** A look for a creature, with anything missing filled in as is usual for it. */
 export function wholeLook(look = {}) {
-  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : c.tuft ?? '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, ...(look.health ? { health: look.health } : {}), weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, outfit: OUTFITS[look.outfit] ? look.outfit : null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
+  const c = creatureById(look.kind), usual = c.usual, out = { kind: c.id, skin: look.skin ?? c.tones[0], cloth: look.cloth ?? '#3f7fc4', hairColor: look.hairColor ?? (c.cap ? '#c8402c' : c.tuft ?? '#5a3a26'), eye: look.eye ?? null, hornColor: look.hornColor ?? '#5a4a42', size: SIZES[look.size] ? look.size : 2, ...(look.health ? { health: look.health, bulk: look.bulk } : {}), weapon: ARM_POSES[look.weapon] ? look.weapon : 0, stage: look.stage ?? null, gem: look.gem ?? null, wings: WINGS.includes(look.wings) ? look.wings : null, wingColor: look.wingColor ?? null, outfit: OUTFITS[look.outfit] ? look.outfit : null, hat: look.hat ?? null, face: look.face ?? null, neck: look.neck ?? null };
   for (const part of Object.keys(PARTS)) out[part] = PARTS[part].includes(look[part]) && !(c.own.includes(part)) ? look[part] : usual[part];
   return out;
 }
@@ -209,7 +209,7 @@ export function createCharacter(some) {
   if (look.beard !== 'none') extras.push(pieceFor('beard', look.beard, clay, body.head.at, body.head.h, look.hairColor));
   if (arm.hands) { const [x, y, z] = clay.bones.handR.at, [ex, ey] = clay.bones.foreR.at, s = body.girth ** 0.5; rigid = { ...rigid, handR: new Kit().include(rigid.handR ?? new Kit()).include(arm.hands, { at: [x, y, z], rot: [0, 0, Math.atan2(x - ex, ey - y)], scale: s }) }; }
   for (const g of extras) if (g) g.userData.own = true;
-  const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = look.health ? growthOf(look.health) : SIZES[look.size];
+  const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = look.health ? growthOf(look.health, look.bulk) : SIZES[look.size];
   let wings = {};
   if (look.wings) {
     const [wing, wingTip] = WING[wingsOf(look)](look.wingColor ?? (['bat', 'fur'].includes(wingsOf(look)) ? look.skin : undefined)), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;

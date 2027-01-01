@@ -15,6 +15,7 @@
 //   stops, give         a zone or wall that foes' shots cannot pass, and stats for everyone inside
 //   form, grow, mount   what you turn into, how big, and what you ride
 // lock: true lets you keep a target in sight.
+import { BULK } from './bulk.js';
 import { OPEN } from './open.js';
 import { ABILITIES, PATHS } from './traits.js';
 import { BODY } from './paths/body.js';
@@ -30,7 +31,7 @@ export const ELEMENTS = {
 };
 /** What each stat is called where it is explained. A share is shown in percent. */
 export const STATS = {
-  hp: ['health'], mp: ['mana'], regen: ['health a second'], mregen: ['mana a second'], armor: ['less damage from every hit'], guard: ['less damage taken', 1], dodge: ['chance that a hit misses you', 1],
+  hp: ['health'], bulk: ['bigger body', 1], mp: ['mana'], regen: ['health a second'], mregen: ['mana a second'], armor: ['less damage from every hit'], guard: ['less damage taken', 1], dodge: ['chance that a hit misses you', 1],
   might: ['damage with everything', 1], melee: ['damage with weapons you swing', 1], ranged: ['damage with weapons that shoot', 1], spell: ['spell damage', 1], crit: ['chance to hit twice as hard', 1],
   first: ['damage to foes that are not hurt yet', 1], finish: ['damage to foes below half health', 1], back: ['damage to foes that are not after you', 1], held: ['damage to foes that are stunned, slowed or held', 1],
   speed: ['speed', 1], jump: ['jump height', 1], push: ['harder shoves', 1], area: ['wider areas', 1], reach: ['reach with weapons you swing', 1], far: ['range', 1], cool: ['shorter waits', 1], quick: ['faster attacks', 1],
@@ -363,11 +364,12 @@ const DATA = {
 /** What each ability does, by its id. Ones that are missing do not work yet. */
 export const MOVES = new Map();
 for (const [id, list] of Object.entries({ ...DATA, ...BODY, ...CRAFT, ...MAGIC, ...MIND, ...WEAPONS })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
+for (const [id, { hp = 0, bulk }] of BULK) { const m = MOVES.get(id); if (m.do) m.body = { ...(hp && { hp }), bulk }; else Object.assign(m, { ...(hp && { hp: (m.hp ?? 0) + hp }), bulk }); }
 export const works = (id) => MOVES.has(id);
 
 const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`, num = (v) => String(Math.round(v * 10) / 10), secs = (v) => `${num(v)} second${v === 1 ? '' : 's'}`;
 export const statLine = (stats) => Object.entries(stats).filter(([k]) => STATS[k]).map(([k, v]) => {
-  let [name, share, count] = STATS[k];
+  let [name, share, count] = STATS[k]; if (k === 'bulk') return `a ${pct(v)} bigger body`;
   if (count) return v === 1 ? `one ${name.replace('potions', 'potion')}` : `${v} ${name.replace('more jump', 'more jumps').replace('more foe', 'more foes')}`;
   if (v < 0 && name.startsWith('less')) name = name.replace('less', 'more'); // a drawback
   return `${share ? pct(v) : num(v)} ${/^(less|more|longer|stronger|faster|harder|wider|shorter|better|chance|health|mana|seconds|damage to whoever|damage around)/.test(name) ? '' : 'more '}${name}`;
@@ -427,6 +429,7 @@ export function describe(id) {
     if (m.fx) { const text = list(Object.entries(m.fx).map(([k, v]) => FX[k](v))), one = !m.r && (m.do === 'strike' || (m.do === 'bolt' && !m.n)); out.push(`It ${one ? text.replace('foes deal', 'it deals').replace('foes against each other', 'it against its friends').replace('foes together', 'it to you').replace('hurts them', 'hurts it').replaceAll('foes', 'it') : text}.`); }
     if (m.drain) out.push(`${m.share ? 'Friends near you heal' : 'You heal'} by ${m.drain < 1 ? `${pct(m.drain)} of that` : 'as much'}.`);
     if (m.stops) out.push('Arrows and bolts of foes cannot pass.'); if (m.say && m.do !== 'buff') out.push(m.say); if (m.heal && m.brew) out.push(`It also puts ${m.brew > 1 ? `${m.brew} potions` : 'a potion'} in your belt.`); if (m.pay) out.push(`It costs you ${m.pay} health.`); if (m.mana) out.push(`It gives you ${m.mana} mana.`);
+    if (m.body) out.push(`Knowing it gives ${list(statLine(m.body))}, all the time.`);
     if (m.self && m.do !== 'buff') out.push(`For ${secs(m.time)} it gives ${list(statLine(m.self))}.`);
   } else {
     const gives = statLine(m);
