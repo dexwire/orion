@@ -117,7 +117,7 @@ export class Me {
   busy() { return this.hp <= 0 || this.stun > 0 || !!this.diving; }
   wait(id) { return Math.max(0, this.cool[id] ?? 0); }
   jump() {
-    this.jumpT = 9; this.held2 = 0; if (this.ails.root) return;
+    this.jumpT = 9; this.held2 = 0; if (this.ails.root || (this.slips && !this.flying && !this.gliding)) return;
     if (this.grounded || this.airTime < TUNE.coyote) { this.vy = TUNE.jump * Math.sqrt(1 + this.stat('jump')); this.grounded = false; this.airTime = 1; this.gliding = this.flying = false; this.world.sound('jump', this); this.world.effects.step(this); return true; }
     if (this.flying || this.gliding) return false;
     if (this.airJumps < this.stat('airjump')) { this.airJumps++; this.vy = TUNE.jump * 0.95; this.world.sound('jump', this, { pitch: 1.3 }); this.world.effects.dash(this); return true; }
@@ -241,9 +241,11 @@ export class Me {
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, oy = this.y, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
+    // Nobody runs up a cliff, or jumps up it bit by bit. That takes climbing or wings
+    const meant = Math.hypot(px, pz); if (this.grounded) { const s = zone.slope(this.x, this.z, this.y); this.slips = s.much > 1.08; [px, pz] = zone.onFoot(s, px, pz); if (this.slips) { this.vx = damp(this.vx, px, 8, dt); this.vz = damp(this.vz, pz, 8, dt); } } else if (this.gliding || this.climbing > 0 || this.ride) this.slips = false;
     for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, this.wide, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
-    if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
+    if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < meant * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down
     if (!this.grounded || this.vy > 0) {
       if (this.diving) this.dive(dt); else if (!this.gliding) this.vy = Math.max(-24, this.vy - TUNE.gravity * (this.dash > 0 && !this.runs ? 0.4 : this.vy > 0 && !this.thrown && !input.held('jump') ? 1.5 : 1) * dt);
@@ -276,7 +278,7 @@ export class Me {
   meetHill(zone, ax, az) {
     const y = this.y + 0.3, h = zone.height(this.x, this.z, y); if (h <= this.y) return;
     const e = 0.4, gx = (zone.height(this.x + e, this.z, y) - zone.height(this.x - e, this.z, y)) / (2 * e), gz = (zone.height(this.x, this.z + e, y) - zone.height(this.x, this.z - e, y)) / (2 * e), m = Math.hypot(gx, gz);
-    if (m < 1.3) { this.y = h; return; }
+    if (m < 1 || (m < 1.3 && h - this.y < 0.12 && !this.slips)) { this.y = h; return; }
     const ux = gx / m, uz = gz / m, back = (h - this.y) / m + 0.02, into = this.vx * ux + this.vz * uz; this.x -= ux * back; this.z -= uz * back;
     if (into > 0) { this.vx -= ux * into; this.vz -= uz * into; }
     if (zone.height(this.x, this.z, y) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az, y), this.y + 0.3)); }
