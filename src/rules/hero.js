@@ -74,6 +74,7 @@ export function derive(hero) {
     const m = MOVES.get(id);
     if (!m) continue;
     if (m.lock) s.lock = true;
+    if (m.body) add(m.body); // a big body stays big
     if (m.do) continue;
     const { id: _, name, say, ...stats } = m;
     add(stats);
@@ -120,6 +121,6 @@ export function itemLines(item) {
 export const openPaths = (paths) => paths.filter(workable);
 
 /** Everyone starts out tiny at 100 health, and grows with every bit more. Slowly at first: as large as a grown person at about 270, and a giant from 450 on, which takes a lot of Constitution. */
-export const growthOf = (health) => { const x = (Math.max(0, (health || 100) - 100) / 340) ** 1.7; return 0.66 + (1.8 * x) / (1 + x); };
+export const growthOf = (health, bulk = 0) => { const x = (Math.max(0, (health || 100) - 100) / 340) ** 1.7 + (bulk || 0) * 0.37; return 0.66 + (1.8 * x) / (1 + x); };
 /** How a hero looks on a pedestal: as large as they are in the world. */
-export const sizedLook = (hero, look = hero.look) => ({ ...look, health: derive(hero).hp });
+export const sizedLook = (hero, look = hero.look) => { const { hp, bulk } = derive(hero); return { ...look, health: hp, bulk }; };
