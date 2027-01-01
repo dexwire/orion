@@ -7,7 +7,7 @@ import { OPEN } from './open.js';
 import { MOVES, statLine, works } from './moves.js';
 import { LOOKS, UNDYED, wornAs } from './goods.js';
 
-export const START_XP = 6, NODE_COST = 1, HEAD = 4, SLOTS = 5, BAG = 30, NEW_PATH = 10;
+export const START_XP = 6, NODE_COST = 1, HEAD = 4, SLOTS = 6, BAG = 30, NEW_PATH = 10;
 // START_XP: enough for the longest way to a first ability. NODE_COST: what each choice on the way costs. HEAD: what a usual way costs, which does not count for the level.
 
 /** Moves that could be bought apart from the tree once, and the abilities that bring them now. */
@@ -22,6 +22,7 @@ export function modern(hero) {
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
   if (!hero.nodes && OPEN.nodes) { hero.nodes = wayTo(hero.owned); hero.earned = (hero.earned ?? hero.xp) + hero.nodes.length * NODE_COST; if (!hero.owned.length && hero.xp < START_XP) { hero.earned += START_XP - hero.xp; hero.xp = START_XP; } } // what leads to what they know is theirs already
+  while (hero.slots.length < SLOTS) hero.slots.push(null);
   return hero;
 }
 export const readHero = (text) => modern(JSON.parse(text));

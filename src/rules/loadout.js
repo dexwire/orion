@@ -95,8 +95,8 @@ const course = cached((kind, way) => {
   return out;
 });
 
-/** How many abilities with a button of their own, so to say, it uses at a level. Heroes have five too. */
-export const slotsAt = (level, boss) => (level < 2 ? 0 : clamp(1 + Math.floor((level + (boss ? 2 : 0)) / 4), 1, 5));
+/** How many abilities with a button of their own, so to say, it uses at a level. Heroes have six too. */
+export const slotsAt = (level, boss) => (level < 2 ? 0 : clamp(1 + Math.floor((level + (boss ? 2 : 0)) / 4), 1, 6));
 /**
  * What a foe knows at a level: { owned: ids, spent: XP, level, moves: abilities it uses, as in foes.js, tough, might, pace, quick: what the others bring }.
  * It buys until it has spent what a hero of that level has.

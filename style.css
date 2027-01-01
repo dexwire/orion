@@ -590,7 +590,7 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 @media (orientation: portrait) { .game .foes { order: 2; } }
 
 /* The five buttons, and what goes on them */
-.seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; }
+.seats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
 .seat { position: relative; display: grid; grid-template-rows: auto 2.9rem auto; justify-items: center; align-items: center; gap: 0.35rem; padding: 0.6rem 0.4rem 0.7rem; min-height: 7.4rem; border-radius: 1rem; border: 2px solid var(--fill); background: var(--well); line-height: 1.1; text-align: center; touch-action: none; }
 .seat kbd { font-size: 1rem; }
 .seat svg { width: 2.9rem; height: 2.9rem; color: var(--ink); pointer-events: none; }
@@ -674,3 +674,29 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 #vital.hit { box-shadow: inset 0 0 5rem #c0200ecc; }
 #vital p { position: absolute; right: 1.2rem; bottom: max(0.9rem, env(safe-area-inset-bottom)); margin: 0; padding: 0.5rem 1.2rem; border-radius: 999px; background: #8c1408; color: #fff; font-weight: 800; white-space: nowrap; }
 #vital p[hidden] { display: none; }
+
+.chart p b { display: block; font-weight: inherit; }
+.chart p small { display: block; max-width: 8rem; margin-top: 0.3rem; font: 700 0.95rem/1.15 'Alegreya Sans', sans-serif; }
+.chart { cursor: crosshair; }
+/* Pings, over the world */
+.ping { position: absolute; left: 0; top: 0; display: grid; justify-items: center; color: var(--c); font-weight: 800; line-height: 1.05; white-space: nowrap; will-change: transform; }
+.ping svg { width: 1.9rem; height: 2.7rem; fill: var(--c); stroke: #12100c; stroke-width: 2; order: 3; filter: drop-shadow(0 2px 4px #000a); }
+.ping svg circle { fill: #12100c; stroke: none; }
+.ping b:empty { display: none; }
+.ping span { color: #fff; font-size: 0.9rem; }
+.ping.out svg { animation: ping-out 0.9s infinite alternate ease-in-out; }
+@keyframes ping-out { to { translate: 0 -0.35rem; } }
+/* How far up its path an ability is */
+.disc .rank { fill: none; stroke: #ffe2a0; stroke-width: 1.8; }
+.disc .rank.star { fill: #e0a83c; stroke: #2a1c06; stroke-width: 1.2; }
+.disc .gem { fill: #ffe9a8; stroke: #1a1206; stroke-width: 1.6; }
+.disc.cooling .rank { opacity: 0.5; }
+.tier { display: inline-flex; gap: 0.16rem; align-items: center; }
+.tier i, .seat .tier i { width: 0.5rem; height: 0.5rem; border: 0; border-radius: 1px; rotate: 45deg; margin: 0 0.06rem; background: #ffdc8a; box-shadow: 0 0 0 1.5px #1a1206; }
+.seat > .tier { position: absolute; top: 0.95rem; right: 0.6rem; }
+.node.carry > .tier { position: absolute; top: 0.8rem; right: 0.7rem; }
+#touch .tier { position: absolute; top: -0.2rem; left: 50%; translate: -50%; }
+#touch .rank2 { outline: 2px solid #ffe2a0; outline-offset: 2px; }
+#touch .rank3 { outline: 3px dashed #ffce5a; outline-offset: 2px; scale: 1.06; }
+#touch .rank4 { outline: 4px double #ffce5a; outline-offset: 2px; scale: 1.12; }
+#touch [data-hold='s5'] { right: 9.2rem; bottom: 14.8rem; }

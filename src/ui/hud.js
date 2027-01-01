@@ -5,7 +5,8 @@ import { ARMS } from '../rules/arms.js';
 import { itemById } from '../rules/goods.js';
 import { SLOTS, jobsOf, levelOf } from '../rules/hero.js';
 import { learnsFrom } from '../rules/loadout.js';
-import { icon, moveIcon } from './icons.js';
+import { icon, moveIcon, tierMark } from './icons.js';
+import { ABILITIES } from '../rules/traits.js';
 import { drawMap } from './map.js';
 import { roleOf } from '../play/people.js';
 import { FINDS } from '../rules/finds.js';
@@ -18,7 +19,11 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&am
 export function createHud({ input, net, audio }) {
   const $ = (s) => document.querySelector(s), hud = $('#hud'), toasts = $('#toasts'), v = new THREE.Vector3(), rankOf = (f) => { const k = learnsFrom(levelOf(net.hero), f.level); return k > 1 ? 'above' : k <= 0 ? 'nothing' : k < 1 ? 'below' : ''; }; let game = null, panels = null;
   // The deck, after the one in the Dungeon game: a low arch of discs with the bars below. Triggers outside, bumpers inside, both bumpers in the middle, the rest above.
-  const DISCS = { s0: [46, 78, 25], s1: [122, 66, 27], s3: [250, 56, 33], s2: [378, 66, 27], attack: [454, 78, 25], s4: [187, 34, 21], dash: [313, 34, 21] };
+  const DISCS = { s0: [46, 78, 25], s1: [122, 66, 27], s3: [250, 56, 33], s2: [378, 66, 27], attack: [454, 78, 25], s4: [187, 34, 21], s5: [313, 34, 21], dash: [250, 2, 16] };
+  // What one learns further up a path looks grander: bigger, with a second ring, then the points of a star. So many diamonds say which step it is.
+  const SIZE = [1, 0.94, 1, 1.07, 1.14], star = (n, r, out) => Array.from({ length: n * 2 }, (_, i) => { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r : out; return `${i ? 'L' : 'M'}${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)}`; }).join('') + 'Z';
+  const frame = (t, r) => (t < 2 ? '' : t === 2 ? `<circle class="rank" r="${r + 4}"/>` : `<path class="rank star" d="${star(t === 3 ? 8 : 16, r + 2, r + (t === 3 ? 8 : 10))}"/>`);
+  const gems = (t, r) => Array.from({ length: t }, (_, i) => { const a = ((i - (t - 1) / 2) * 11.5) / (r + 2), x = Math.sin(a) * (r + 2), y = -Math.cos(a) * (r + 2); return `<path class="gem" d="M${x.toFixed(1)} ${(y - 5.4).toFixed(1)}l4.4 5.4l-4.4 5.4l-4.4 -5.4Z"/>`; }).join('');
   const JOIN = 'M150 66C160 60 166 72 175 65S194 60 215 60M285 60L303 57L307 70L322 60L326 72L350 66';
   hud.innerHTML = `<div id="party"></div><div id="corner"><button type="button" class="bare" data-open="map" aria-label="Map"><canvas id="mini" width="260" height="260"></canvas></button><p id="where"></p></div><div id="task"></div>
     <div id="deck"><div id="sneak" hidden></div><div id="buffs"></div><svg viewBox="0 0 500 118" aria-hidden="true"></svg><div id="belt"><button type="button" class="orb potion" data-tap="potion" data-key="potion" aria-label="Use something"><i></i><b></b><kbd></kbd></button>
@@ -35,16 +40,16 @@ export function createHud({ input, net, audio }) {
   function deal() {
     const hero = net.hero, me = game?.me; if (!hero || !me) return; const text = JSON.stringify([hero.slots, input.device, me.weapon, me.base.el, me.has('dash'), me.has('dive'), me.has('sneak')]); if (text === shownDeck) return; shownDeck = text; was = {};
     const on = { attack: { pic: icon(ARMS[me.weapon].icon), color: ELEMENTS[me.base.el][0] } };
-    hero.slots.forEach((id, i) => { if (id) on[`s${i}`] = { id, pic: moveIcon(id, MOVES.get(id)), color: ELEMENTS[MOVES.get(id).el][0] }; }); if (!on.s4 && me.has('dive')) on.s4 = { id: 'dive', pic: icon('mag.storm'), color: ELEMENTS.storm[0] }; if (me.has('dash')) on.dash = { pic: icon('dex.mobility'), color: '#a8e4ff' };
-    const disc = ([k, [x, y, r]]) => { const d = on[k]; if (!d) return k === 'dash' || k === 's4' ? '' : `<g class="none" transform="translate(${x} ${y})"><circle r="9"/></g>`; const name = input.name(k), w = Math.max(24, 13 + name.length * 6.6), p = r * 1.16; return `<g class="disc" data-key="${k}" style="--c:${d.color}" transform="translate(${x} ${y})"><g class="body"><circle class="glow" r="${r + 10}"/><circle class="base" r="${r}"/><circle class="shine" r="${r}"/>${d.pic.replace('<svg class="icon"', `<svg class="pic" x="${-p / 2}" y="${-p / 2 - 1}" width="${p}" height="${p}"`)}<circle class="wait" r="${r / 2}" stroke-width="${r}" pathLength="100" transform="rotate(-90) scale(1 -1)"/><circle class="ring" r="${r}"/><circle class="fill" r="${r + 4.5}" pathLength="100" transform="rotate(-90)"/><text class="secs" y="7"></text><g class="key" transform="translate(0 ${r + 1})"><rect x="${-w / 2}" y="-8.5" width="${w}" height="17" rx="8.5"/><text y="4.2">${esc(name)}</text></g></g></g>`; };
-    arch.innerHTML = `<defs><radialGradient id="shine" cy=".8" r=".85"><stop stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${on.s1 && on.s2 && on.s3 ? `<path class="join" d="${JOIN}"/>` : ''}${Object.entries(DISCS).map(disc).join('')}`;
+    hero.slots.forEach((id, i) => { if (id) on[`s${i}`] = { id, pic: moveIcon(id, MOVES.get(id)), color: ELEMENTS[MOVES.get(id).el][0], tier: ABILITIES.get(id)?.tier ?? 1 }; }); if (!on.s4 && me.has('dive')) on.s4 = { id: 'dive', pic: icon('mag.storm'), color: ELEMENTS.storm[0] }; if (me.has('dash')) on.dash = { pic: icon('dex.mobility'), color: '#a8e4ff' };
+    const disc = ([k, [x, y, r0]]) => { const d = on[k], r = Math.round(r0 * SIZE[d?.tier ?? 2]); if (!d) return k === 'dash' ? '' : `<g class="none" transform="translate(${x} ${y})"><circle r="9"/></g>`; const name = input.name(k), w = Math.max(24, 13 + name.length * 6.6), p = r * 1.16; return `<g class="disc" data-key="${k}" style="--c:${d.color}" transform="translate(${x} ${y})"><g class="body"><circle class="glow" r="${r + 10}"/>${d.tier ? frame(d.tier, r) : ''}<circle class="base" r="${r}"/><circle class="shine" r="${r}"/>${d.pic.replace('<svg class="icon"', `<svg class="pic" x="${-p / 2}" y="${-p / 2 - 1}" width="${p}" height="${p}"`)}<circle class="wait" r="${r / 2}" stroke-width="${r}" pathLength="100" transform="rotate(-90) scale(1 -1)"/><circle class="ring" r="${r}"/><circle class="fill" r="${r + 4.5}" pathLength="100" transform="rotate(-90)"/>${d.tier ? gems(d.tier, r) : ''}<text class="secs" y="7"></text><g class="key" transform="translate(0 ${k === 'dash' ? -r - 1 : r + 1})"><rect x="${-w / 2}" y="-8.5" width="${w}" height="17" rx="8.5"/><text y="4.2">${esc(name)}</text></g></g></g>`; };
+    arch.setAttribute('viewBox', on.dash ? '0 -24 500 142' : '0 0 500 118'); arch.innerHTML = `<defs><radialGradient id="shine" cy=".8" r=".85"><stop stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${on.s1 && on.s2 && on.s3 ? `<path class="join" d="${JOIN}"/>` : ''}${Object.entries(DISCS).map(disc).join('')}`;
     discs = [...arch.querySelectorAll('.disc')].map((g) => ({ g, k: g.dataset.key, id: on[g.dataset.key].id, m: MOVES.get(on[g.dataset.key].id), wait: g.querySelector('.wait'), fill: g.querySelector('.fill'), secs: g.querySelector('.secs') }));
     life('.potion kbd').textContent = input.name('potion'); life('.xp kbd').textContent = input.name('tree'); touch();
     for (const d of discs) d.touch = $(`#touch [data-hold="${d.k}"]`);
   }
   function touch() {
     const t = $('#touch'), me = game.me, hero = net.hero, b = (key, pic, cls = '', color = '') => `<button type="button" class="${cls}" data-hold="${key}" aria-label="${key}" style="--c:${color || '#dfe6ee'}">${pic}</button>`; if (input.device !== 'touch') { t.innerHTML = ''; return; }
-    t.innerHTML = `${b('attack', icon(ARMS[me.weapon].icon), 'big')}${b('jump', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14l7-8 7 8M5 20h14"/></svg>')}${me.has('dash') ? b('dash', icon('dex.mobility'), '', '#a8e4ff') : ''}${hero.slots.map((id, i) => (id ? b(`s${i}`, moveIcon(id, MOVES.get(id)), '', ELEMENTS[MOVES.get(id).el][0]) : '')).join('')}${me.has('lock') ? b('lock', icon('dex.precision'), 'small') : ''}${me.has('sneak') ? b('sneak', icon('dex.stealth'), 'small low') : ''}<nav>${[['bag', 'con.armor', 'Bag'], ['pause', 'cra.gadgets', 'Menu']].map(([k, i, n]) => `<button type="button" data-open="${k}" aria-label="${n}">${icon(i)}</button>`).join('')}</nav>`;
+    t.innerHTML = `${b('attack', icon(ARMS[me.weapon].icon), 'big')}${b('jump', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14l7-8 7 8M5 20h14"/></svg>')}${me.has('dash') ? b('dash', icon('dex.mobility'), '', '#a8e4ff') : ''}${hero.slots.map((id, i) => (id ? b(`s${i}`, moveIcon(id, MOVES.get(id)) + tierMark(id), `rank${ABILITIES.get(id)?.tier ?? 1}`, ELEMENTS[MOVES.get(id).el][0]) : '')).join('')}${me.has('lock') ? b('lock', icon('dex.precision'), 'small') : ''}${me.has('sneak') ? b('sneak', icon('dex.stealth'), 'small low') : ''}<nav>${[['bag', 'con.armor', 'Bag'], ['pause', 'cra.gadgets', 'Menu']].map(([k, i, n]) => `<button type="button" data-open="${k}" aria-label="${n}">${icon(i)}</button>`).join('')}</nav>`;
   }
   function drawDeck(me, hero, dt) {
     const most = me.stat('hp'), hp = Math.max(0, me.hp / most); bars('.hp', hp, `${Math.ceil(me.hp)}`); lag = hp > lag ? hp : lag + (hp - lag) * Math.min(1, dt * 3); life('.hp s').style.transform = `scaleX(${lag})`; set('low', hp < 0.3 && hp > 0, (v) => hud.classList.toggle('low', v));
@@ -75,9 +80,21 @@ export function createHud({ input, net, audio }) {
     for (const [who, el] of plate) if (!want.has(who)) { el.remove(); plate.delete(who); }
     for (const [who, w] of want) { let el = plate.get(who); if (!el) { el = document.createElement('div'); el.className = `plate ${w.foe ? 'foe' : w.friend ? 'friend' : 'folk'}`; el.innerHTML = `<span></span>${w.share !== undefined ? '<div><i></i></div>' : ''}`; plates.append(el); plate.set(who, el); } const at = flat(who.x, who.y + w.up, who.z); el.hidden = !at; if (!at) continue; const text = w.foe ? `${w.name} <em class="${w.rank}">${w.sub}</em>` : `${esc(w.name)}${w.sub ? ` <em>${w.sub}</em>` : ''}${w.down ? ' <em>needs help</em>' : ''}`; if (el.text !== text) el.firstChild.innerHTML = el.text = text; if (w.share !== undefined) el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, w.share))})`; el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -100%)`; }
   }
+  /** Where the pings are: over the spot, or at the rim of the picture on the side to turn to. */
+  const pins = new Map();
+  function drawPings() {
+    const { me, pings } = game.place, list = pings.list(); for (const [id, el] of pins) if (!list.some((p) => p.id === id)) { el.remove(); pins.delete(id); }
+    for (const p of list) {
+      let el = pins.get(p.id); if (!el) { el = document.createElement('div'); el.className = 'ping'; el.innerHTML = '<svg viewBox="-11 -29 22 31"><path d="M0 0C-4-8-9-11-9-18A9 9 0 0 1 9-18C9-11 4-8 0 0Z"/><circle cy="-18" r="3.4"/></svg><b></b><span></span>'; plates.append(el); pins.set(p.id, el); }
+      const at = pings.toward(p), far = Math.hypot(at.x - me.x, at.z - me.z); v.set(at.x, at.y + 2.4, at.z).applyMatrix4(game.camera.matrixWorldInverse); const back = v.z > -0.1; v.applyMatrix4(game.camera.projectionMatrix); let x = v.x, y = v.y; if (back) { x = -x; y = -1; }
+      const out = back || Math.abs(x) > 0.92 || y > 0.8 || y < -0.5; if (out) { const k = Math.max(Math.abs(x) / 0.92, y > 0 ? y / 0.8 : -y / 0.5); x /= k; y /= k; }
+      el.classList.toggle('out', out); el.style.setProperty('--c', p.color); el.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+      const name = p.mine ? '' : p.name, text = `${Math.round(far)} m${at.through ? (p.cave ? ', go in' : ', go out') : ''}`; if (el.children[1].textContent !== name) el.children[1].textContent = name; if (el.children[2].textContent !== text) el.children[2].textContent = text;
+    }
+  }
   const ui = {
     game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), roams: () => panels.now() === 'map', shut: () => panels.shut(), role: roleOf,
-    show(on) { hud.hidden = !on; if (!on) { vital.hidden = true; was.vital = false; } }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
+    show(on) { hud.hidden = !on; if (!on) { vital.hidden = true; was.vital = false; } }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); for (const el of pins.values()) el.remove(); pins.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
     loading(text) { const l = $('#loading'); l.hidden = !text; if (text) { l.querySelector('p').textContent = text; hud.hidden = true; } else hud.hidden = false; },
     arrive(zone, world) { ui.big(world.name, `${zone.town.name}, under ${zone.sky.name}`); $('#where').textContent = ''; seen = null; },
     toast(text) { const last = toasts.lastChild; if (last?.textContent === text) return; const el = document.createElement('p'); el.textContent = text; toasts.append(el); while (toasts.children.length > 4) toasts.firstChild.remove(); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); },
@@ -103,7 +120,7 @@ export function createHud({ input, net, audio }) {
         set('where', `${esc(name)}${level ? `<small>${level}</small>` : ''}`, (v) => { $('#where').innerHTML = v; }); if (name !== seen) { if (seen !== null && (bigT <= 0 || cave) && name !== 'The green fields') ui.big(name, level && `Foes of level ${much}`); seen = name; game.deed('place', 1, name); }
         set('task', here.length ? here.slice().sort((a, b) => (b.have >= b.need) - (a.have >= a.need)).map((t) => `<b>${esc(t.name)}</b><span>${t.have >= t.need ? 'Done. Get your reward' : `${Math.floor(t.have)} of ${t.need}`}</span>`).join('') : hero.xp >= 1 && !hero.owned.length ? `<b>You have ${hero.xp} XP to spend</b><span><kbd>${input.name('tree')}</kbd> Learn something</span>` : '', (v) => { $('#task').innerHTML = v; });
       }
-      drawPlates(); if (bigT > 0 && (bigT -= dt) <= 0) $('#big').className = '';
+      drawPlates(); drawPings(); if (bigT > 0 && (bigT -= dt) <= 0) $('#big').className = '';
     },
   };
   input.onDevice = () => ui.device(); document.body.dataset.device = input.device; return ui;
