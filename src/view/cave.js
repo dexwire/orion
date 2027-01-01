@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CRYSTAL_COLORS, LILY_COLORS } from '../art/shape.js';
 import { noise, smooth } from '../art/noise.js';
 import { rocky } from '../art/surface.js';
-import { createLava, createWater, propsMaker, still } from './frame.js';
+import { createLava, createWater, propsMaker, seeThrough, still } from './frame.js';
 
 /** Everything in the caves that shines: { x, y, z, color, reach, power }. */
 function caveLights(land) {
@@ -198,7 +198,7 @@ function* createCaveRock(land, lights, survey) {
       // The light of crystals and fires is worked out per point, and catches on the relief as if it came from above.
       shader.fragmentShader = `varying vec3 vShine;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec3 smoothly = normalize(vNormal);\ntotalEmissiveRadiance += diffuseColor.rgb * vShine * 2.6 * clamp(1.0 + (dot(normal, normalize(vViewPosition)) - dot(smoothly, normalize(vViewPosition))) * 1.6, 0.25, 2.2);');
     };
-    rocky(material);
+    rocky(material); const skin = seeThrough(material, false);
   const group = new THREE.Group(), at = new THREE.Vector3();
   for (const index of pieces.values()) {
     if (!index.length) continue; yield;
@@ -208,7 +208,7 @@ function* createCaveRock(land, lights, survey) {
     const box = new THREE.Box3();
     for (const i of index) box.expandByPoint(at.fromBufferAttribute(g.attributes.position, i));
     part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const mesh = new THREE.Mesh(part, material);
+    const mesh = new THREE.Mesh(part, skin);
     mesh.receiveShadow = mesh.userData.own = true;
     group.add(mesh);
   }

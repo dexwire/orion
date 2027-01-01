@@ -181,7 +181,7 @@ test('gold buys looks and things that are used up, and nothing that lasts', () =
 
 test('heroes from before keep their moves, their clothes and their strength', () => {
   const old = { ...newHero('x', { kind: 'fox' }), look: { kind: 'fox', cloth: '#123456', wings: 'bat' }, tech: ['dash', 'charge', 'glide', 'fly', 'dive'], wear: ['party'], xp: 2, earned: 80 }; delete old.items; old.gear.armor = { uid: 'a', kind: 'armor', tier: 9, rare: 0, stats: { armor: 3.15 }, name: 'Plate' };
-  const h = readHero(JSON.stringify(old)), s = derive(h); assert.equal(h.tech, undefined); for (const k of ['dash', 'charge', 'chargeall', 'glide', 'fly', 'dive']) assert.ok(s[k], k); assert.ok(s.hp >= 154 && s.armor >= 3.15); assert.ok(h.items.heal > 0);
+  const h = readHero(JSON.stringify(old)), s = derive(h); assert.equal(h.tech, undefined); for (const k of ['dash', 'charge', 'chargeall', 'glide', 'fly', 'dive']) assert.ok(s[k], k); assert.deepEqual(h.slots.map((id) => MOVES.get(id)?.move).filter(Boolean).sort(), ['dash', 'dive', 'fly']); const bare = { ...h, slots: Array(6).fill(null) }; assert.deepEqual(readHero(JSON.stringify(bare)).slots, bare.slots, 'what was taken off stays off'); assert.ok(s.hp >= 154 && s.armor >= 3.15); assert.ok(h.items.heal > 0);
   for (const q of h.owned.map((id) => ABILITIES.get(id))) assert.ok(q && (!q.needs || h.owned.includes(q.needs.id)), q?.id); const l = fitting(h, { hat: 'party' }); assert.deepEqual([l.cloth, l.outfit ?? null, l.wings, l.hat], ['#123456', null, 'bat', 'party']); assert.equal(fitting(h, { outfit: 'royal' }).outfit ?? null, null); assert.equal(readHero(JSON.stringify(h)).wear.length, h.wear.length);
 });
 

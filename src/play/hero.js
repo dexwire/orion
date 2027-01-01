@@ -9,7 +9,7 @@ export const TUNE = {
   run: 6.2, walk: 2.2, gravity: 17, jump: 7.4, airSpeed: 6.4, step: 0.45, early: 0.14, coyote: 0.1,
   dashSpeed: 15, dashTime: 0.42, dashRest: 0.12, stamina: 100, dashCost: 30, breath: 22, breathWait: 0.7,
   glideSink: -1.2, glideSpeed: 9.6, flySpeed: 7, climb: 4.4, flyHold: 0.18, ceiling: 26, wind: 100, windUse: 11, windClimb: 20,
-  dive: 30, diveRest: 5, tap: 0.22, charge: 0.95, charged: 2.3, wider: 1.4, mercy: 0.6, regen: 5, regenWait: 6, combo: 0.55, revive: 3,
+  dive: 30, tap: 0.22, charge: 0.95, charged: 2.3, wider: 1.4, mercy: 0.6, regen: 5, regenWait: 6, combo: 0.55, revive: 3,
 };
 export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature. Only giants need more room, see wide
 const HURTS = [1, 1.2, 1.9], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -123,7 +123,6 @@ export class Me {
     return false;
   }
   startDash(dir) {
-    if (!this.has('dash')) return false;
     const cost = TUNE.dashCost * (1 - this.stat('dashes'));
     if (this.busy() || this.dash > 0 || this.dashRest > 0) return false;
     if (this.stamina < cost) { this.world.deny('dash'); return false; }
@@ -139,10 +138,26 @@ export class Me {
     this.combo = this.since < TUNE.combo ? (this.combo + 1) % 3 : 0; this.swing();
   }
   swing() { this.attackTime = 0; this.next = false; this.struck = new Set(); this.shot = false; this.power1 = 0; this.act = null; const t = ARMS[this.weapon].far && this.world.target(this, 7); if (t) this.yaw = Math.atan2(this.x - t.x, this.z - t.z); this.foeT = Math.min(this.foeT, 3); }
+  /** Whether something that one switches on and off is on. */
+  on(id) { const m = MOVES.get(id); return m?.move ? { sneak: this.sneak, glide: this.gliding && !this.flying && !this.diving, fly: this.flying, dive: !!this.diving, dash: this.dash > 0 && !this.runs }[m.move] : !!m?.mount && this.buffs.some((b) => b.id === id); }
+  fold() { this.gliding = this.flying = false; this.world.sound('wings', this, { pitch: 0.8 }); }
+  /** A way to move that sits on a button. */
+  go(m, slot) {
+    const w = this.world, no = (why) => w.deny(`s${slot}`, why); if (this.busy()) return;
+    if (this.wait(m.id) > 0) return no();
+    if (m.move === 'dash') { if (this.startDash(this.way ?? { x: 0, z: 0 }) === false && this.stamina < TUNE.dashCost * (1 - this.stat('dashes'))) no(); return; }
+    if (m.move === 'sneak') { if (!this.sneak && !this.grounded) return no('You can sneak on the ground.'); if (!this.sneak && this.buffs.some((b) => b.mount)) return no('Get off first.'); this.sneak = !this.sneak; w.sound('pickup', this, { pitch: this.sneak ? 0.6 : 0.8, gain: 0.25 }); return; }
+    if (m.move === 'dive') { if (this.grounded || this.y - w.zone.floor(this.x, this.z, this.y) < 1.5) return no('This works from up in the air.'); this.startDive(m); return; }
+    if (this.on(m.id)) return this.fold();
+    if (this.buffs.some((b) => b.mount)) return no('Get off first.');
+    if (m.move === 'glide') { if (this.grounded) return no('Jump first, and then glide.'); this.gliding = true; this.flying = false; } else { if (this.wind < 8) return no('Your wings are tired. They rest on the ground.'); if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 1; } this.gliding = this.flying = true; }
+    this.sneak = false; w.sound('wings', this);
+  }
   /** An ability goes on its way, or starts to charge. */
   use(slot, input) {
     const id = this.hero.slots[slot], m = MOVES.get(id);
     if (!m) return this.world.deny(`s${slot}`, 'Nothing is on this button yet. Learn an ability with a button of its own.');
+    if (m.move) return this.go(m, slot);
     if (this.ails.hush) return this.world.deny(`s${slot}`, 'You are silenced for a moment.');
     if (this.busy() || this.held || this.act) return;
     const ridden = m.mount && this.buffs.find((b) => b.id === id); if (ridden) { this.buffs = this.buffs.filter((b) => b !== ridden); this.getOff(ridden); return; }
@@ -176,14 +191,13 @@ export class Me {
 
     if (this.ride) return this.carried(dt);
     const c = Math.cos(camYaw), s = Math.sin(camYaw), mx = input.move.x, my = input.move.y, dir = { x: mx * c - my * s, z: -mx * s - my * c }, mag = this.busy() ? 0 : Math.min(1, Math.hypot(mx, my));
+    this.way = dir; if (this.sneak && !this.hero.slots.some((id) => MOVES.get(id)?.move === 'sneak')) this.sneak = false;
     // Buttons
     if (input.pressed('jump')) this.jumpT = 0;
     if (!this.busy()) {
       if (this.jumpT < TUNE.early) this.jump();
-      if (input.pressed('sneak') && !this.has('sneak')) w.say('You have not learned to sneak. Sneaker in Stealth and Light Touch in Thieving teach it.'); else if (input.pressed('sneak')) { this.sneak = !this.sneak && this.grounded && !this.buffs.some((b) => b.mount); w.sound('pickup', this, { pitch: 0.6, gain: 0.25 }); }
-      if (input.pressed('dash')) this.startDash(dir);
       if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && ARMS[this.weapon].far) this.attack();
-      for (let i = 0; i < SLOTS; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
+      for (let i = 0; i < SLOTS; i++) if (input.pressed(`s${i}`)) this.use(i, input);
       if (input.pressed('potion')) this.itemHeld = 0;
       if (input.pressed('swap')) this.nextItem();
       if (this.itemHeld !== undefined) { if (input.held('potion')) { this.itemHeld += dt; if (this.itemHeld > 0.4) { this.nextItem(); this.itemHeld = -0.15; this.itemTurned = true; } } else { if (!this.itemTurned) this.useItem(); this.itemHeld = undefined; this.itemTurned = false; } }
@@ -207,11 +221,8 @@ export class Me {
     if (want !== null && this.dash <= 0) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * (1 - Math.exp(-rate * dt)));
     // Wings
     if (!this.grounded && !this.busy() && this.dash <= 0) {
-      const fly = this.has('fly') && this.wind > 0;
       this.held2 = input.held('jump') ? (this.held2 ?? 0) + dt : 0;
-      if (this.has('glide') && !(this.climbing > 0) && !this.gliding && !this.flying && this.held2 > TUNE.flyHold && (this.vy < 2 || fly)) { this.gliding = true; this.flying = fly; w.sound('wings', this); }
-      if (this.flying && this.held2 > 0 && this.wind > 0) { this.vy = damp(this.vy, TUNE.climb, 4, dt); this.wind -= (TUNE.windClimb / (1 + this.stat('lungs'))) * dt; } else if (this.flying && this.wind > 0) { this.vy = damp(this.vy, 0, 4, dt); this.wind -= (TUNE.windUse / (1 + this.stat('lungs'))) * dt; } else if (this.gliding) { this.flying = false; this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); if (!this.held2) this.gliding = false; }
-      if (this.flying && input.pressed('jump') && this.lastTap < 0.3) this.flying = this.gliding = false; if (input.pressed('jump')) this.lastTap = 0; this.lastTap = (this.lastTap ?? 9) + dt;
+      if (this.flying && this.held2 > 0 && this.wind > 0) { this.vy = damp(this.vy, TUNE.climb, 4, dt); this.wind -= (TUNE.windClimb / (1 + this.stat('lungs'))) * dt; } else if (this.flying && this.wind > 0) { this.vy = damp(this.vy, 0, 4, dt); this.wind -= (TUNE.windUse / (1 + this.stat('lungs'))) * dt; } else if (this.gliding) { this.flying = false; this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); }
     }
     if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); this.airJumps = 0; }
     const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * (this.sneak && this.grounded ? 0.5 + this.stat('speed') * 0.3 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
@@ -289,7 +300,7 @@ export class Me {
     if (this.next && this.attackTime > windup + active + recover * 0.35) { this.combo = (this.combo + 1) % 3; this.swing(); return; }
     if (this.attackTime > windup + active + recover) { this.attackTime = -1; this.since = 0; }
   }
-  startDive() { if (this.wait('dive') > 0) return this.world.deny('s4'); this.cancel(); this.diving = { from: this.y, t: 0 }; this.gliding = true; this.flying = false; this.vy = 2.5; this.world.sound('call', this); }
+  startDive(m) { this.cancel(); this.diving = { m, from: this.y, t: 0 }; this.gliding = true; this.flying = false; this.vy = 2.5; this.world.sound('call', this); }
   dive(dt) { this.diving.t += dt; this.vx = damp(this.vx, -Math.sin(this.yaw) * 7, 6, dt); this.vz = damp(this.vz, -Math.cos(this.yaw) * 7, 6, dt); this.vy = damp(this.vy, this.diving.t < 0.16 ? 2 : -TUNE.dive, this.diving.t < 0.16 ? 6 : 9, dt); this.world.effects.trail({ x: this.x, y: this.y + 0.6, z: this.z }, 'storm', 2); }
-  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.diving = null; this.cool.dive = this.waits.dive = TUNE.diveRest; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'storm', fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
+  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.rest(this.diving.m); this.diving = null; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'storm', fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
 }

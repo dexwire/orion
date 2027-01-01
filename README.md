@@ -20,7 +20,7 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 - **Levels.** One scale for everyone. Your level comes from the XP you have spent in the tree: level 5 is 100 XP, level 10 is 490, level 20 is 2170. A foe's level is what its own abilities would cost a hero. Foes at your level or one above give the usual XP, those further above give up to twice as much, those below give less, and those four or more below give none.
 - **Work.** The crier, village elders, the guides at the towns below, a scout on the road into every biome, and the wardens give it out. You can have five jobs at once, and any of them pays. Some need a fight. Others ask you to gather, to take back what was stolen, or to listen to a camp without being seen.
 - **Gathering.** Sparkles show what can be picked up, and F does it. There are 33 kinds, two or three for each kind of land. They give XP, the trader buys them, and they grow back. A hero can grow without ever fighting.
-- **Sneaking.** Learned in the tree: Sneaker and Light Touch teach it, Light Touch also picks pockets, and Palm It takes stolen goods. Then it is Z, L3 or the Sneak button. Foes see half as far, and hardly anything behind them. A blow they did not see coming does half as much again.
+- **Sneaking.** Learned in the tree: Sneaker and Light Touch teach it, Light Touch also picks pockets, and Palm It takes stolen goods. It goes on one of the six ability buttons, which switches it on and off. Foes see half as far, and hardly anything behind them. A blow they did not see coming does half as much again.
 - **Masters.** Nine of them live in the villages, one for each part of the skill tree. Each has a trial for every path, and every trial can be passed three times.
 - **Strengths and weaknesses.** Every attack is one of nine kinds. Every foe takes half as much again from some of them and less from others. The codex says which, once you have beaten one.
 - **The menu.** Esc or ☰ opens it, with the skill tree, bag, map, codex, friends and settings. The skill tree shows all 994 abilities on one map and each can be read, learned or not. The codex has a page for each of the 70 foes, with what it has learned at every level, which fills in once you have beaten one.
@@ -30,18 +30,19 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 
 ## Controls
 
+Everything a hero has learned to do goes on one of six buttons, also dashing, sneaking, gliding, flying and the storm dive. What can be switched on lights up while it is on. The camera keeps one distance, which only grows with the hero, and looks through whatever gets in the way.
+
 | | Controller | Keyboard and mouse |
 | --- | --- | --- |
 | Move, look | Sticks | W A S D, mouse |
-| Jump, hold for wings | A | Space |
+| Jump, hold to climb while flying | A | Space |
 | Attack, hold to charge | RT | Left click |
-| Abilities 1 to 6 | LT, LB, RB, LB+RB, B, D-pad left | Right click, Q, E, R, C, V |
-| Dash | X | Shift |
+| Abilities 1 to 6 | LT, LB, RB, LB+RB, B, X | Right click, Q, E, R, C, V |
 | Use the chosen potion or bomb | D-pad down | H |
 | Choose another one | Hold D-pad down | G |
 | Lock on, change target | R3, flick the right stick | T, X |
 | Talk, open, enter | Y | F |
-| Learn, bag, map, menu | Up, right, Back, Start | Tab, I, M, Esc |
+| Learn, bag, map, menu | Up, right, left, Start | Tab, I, M, Esc |
 
 Nothing stops while a menu is open, also for someone alone: foes keep coming, a line along the top shows your health, and a warning appears when you are hurt. With the map open you can walk on. W A S D and Space work as always, dragging the map looks round and the wheel comes closer. On a controller the left stick walks, the right one looks, Y jumps, LT and RT come closer or go farther, and the pad picks a place. A click on the map, a tap, or X and then A, pings a spot. Everyone has one ping at a time. It stands in the world as a beam with the distance, friends in the same world see it in a colour of its own with your name, and it goes away when you get there or pick it again. Touch screens get a pad and a jump button on the map.
 
