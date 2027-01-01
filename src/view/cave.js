@@ -227,7 +227,7 @@ export function createCaveView(renderer, zone) {
   const pour = (l) => ({ ...l, top: caves.sample(l.x, l.z).ceil });
   if (caves.lakes.length) rock.add(createLava({ pools: caves.lakes.map((l) => ({ ...l, r: l.r - 0.7 })), falls: caves.lakes.filter((l) => l.fall).map(pour) }, time));
   if (caves.ponds.length) rock.add(createWater(caves.ponds.map(pour), time, true));
-  for (const e of zone.exits) rock.add(createPortal({ ...e, y: e.y - 0.1 }, time, '#dfe8ff', 2.2));
+  for (const e of zone.exits) rock.add(createPortal({ ...e, y: e.y - 0.1 }, time, '#e6efff', 2.2, true));
   still(rock);
   scene.add(rock);
   const seal = zone.gate && createSeal(zone.gate, time, color);

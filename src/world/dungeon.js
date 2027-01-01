@@ -2,13 +2,15 @@
 // No drawing. view/cave.js turns the shape into rock.
 import { CAP } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
+import { insideOf } from '../rules/foes.js';
 import { Zone, seedOf } from './zone.js';
 
 const STEP = 0.5, REACH = 6, TURN = Math.PI * 2;
 /** room: how high the caverns are, compared to the usual. */
 const KINDS = { icecave: 1.1, magma: 1, goldmine: 0.95, grotto: 1, shrooms: 1.05, crystal: 1.1, crypt: 0.85 };
 
-export function createDungeon(worldSeed, { id, kind, level, name, out }) {
+/** level: how large and how well guarded it is. How strong the foes are depends on the heroes who come, see Zone. */
+export function createDungeon(worldSeed, { id, kind, biome, level, name, out }) {
   const rand = random(seedOf(`dungeon ${worldSeed} ${id} ${kind}`));
   const rooms = [], tunnels = [];
   const add = (from, r, extra = {}) => {
@@ -168,9 +170,9 @@ export function createDungeon(worldSeed, { id, kind, level, name, out }) {
   rooms.forEach((c, i) => {
     c.floor = sample(c.x, c.z).floor;
     if (c.role === 'entry') return;
-    const pack = { id: `${id}r${i}`, x: c.x, z: c.z, biome: kind, level, size: c.role === 'fight' ? 3 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 2), seed: Math.floor(rand() * 1e6), reach: c.r - 2 };
-    if (c.role === 'lair') Object.assign(pack, { size: 1, boss: true, level: level + 1 });
-    if (c.role === 'seal') Object.assign(pack, { seal: true, giant: level > 2 && rand() < 0.5, level: level });
+    const pack = { id: `${id}r${i}`, x: c.x, z: c.z, biome: kind, lives: insideOf({ kind, biome }), size: c.role === 'fight' ? 3 + Math.floor(rand() * 2) : 2 + Math.floor(rand() * 2), seed: Math.floor(rand() * 1e6), reach: c.r - 2 };
+    if (c.role === 'lair') Object.assign(pack, { size: 1, boss: true });
+    if (c.role === 'seal') Object.assign(pack, { seal: true, giant: level > 2 && rand() < 0.5 });
     packs.push(pack);
     if (c.role === 'fight') return;
     if (c.role === 'treasure' || c.role === 'seal') {
@@ -218,8 +220,11 @@ export function createDungeon(worldSeed, { id, kind, level, name, out }) {
   }
 
   const shares = () => ({ [kind]: 1 });
+  /** 0 at the way in, 1 in the lair. Caverns on the side count like those they lie next to. */
+  const far = new Map([[entry, 0], [lair, 1], ...spine.map((c, i) => [c, (i + 1) / (spine.length + 1)])]); for (const t of tunnels) for (const [a, b] of [[t.a, t.b], [t.b, t.a]]) if (!far.has(b) && far.has(a)) far.set(b, far.get(a));
+  const deep = (x, z) => far.get(rooms.reduce((p, c) => (Math.hypot(c.x - x, c.z - z) - c.r < Math.hypot(p.x - x, p.z - z) - p.r ? c : p))) ?? 0.5;
   return new Zone({
-    kind: 'cave', id, look: kind, level, name, seed: worldSeed, props, colliders, packs, chests, exits, rooms, tunnels, gate, seals: seals.map((c) => `${id}r${rooms.indexOf(c)}`), spawn, lair,
+    kind: 'cave', id, look: kind, biome, name, deep, seed: worldSeed, props, colliders, packs, chests, exits, rooms, tunnels, gate, seals: seals.map((c) => `${id}r${rooms.indexOf(c)}`), spawn, lair,
     pools: lakes.map((p) => ({ ...p, r: p.r - 0.5 })), waters: waterholes.map((w) => ({ ...w, r: w.r - 0.2 })),
     caves: { sample, skin, box, away, shares, lakes, ponds: waterholes, mouths: [], kinds: [kind] },
     height: (x, z) => sample(x, z).floor,

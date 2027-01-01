@@ -76,6 +76,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 .outside > .scroll > h4:first-child { margin-top: 0; }
 .outside h2, .maker h2 { font-size: 2.8rem; }
 .outside > .scroll, .maker > .scroll { flex: 1; min-height: 0; padding-right: 0.75rem; }
+.maker > .scroll { padding-right: 2.5rem; }
 .outside > footer:not(.keys-help), .maker footer { display: flex; flex-wrap: wrap; gap: 0.6rem; padding-right: 2.5rem; }
 .maker footer button.main { flex: 1; font-size: 1.25rem; min-height: 3.2rem; }
 .maker footer input { flex: 1 1 100%; font-size: 1.25rem; min-height: 3.2rem; }
@@ -161,6 +162,7 @@ kbd { font: 800 0.875rem/1 'Alegreya Sans', sans-serif; padding: 0.25rem 0.45rem
 #hud.under { opacity: 0; pointer-events: none; }
 #hud.under * { pointer-events: none !important; }
 .card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 1rem 1.1rem; background: var(--well); border-radius: 1rem; }
+.card.done { box-shadow: inset 0 0 0 2px var(--gold); }
 .card h3 { font: 600 1.5rem/1.05 var(--display); }
 .card > button, .card > .ok { margin-top: auto; }
 button.main:disabled, .card button:disabled { background: var(--line); }
@@ -385,7 +387,7 @@ dd { font-weight: 700; text-align: right; }
 #task { position: absolute; left: var(--safe); top: 1rem; display: grid; gap: 0.15rem; max-width: 18rem; }
 #party:not(:empty) ~ #task { top: 7rem; }
 #task b { font: 600 1.35rem/1.1 var(--display); color: var(--gold); }
-#task span { font-weight: 700; }
+#task span { font-weight: 700; margin-bottom: 0.35rem; }
 #task kbd { margin-right: 0.3rem; }
 #near { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 1.1rem 0.5rem 0.6rem; border-radius: 999px; background: rgb(7 12 10 / 0.82); box-shadow: inset 0 0 0 1px #ffffff33; font-weight: 700; font-size: 1.125rem; pointer-events: auto; overflow: hidden; cursor: pointer; animation: pop 0.16s ease-out; }
 @keyframes pop { from { opacity: 0; scale: 0.9; } }
@@ -423,6 +425,8 @@ body:has(.panel.game:not([hidden])) #toasts { left: 50%; translate: -50%; justif
 #toasts .item b { display: block; color: var(--rare); font: 600 1.35rem/1.1 var(--display); }
 #toasts .out { opacity: 0; }
 @keyframes in { from { transform: translateX(-1rem); opacity: 0; } }
+#shade { position: fixed; z-index: 7; inset: 0; background: #060808; opacity: 0; pointer-events: none; transition: opacity 0.4s ease-out; }
+#shade.on { opacity: 1; transition: opacity 0.17s ease-in; }
 #loading { position: fixed; z-index: 8; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1.4rem; background: radial-gradient(circle at 50% 45%, #22302a, #0f1613 70%); }
 #loading p { font: 600 clamp(2.4rem, 6vw, 4rem)/1 var(--display); text-align: center; }
 #loading i { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 5px solid var(--well); border-top-color: var(--gold); animation: turn 0.9s linear infinite; }

@@ -92,6 +92,15 @@ test('XP buys moves and abilities in order, and can be taken back', () => {
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('learn', { id: 'dex.wings.fledgling' }); assert.equal(heroOf(db, a).look.wings, 'usual'); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
 
+test('three jobs at once, each counting what it asks for, and foes that go by who is there', () => {
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a), beat = (id, kind, level = 1) => { a.go('claim', { list: [{ id, kind, level }] }); a.go('hit', { list: [[id, 99999]] }); }, have = () => heroOf(db, a).jobs.map((j) => j.have);
+  a.go('enter', { world, zone: 'd3', hero: a.hero }); assert.equal(JSON.parse(db.actors.get(a.account ?? [...db.actors.rows.keys()][0]).look).level, 1);
+  a.go('bounty', { kind: 'boss', name: 'the lord', zone: 'd3', level: 2 }); a.go('bounty', { kind: 'any', name: 'all', zone: 'd3', level: 2 }); assert.throws(() => a.go('bounty', { kind: 'any', name: 'all', zone: 'd3' }), /already/); a.go('bounty', { kind: 'wild', name: 'forest', zone: 'forest', level: 2 }); assert.throws(() => a.go('bounty', { kind: 'raider', name: 'more' }), /jobs/);
+  beat('a.0', 'wolfkin'); assert.deepEqual(have(), [0, 1, 0]); beat('b.0', 'icelair'); assert.deepEqual(have(), [1, 2, 0]);
+  a.go('enter', { world, zone: 'land', hero: a.hero }); beat('c.0', 'wolfkin'); beat('d.0', 'djinn'); assert.deepEqual(have(), [1, 2, 1]);
+  const foe = () => [...db.foes.rows.values()].find((f) => f.id.endsWith('/e.0')); a.go('claim', { list: [{ id: 'e.0', kind: 'raider', level: 2 }] }); a.go('claim', { list: [{ id: 'e.0', kind: 'raider', level: 5 }] }); assert.equal(foe().level, 5, 'unhurt ones change'); a.go('hit', { list: [['e.0', 3]] }); a.go('claim', { list: [{ id: 'e.0', kind: 'raider', level: 2 }] }); assert.equal(foe().level, 5, 'hurt ones stay as they are');
+});
+
 test('chests, bounties and town projects', (t) => {
   OPEN.chests = true; t.after(() => { OPEN.chests = false; }); // they are out for now, but still work
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'd0', hero: a.hero });
@@ -99,7 +108,7 @@ test('chests, bounties and town projects', (t) => {
   let h = heroOf(db, a); assert.equal(h.bag.length, 0); assert.equal(Object.values(h.items).reduce((m, n) => m + n, 0), 4); assert.ok(h.gold > 40); const before = h.gold;
   a.go('bounty', { kind: 'raider', name: 'raiders', level: 2 });
   for (let i = 0; i < 6; i++) { a.go('claim', { list: [{ id: `x.${i}`, kind: 'raider', level: 1 }] }); a.go('hit', { list: [[`x.${i}`, 999]] }); }
-  a.go('payday'); assert.throws(() => a.go('payday'), Refusal); assert.ok(heroOf(db, a).gold > before);
+  const job = heroOf(db, a).jobs[0].id; a.go('payday', { id: job }); assert.throws(() => a.go('payday', { id: job }), Refusal); assert.ok(heroOf(db, a).gold > before);
   const row = db.heroes.get(a.hero); h = JSON.parse(row.data); h.gold = 130; db.heroes.put({ ...row, data: JSON.stringify(h) });
   a.go('build', { id: 'forge' }); assert.equal(db.marks.get(`${world}/town:forge`).value, 1); assert.throws(() => a.go('build', { id: 'forge' }), /gold/);
 });

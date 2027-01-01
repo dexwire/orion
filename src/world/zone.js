@@ -1,6 +1,7 @@
 // Any place that can be walked in: the open land of a world, or one of its dungeons.
 import { OPEN, closed } from '../rules/open.js';
 import { edgeOf, topOf } from '../art/shape.js';
+import { foeLevel } from '../rules/foes.js';
 
 const CELL = 8;
 const NONE = [];
@@ -16,6 +17,12 @@ export function seedOf(text) {
 }
 
 export class Zone {
+  /** The levels of the weakest and the strongest hero in here. The foes are as strong as they are. */
+  span = [1, 1];
+  /** How far into the wild a spot is, from 0 to 1. */
+  deep = () => 0;
+  /** Foes near the way in are a match for the weakest hero, and those furthest away for the strongest. */
+  levelAt(x, z) { return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z)); }
   #cells = new Map();
 
   /**

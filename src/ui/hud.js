@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ELEMENTS, MOVES } from '../rules/moves.js';
 import { ARMS } from '../rules/arms.js';
 import { itemById } from '../rules/goods.js';
-import { SLOTS } from '../rules/hero.js';
+import { SLOTS, jobsOf } from '../rules/hero.js';
 import { icon, moveIcon } from './icons.js';
 import { drawMap } from './map.js';
 import { ROLES } from '../play/people.js';
@@ -67,11 +67,14 @@ export function createHud({ input, net, audio }) {
     for (const [who, el] of plate) if (!want.has(who)) { el.remove(); plate.delete(who); }
     for (const [who, w] of want) { let el = plate.get(who); if (!el) { el = document.createElement('div'); el.className = `plate ${w.foe ? 'foe' : w.friend ? 'friend' : 'folk'}`; el.innerHTML = `<span></span>${w.share !== undefined ? '<div><i></i></div>' : ''}`; plates.append(el); plate.set(who, el); } const at = flat(who.x, who.y + w.up, who.z); el.hidden = !at; if (!at) continue; const text = w.foe ? `${w.name} <em>${w.sub}</em>` : `${esc(w.name)}${w.sub ? ` <em>${w.sub}</em>` : ''}${w.down ? ' <em>needs help</em>' : ''}`; if (el.text !== text) el.firstChild.innerHTML = el.text = text; if (w.share !== undefined) el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, w.share))})`; el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -100%)`; }
   }
+  const levels = ({ span: [a, b] }) => (a === b ? `level ${a}` : `level ${a} to ${b}`);
   const ui = {
     game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), role: (r) => ROLES[r] ?? '',
     show(on) { hud.hidden = !on; }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
     loading(text) { const l = $('#loading'); l.hidden = !text; if (text) { l.querySelector('p').textContent = text; hud.hidden = true; } else hud.hidden = false; },
-    arrive(zone, world) { ui.big(zone.kind === 'land' ? world.name : zone.name, zone.kind === 'land' ? zone.town.name : `Foes of level ${zone.level}`); $('#where').textContent = ''; seen = null; },
+    /** The picture goes dark for a moment on the way through a gateway. */
+    shade(on) { $('#shade').classList.toggle('on', on); },
+    arrive(zone, world, back = false) { if (!back) ui.big(zone.kind === 'land' ? world.name : zone.name, zone.kind === 'land' ? zone.town.name : `Foes of ${levels(zone)}`); $('#where').textContent = ''; seen = null; },
     toast(text) { const last = toasts.lastChild; if (last?.textContent === text) return; const el = document.createElement('p'); el.textContent = text; toasts.append(el); while (toasts.children.length > 4) toasts.firstChild.remove(); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); },
     big(text, sub = '') { const b = $('#big'); b.innerHTML = `<h2>${esc(text)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}`; b.className = ''; void b.offsetWidth; b.className = 'on'; bigT = 4; },
     number(at, text, color, big) { if (numbers.children.length > 40) return; const p = flat(at.x + (Math.random() - 0.5) * 0.5, at.y + (at.tall ?? 0) + 0.2, at.z); if (!p) return; const el = document.createElement('span'); el.textContent = text; el.style.cssText = `left:${p[0]}px;top:${p[1]}px;color:${color}`; if (big) el.className = 'crit'; numbers.append(el); el.addEventListener('animationend', () => el.remove()); },
@@ -87,10 +90,10 @@ export function createHud({ input, net, audio }) {
       beat -= dt; if (beat < 0) {
         beat = 0.1; set('buffs', me.buffs.filter((q) => q.name || MOVES.has(q.id)).slice(0, 6).map((q) => `<span style="--c:${(ELEMENTS[q.el ?? MOVES.get(q.id)?.el] ?? ELEMENTS.gold)[0]};--left:${(q.left / q.time).toFixed(2)}">${esc(q.name ?? MOVES.get(q.id).name)}</span>`).join('') + Object.entries(me.ails).map(([k, q]) => `<span style="--c:${ELEMENTS[k][0]};--left:${Math.min(1, q.left / 3).toFixed(2)}">${{ fire: 'Burning', poison: 'Poisoned', ice: 'Chilled' }[k]}</span>`).join(''), (v) => { $('#buffs').innerHTML = v; });
         set('party', people.list().map((o) => `<p class="${o.hp <= 0 ? 'down' : ''}">${esc(o.name)}<i><u style="transform:scaleX(${Math.max(0, o.hp / (o.most || 1)).toFixed(2)})"></u></i></p>`).join(''), (v) => { $('#party').innerHTML = v; });
-        drawMap(mini, game.place, { wide: zone.kind === 'cave' ? 70 : 120, opened: game.place.opened, cleared: (id) => net.row('marks', `${game.world.id}/cleared:${id}`), bounty: hero.bounty, goal: game.goal });
-        const village = zone.kind === 'land' && zone.haven(me.x, me.z) ? (Math.hypot(me.x, me.z) < 46 ? zone.town : zone.villages.reduce((p, q) => (Math.hypot(q.x - me.x, q.z - me.z) < Math.hypot(p.x - me.x, p.z - me.z) ? q : p))) : null, isle = zone.isles?.find((q) => me.y > q.top - 8 && Math.hypot(me.x - q.x, me.z - q.z) < 32), wild = zone.kind === 'land' && !village ? zone.regionAt(me.x, me.z) : null, name = isle?.name ?? village?.name ?? wild ?? (zone.kind === 'land' ? 'The green fields' : zone.name), level = zone.kind === 'land' ? (village || isle ? '' : `Level ${Math.round(zone.levelAt(me.x, me.z))}`) : `Level ${zone.level}`;
-        set('where', `${esc(name)}${level ? `<small>${level}</small>` : ''}`, (v) => { $('#where').innerHTML = v; }); if (name !== seen) { if (seen !== null && zone.kind === 'land' && bigT <= 0 && name !== 'The green fields') ui.big(name, level && `Foes of level ${Math.round(zone.levelAt(me.x, me.z))}`); seen = name; }
-        const t = hero.bounty; set('task', t && t.world === game.world.id ? `<b>${esc(t.name)}</b><span>${t.have >= t.need ? 'Done. Go back for your reward' : `${t.have} of ${t.need}`}</span>` : hero.xp >= 1 && !hero.owned.length ? `<b>You have ${hero.xp} XP to spend</b><span><kbd>${input.name('tree')}</kbd> Learn something</span>` : '', (v) => { $('#task').innerHTML = v; });
+        const here = jobsOf(hero).filter((j) => j.world === game.world.id); drawMap(mini, game.place, { wide: zone.kind === 'cave' ? 70 : 120, opened: game.place.opened, cleared: (id) => net.row('marks', `${game.world.id}/cleared:${id}`), jobs: here, goal: game.goal });
+        const village = zone.kind === 'land' && zone.haven(me.x, me.z) ? (Math.hypot(me.x, me.z) < 46 ? zone.town : [...zone.villages, ...zone.places].reduce((p, q) => (Math.hypot(q.x - me.x, q.z - me.z) < Math.hypot(p.x - me.x, p.z - me.z) ? q : p))) : null, isle = zone.isles?.find((q) => me.y > q.top - 8 && Math.hypot(me.x - q.x, me.z - q.z) < 32), wild = zone.kind === 'land' && !village ? zone.regionAt(me.x, me.z) : null, name = isle?.name ?? village?.name ?? wild ?? (zone.kind === 'land' ? 'The green fields' : zone.name), level = village || isle ? '' : `Level ${zone.levelAt(me.x, me.z)}`;
+        set('where', `${esc(name)}${level ? `<small>${level}</small>` : ''}`, (v) => { $('#where').innerHTML = v; }); if (name !== seen) { if (seen !== null && zone.kind === 'land' && bigT <= 0 && name !== 'The green fields') ui.big(name, level && `Foes of level ${zone.levelAt(me.x, me.z)}`); seen = name; }
+        set('task', here.length ? here.map((t) => `<b>${esc(t.name)}</b><span>${t.have >= t.need ? 'Done. Anyone who gives out work pays you' : `${t.have} of ${t.need}`}</span>`).join('') : hero.xp >= 1 && !hero.owned.length ? `<b>You have ${hero.xp} XP to spend</b><span><kbd>${input.name('tree')}</kbd> Learn something</span>` : '', (v) => { $('#task').innerHTML = v; });
       }
       drawPlates(); if (bigT > 0 && (bigT -= dt) <= 0) $('#big').className = '';
     },

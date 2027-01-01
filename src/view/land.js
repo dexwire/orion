@@ -383,17 +383,15 @@ function createSmoke(crater) {
 }
 
 
-/** The dark swirl in the opening of a dungeon. */
-export function createPortal(exit, time, color = '#7a5cff', wide = 2.75) {
+/** What one sees through a gateway before walking through: the dark of a dungeon with a hint of its light, or the day outside. */
+export function createPortal(exit, time, color = '#7a5cff', wide = 2.75, day = false) {
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(wide, 40), new THREE.ShaderMaterial({
     uniforms: { uTime: time, uColor: { value: new THREE.Color(color) } }, side: THREE.DoubleSide, transparent: true,
     vertexShader: 'varying vec2 vAt; varying float vFar; void main() { vAt = uv * 2.0 - 1.0; vec4 at = modelViewMatrix * vec4(position, 1.0); vFar = -at.z; gl_Position = projectionMatrix * at; }',
     fragmentShader: `varying vec2 vAt; varying float vFar; uniform float uTime; uniform vec3 uColor;
       void main() {
-        float r = length(vAt), a = atan(vAt.y, vAt.x);
-        float swirl = sin(a * 3.0 + r * 9.0 - uTime * 1.6) * 0.5 + 0.5, fine = sin(a * 7.0 - r * 14.0 + uTime * 2.3) * 0.5 + 0.5;
-        float glow = smoothstep(0.15, 1.0, r) * (0.25 + 0.75 * swirl * fine);
-        gl_FragColor = vec4(uColor * uColor * glow * 0.9 + uColor * 0.02, smoothstep(85.0, 45.0, vFar));
+        float r = length(vAt * vec2(1.0, 0.9) + vec2(0.0, ${day ? '0.1' : '0.25'}));
+        ${day ? 'vec3 c = uColor * mix(1.25, 0.55, smoothstep(0.0, 1.0, r)); gl_FragColor = vec4(c, smoothstep(1.05, 0.55, r));' : 'float breath = 0.85 + 0.15 * sin(uTime * 0.9); gl_FragColor = vec4(mix(uColor, vec3(0.5), 0.45) * 0.05 * breath * smoothstep(0.75, 0.0, r), smoothstep(85.0, 45.0, vFar));'}
       }`,
   }));
   mesh.position.set(exit.x, exit.y + wide * 0.86, exit.z);
