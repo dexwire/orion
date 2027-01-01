@@ -7,7 +7,10 @@ const TIME = 1.1, LISTEN = 5, CLOSE = 10.5, SHINE = { food: 'rage', herb: 'life'
 /** w: the world around, as in game.js. hero(): what the server knows of the hero. world(): the id of the world. now(): the server's clock. */
 export function createFinds(w, { hero, world, now, act, toast, progress }) {
   const { zone, view, effects } = w, all = [...zone.finds.map((f) => ({ ...f, f: FINDS[f.kind] })), ...zone.loot.map((l) => ({ ...l, loot: true }))], asked = new Set(); let doing = null, beat = 0, heard = 0;
-  const jobs = () => jobsOf(hero()).filter((j) => j.world === world() && j.have < j.need), there = (o) => !asked.has(o.id) && isBack(hero().picked?.[world()], o.id, now()), danger = (o, r) => w.foes.near(o.x, o.z, r).some((f) => f.target === w.me || (!f.mine && f.shown > 0));
+  const jobs = () => jobsOf(hero()).filter((j) => j.world === world() && j.have < j.need), there = (o) => !asked.has(o.id) && isBack(hero().picked?.[world()], o.id, now()), danger = (o, r) => w.foes.near(o.x, o.z, r).find((f) => !distracted(f) && (f.target === w.me || (!f.mine && (f.eyes ? f.eyes === w.id() : f.shown > 0))));
+  // Somebody who cannot act, or only has eyes for a summon, an illusion or a friend, can be robbed in plain sight
+  const helpless = (f) => f.stun > 0 || ['stun', 'sleep', 'root', 'fear', 'charm', 'blind'].some((k) => f.fx[k] > 0), distracted = (f) => { if (!(f.hp > 0)) return false; if (helpless(f)) return true; return f.mine ? !!f.target && f.target !== w.me : !!f.eyes && f.eyes !== w.id(); };
+  const open = (f) => unaware(f) || distracted(f);
   const unaware = (f) => f.hp > 0 && !f.target && !f.angry, pocketed = (f) => hero().picked?.[world()]?.[`f${f.id}`] > now() / 60e3 - AGAIN.pocket, nimble = () => w.me.has('goods');
   function refresh() { for (const o of all) view.hide(o.id, !there(o)); }
   const wants = (o, list = jobs()) => list.some((j) => (j.kind === 'gather' && j.zone === o.kind) || (j.kind === 'steal' && j.zone === o.id) || (!o.loot && (j.deed === 'find' || j.deed === o.f.sort)));
@@ -20,11 +23,11 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
       const o = all.reduce((best, q) => { const d = Math.hypot(q.x - me.x, q.z - me.z); return d < (best?.d ?? 2) && Math.abs(q.y - me.y) < 2 && there(q) ? { q, d } : best; }, null)?.q;
       if (o?.loot && !w.me.has('goods')) return { kind: 'loot', shut: true, o, text: 'Stolen goods', more: 'Learn Palm It, in Thieving, to take them' };
       if (o) return o.loot ? { kind: 'loot', o, text: `Take back ${LOOT[o.what]}`, more: 'Somebody stole it' } : { kind: 'find', o, text: `Gather ${o.f.name.toLowerCase()}`, more: { food: 'Something to eat', herb: 'A herb', ore: 'An ore', fibre: 'Something to spin or sew with' }[o.f.sort] };
-      if (!me.sneak || !me.has('pockets')) return null; const f = w.foes.near(me.x, me.z, 2.4).find((q) => unaware(q) && !q.kindOf.boss && Math.hypot(q.x - me.x, q.z - me.z) - q.r < 1.7 && !pocketed(q)); return f ? { kind: 'pocket', f, text: 'Pick its pocket', more: f.kindOf.name } : null;
+      if (!me.has('pockets') || me.hp <= 0) return null; const f = w.foes.near(me.x, me.z, 2.4).find((q) => (me.sneak ? open(q) : distracted(q)) && !q.kindOf.boss && Math.hypot(q.x - me.x, q.z - me.z) - q.r < 1.7 && !pocketed(q)); return f ? { kind: 'pocket', f, text: 'Pick its pocket', more: distracted(f) ? `${f.kindOf.name}, ${helpless(f) ? 'helpless' : 'busy with somebody else'}` : f.kindOf.name } : null;
     },
     use(n) {
       const { me } = w; if (doing) return; if (n.shut) return toast('Learn Palm It, in the path of Thieving, to take stolen goods.');
-      if (n.kind === 'loot' && danger(n.o, 25)) return toast('Not while somebody is after you. Lose them first.');
+      const alert = n.kind === 'loot' && danger(n.o, 25); if (alert) return toast(`The ${alert.kindOf.name.toLowerCase()} is watching you. Lose it, charm it, or keep it busy first.`);
       doing = { n, t: 0, x: me.x, z: me.z, time: n.kind === 'pocket' ? 0.7 : TIME }; me.cancel(); const at = n.o ?? n.f; me.yaw = Math.atan2(me.x - at.x, me.z - at.z); w.sound('pickup', me, { pitch: 0.7, gain: 0.3 });
     },
     /** Camps, goods and sacks that a job asks for: { x, z, kind }. cave: only those in it, or null for the hills, where what lies in a dungeon is shown at its opening. */
@@ -38,7 +41,7 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
       const { me } = w;
       if (doing) {
         const d = doing, f = d.n.f; d.t += dt; me.bent = true;
-        if (me.hp <= 0 || me.hurtT < 0.3 || me.attackTime >= 0 || me.act || Math.hypot(me.x - d.x, me.z - d.z) > 0.5 || (f && (!unaware(f) || Math.hypot(f.x - me.x, f.z - me.z) - f.r > 2.6))) { doing = null; me.bent = false; progress(0); }
+        if (me.hp <= 0 || me.hurtT < 0.3 || me.attackTime >= 0 || me.act || Math.hypot(me.x - d.x, me.z - d.z) > 0.5 || (f && (!open(f) || Math.hypot(f.x - me.x, f.z - me.z) - f.r > 2.6))) { doing = null; me.bent = false; progress(0); }
         else if (d.t < d.time) { progress(d.t / d.time); if (d.n.o && Math.random() < dt * 14) effects.trail({ x: d.n.o.x, y: d.n.o.y + 0.3, z: d.n.o.z }, d.n.o.loot ? 'gold' : SHINE[d.n.o.f.sort], 1.3); }
         else {
           doing = null; me.bent = false; progress(0); w.sound('pickup', me);

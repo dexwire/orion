@@ -1,7 +1,7 @@
 // What foes learn. They buy abilities from the same tree as the heroes, at the same prices, and their level is what that cost them, just as for a hero.
-import { foeById } from './foes.js';
+import { fitsFoe, foeById } from './foes.js';
 import { GIFTS } from './gifts.js';
-import { HEAD, canLearn, levelOf, spentOn } from './hero.js';
+import { HEAD, canLearn, levelOf, spender, spentOn } from './hero.js';
 import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
 import { wayTo } from './tree.js';
@@ -9,23 +9,25 @@ import { wayTo } from './tree.js';
 /** The paths that suit each of them, the most fitting first. The first is where all of its kind begin, the others come in another order for each. */
 const TAUGHT = {
   raider: 'wpn.melee str.fury dex.reaction cha.fear', slinger: 'wpn.ranged dex.mobility wpn.throwing dex.precision', brute: 'str.might str.fury str.giant-blood con.pain', hexer: 'mag.shadow mag.mind con.venom cha.fear',
-  wolfkin: 'dex.power-moves dex.mobility con.blood wpn.unarmed', bearkin: 'str.might con.regeneration str.giant-blood str.grappling', ratling: 'dex.precision dex.reaction con.venom wpn.throwing', croaker: 'mag.water con.venom mag.sound dex.mobility', sporeling: 'mag.growth con.venom con.regeneration mag.mind',
+  wolfkin: 'dex.power-moves dex.mobility con.blood wpn.unarmed', bearkin: 'str.might con.regeneration str.giant-blood str.grappling', ratling: 'dex.precision dex.reaction con.venom wpn.throwing', croaker: 'con.venom mag.water str.giant-blood dex.mobility', sporeling: 'mag.growth con.venom con.regeneration mag.mind',
   sandscale: 'wpn.melee mag.stone dex.power-moves mag.fire', frosthorn: 'mag.ice str.might dex.power-moves con.armor', cinderling: 'mag.fire str.fury con.pain mag.storm', restless: 'wpn.melee con.armor mag.shadow con.mitigation', mourner: 'mag.shadow mag.sound cha.fear mag.storm', gloomhoot: 'mag.moon str.might mag.shadow dex.power-moves',
   strawman: 'wpn.polearms cha.fear dex.mobility mag.fire', antlered: 'dex.power-moves mag.growth dex.mobility mag.moon', thornbark: 'mag.growth str.giant-blood con.regeneration mag.stone', snapjaw: 'str.grappling con.blood mag.water str.fury', ooze: 'con.venom con.regeneration mag.water str.giant-blood', shellback: 'str.might con.armor con.mitigation mag.water',
-  icefur: 'mag.ice str.giant-blood str.might con.endurance', snowhunter: 'wpn.ranged mag.ice dex.precision dex.mobility', wrapped: 'mag.shadow con.venom con.mitigation mag.light', djinn: 'mag.teleporting mag.storm mag.light mag.fire', rustguard: 'str.might con.armor mag.fire con.mitigation', digger: 'mag.stone str.might wpn.throwing con.endurance', perched: 'mag.stone dex.power-moves con.armor str.might',
+  icefur: 'mag.ice str.giant-blood str.might con.endurance', snowhunter: 'wpn.ranged mag.ice dex.precision dex.mobility', wrapped: 'mag.shadow cha.fear con.mitigation con.endurance', djinn: 'mag.light mag.teleporting mag.time dex.mobility', rustguard: 'str.might con.armor mag.fire con.mitigation', digger: 'mag.stone str.might wpn.throwing con.endurance', perched: 'mag.stone dex.power-moves con.armor str.might',
   ashscale: 'mag.fire str.fury wpn.polearms con.armor', boneguard: 'wpn.polearms wpn.melee mag.shadow con.mitigation', hareblade: 'dex.mobility wpn.melee dex.reaction dex.precision', petalwitch: 'mag.growth mag.mind mag.light con.regeneration', leafblade: 'dex.power-moves wpn.melee dex.mobility mag.growth', tusker: 'str.might str.giant-blood dex.power-moves con.endurance',
-  stalker: 'dex.precision wpn.unarmed con.blood dex.mobility', mossback: 'str.giant-blood con.venom con.regeneration mag.growth', capbrute: 'str.might con.venom mag.growth con.regeneration', shardguard: 'mag.light mag.stone con.armor mag.moon', nightfang: 'mag.shadow con.blood dex.power-moves cha.fear', gravecaller: 'mag.shadow mag.summoning cha.fear mag.sound',
+  stalker: 'dex.precision wpn.unarmed con.blood dex.mobility', mossback: 'str.giant-blood con.venom con.regeneration mag.growth', capbrute: 'str.might con.venom mag.growth con.regeneration', shardguard: 'mag.moon mag.stone con.armor mag.mind', nightfang: 'mag.shadow con.blood dex.power-moves cha.fear', gravecaller: 'mag.shadow mag.summoning cha.fear mag.sound',
   rocky: 'mag.stone str.might con.armor str.giant-blood', rockgiant: 'mag.stone str.might str.giant-blood con.armor',
   oldpetal: 'mag.growth mag.light con.regeneration str.giant-blood', oldreaper: 'mag.fire cha.fear wpn.polearms str.fury', oldivory: 'str.might str.giant-blood con.endurance dex.power-moves', oldcap: 'con.venom mag.growth mag.mind con.regeneration', oldbarrow: 'mag.shadow wpn.melee con.armor cha.fear', oldhorn: 'mag.ice str.might dex.power-moves con.armor',
   olddune: 'mag.stone wpn.ranged str.fury mag.fire', oldember: 'mag.fire str.fury con.armor mag.storm', oldstraw: 'cha.fear wpn.polearms mag.storm mag.shadow', oldbark: 'mag.growth mag.stone con.regeneration str.giant-blood', oldjaw: 'con.venom str.grappling mag.water con.blood',
-  shroomlair: 'con.venom mag.growth mag.mind con.regeneration', grottolair: 'mag.water mag.sound str.giant-blood con.venom', icelair: 'mag.ice mag.stone con.armor mag.storm', crystallair: 'mag.light mag.sound mag.stone mag.moon', goldlair: 'str.might con.armor mag.fire mag.light', firelair: 'mag.fire str.might con.armor mag.storm', cryptlair: 'mag.shadow mag.ice wpn.melee cha.fear', tomblair: 'mag.light mag.shadow con.venom mag.time',
-  denlair: 'str.might str.fury con.regeneration str.giant-blood', rimelair: 'mag.ice mag.storm mag.mind con.mitigation', drakelair: 'mag.fire dex.power-moves str.fury con.armor', foremanlair: 'mag.stone str.might con.endurance mag.fire', drownedlair: 'mag.water str.grappling con.blood con.armor', rotlair: 'con.venom mag.growth mag.shadow con.regeneration', oraclelair: 'mag.light mag.teleporting mag.mind mag.time', ravenlair: 'mag.shadow mag.sound mag.storm mag.teleporting', jackallair: 'mag.light wpn.polearms cha.conviction mag.shadow',
+  shroomlair: 'con.venom mag.growth mag.mind con.regeneration', grottolair: 'mag.water mag.sound str.giant-blood con.venom', icelair: 'mag.ice mag.stone con.armor mag.storm', crystallair: 'mag.moon mag.sound mag.stone mag.mind', goldlair: 'str.might con.armor mag.fire mag.light', firelair: 'mag.fire str.might con.armor mag.storm', cryptlair: 'mag.shadow mag.ice wpn.melee cha.fear', tomblair: 'mag.light mag.shadow con.venom mag.time',
+  denlair: 'str.might str.fury con.regeneration str.giant-blood', rimelair: 'mag.ice mag.storm mag.mind con.mitigation', drakelair: 'mag.fire dex.power-moves str.fury con.armor', foremanlair: 'mag.stone str.might con.endurance mag.fire', drownedlair: 'mag.water str.grappling con.blood con.armor', rotlair: 'con.venom mag.growth mag.shadow con.regeneration', oraclelair: 'mag.mind mag.shadow mag.moon cha.fear', ravenlair: 'mag.shadow mag.sound mag.storm mag.teleporting', jackallair: 'mag.light wpn.polearms cha.conviction mag.shadow',
 };
 /** What any of them may turn to when they know their own paths. */
 const ANY = 'str.might str.fury str.giant-blood str.grappling dex.reaction dex.power-moves dex.mobility con.mitigation con.regeneration con.armor con.endurance con.pain con.blood cha.leadership cha.conviction wis.survival wpn.unarmed wpn.shields wpn.melee mag.time mag.moon'.split(' ');
 
 // Who answers when one of them calls for help with an ability
 const COMES = { wolf: 'wolfkin', fox: 'leafblade', bear: 'bearkin', squire: 'raider', guardian: 'rocky', elemental: 'cinderling', raised: 'boneguard', shade: 'nightfang', tree: 'thornbark', sprout: 'sporeling', spirit: 'sporeling', ghost: 'restless', beast: 'bearkin', deep: 'croaker', owl: 'gloomhoot', image: null };
+/** Those who call their own people: the old ones of their own kind, and whoever follows them. */
+const OWN = { ghost: true, squire: true };
 // What an ability that holds or weakens foes does to a hero. Much shorter, so that nobody has to watch their own fight.
 const DOES = { stun: 'root', sleep: 'root', root: 'root', lift: 'root', slow: 'ice', fear: 'ice', weak: 'weak', blind: 'soft', soft: 'soft', charm: 'soft', silence: 'hush', venom: 'poison', burn: 'fire', bleed: 'blood' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tenth = (v) => Math.round(v * 10) / 10;
@@ -53,7 +55,7 @@ function translate(a) {
     case 'blink': return hurts ? ['leap', hit(0.95), 0.9, 1.4, 12, { ...more, r: clamp(wide, 2, 3), blink: true }] : null;
     case 'strike': return REACHES.test(a.id) || m.far > 5 ? ['pool', hit(0.95), 0.85, 1.3, 13, { ...more, r: clamp(m.r ?? 1.5, 1.5, 3) }] : ['bite', hit(1.15), 0.7, 1.1, 2.4, more];
     case 'zone': case 'rain': return hurts ? ['pool', hit(0.55), 1.1, 1.5, 13, { ...more, r: clamp(wide, 2, 3.2), time: clamp(m.time ?? 3, 2, 4.5), ...(m.do === 'rain' && { n: 3 }) }] : null;
-    case 'pet': { const kind = COMES[m.pet]; return kind ? ['call', 0, 1.2, 2, 30, { ...more, cool: 18, kind, n: 1 }] : null; }
+    case 'pet': { const kind = COMES[m.pet]; return kind ? ['call', 0, 1.2, 2, 30, { ...more, cool: 18, kind, n: 1, ...(OWN[m.pet] && { own: true, ghost: m.pet === 'ghost' }) }] : null; }
     case 'heal': return m.heal > 0 ? ['mend', 0, 1.3, 1.2, 99, { ...more, cool: clamp(m.cool, 12, 24), share: clamp(0.08 + m.heal / 500, 0.1, 0.22), ...(m.all && { all: true }) }] : null;
     case 'buff': {
       const s = m.self ?? {}, guard = clamp((s.guard ?? 0) + (s.armor ?? 0) * 0.04 + (s.dodge ?? 0) + (m.shield || m.blocks ? 0.4 : 0), 0, 0.5), might = clamp((s.might ?? 0) + (s.melee ?? 0) * 0.5 + (s.spell ?? 0) + (s.ranged ?? 0) + (m.next ?? 0) * 0.3, 0, 0.4), speed = clamp((s.speed ?? 0) * 0.7, 0, 0.35), quick = clamp(s.quick ?? 0, 0, 0.3);
@@ -73,8 +75,8 @@ function worth(m) { const out = [0, 0, 0, 0]; if (!m || m.do) return null; for (
 const cached = (make) => { const made = new Map(); return (...key) => { const k = key.join('|'); if (!made.has(k)) made.set(k, make(...key)); return made.get(k); }; };
 const actives = cached((id) => translate(abilityOf(id))), passives = cached((id) => worth(MOVES.get(id))), gifts = cached((id) => worth(GIFTS[id]));
 const abilityOf = (id) => PATHS.get(id.slice(0, id.lastIndexOf('.'))).abilities.find((a) => a.id === id);
-/** Whether an ability does anything for a foe. */
-export const suits = (id) => !!(actives(id) ?? passives(id));
+/** Whether an ability does anything for a foe. kind: for this one, which has nothing to do with the elements of others. */
+export const suits = (id, kind) => !!((kind && actives(id) && !fitsFoe(kind, actives(id)[5].el) ? null : actives(id)) ?? passives(id));
 
 /** Foes of one kind do not all learn the same. Which way one goes, from its id, which is the same on every computer. */
 export const WAYS = 4;
@@ -85,12 +87,12 @@ const TOP_COST = 6 * 21 ** 2 + HEAD;
 const course = cached((kind, way) => {
   let seed = (wayOf(kind) + 1) * 7919 + way * 104729; for (const c of kind) seed = (seed * 33 + c.charCodeAt(0)) >>> 0;
   const rand = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const shuffle = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, [first, ...rest] = TAUGHT[kind].split(' '), own = [first, ...shuffle(rest)], paths = [...own, ...shuffle(ANY.filter((p) => !own.includes(p)))].map((p) => PATHS.get(p)), pupil = { owned: [] }, out = [];
-  let spent = 0, fights = false;
+  const shuffle = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }, [first, ...rest] = TAUGHT[kind].split(' '), own = [first, ...shuffle(rest)], paths = [...own, ...shuffle(ANY.filter((p) => !own.includes(p))), ...shuffle([...PATHS.keys()].filter((p) => !/^(mag|cra)\./.test(p) && !ANY.includes(p) && !own.includes(p)))].filter((p) => !p.startsWith('mag.') || PATHS.get(p).abilities.some((a) => actives(a.id) && MOVES.get(a.id).el && !['steel', 'force', 'gold'].includes(MOVES.get(a.id).el) && fitsFoe(kind, MOVES.get(a.id).el))).map((p) => PATHS.get(p)), active = (id) => (suits(id, kind) ? actives(id) : null), pupil = { owned: [] }, out = [];
+  let spent = 0, fights = false; const price = spender();
   for (const [path, most] of [...paths.map((p) => [p, 9]), ...paths.map((p) => [p, 14])]) for (let n = path.abilities.filter((a) => pupil.owned.includes(a.id)).length; n < most && spent < TOP_COST; n++) { // what leads to something useful has to be bought too, as by anyone
-    const can = path.abilities.filter((a) => canLearn(pupil, a) && (suits(a.id) || path.abilities.some((b) => b.needs === a && suits(b.id)))); if (!can.length) break;
-    const weigh = can.map((a) => (actives(a.id) ? 3 : passives(a.id) ? 2 : 0.7) * (a.mastery ? 0.6 : 1) * (fights || !(actives(a.id) || path.abilities.some((b) => b.needs === a && actives(b.id))) ? 1 : 6)); let r = rand() * weigh.reduce((s, v) => s + v, 0), i = 0; while ((r -= weigh[i]) > 0 && i < can.length - 1) i++;
-    pupil.owned.push(can[i].id); fights ||= !!actives(can[i].id); spent = spentOn(pupil); out.push([can[i], spent]);
+    const can = path.abilities.filter((a) => canLearn(pupil, a) && (suits(a.id, kind) || path.abilities.some((b) => b.needs === a && suits(b.id, kind)))); if (!can.length) break;
+    const weigh = can.map((a) => (active(a.id) ? 3 : passives(a.id) ? 2 : 0.7) * (a.mastery ? 0.6 : 1) * (fights || !(active(a.id) || path.abilities.some((b) => b.needs === a && active(b.id))) ? 1 : 6)); let r = rand() * weigh.reduce((s, v) => s + v, 0), i = 0; while ((r -= weigh[i]) > 0 && i < can.length - 1) i++;
+    pupil.owned.push(can[i].id); fights ||= !!active(can[i].id); spent = price(can[i]); out.push([can[i], spent]);
   }
   return out;
 });
@@ -105,15 +107,15 @@ export const loadoutOf = cached((kind, level, way) => {
   const f = foeById(kind), list = course(kind, way), need = level > 1 ? 6 * (level - 1) ** 2 + HEAD : 0, n = need ? list.findIndex(([, spent]) => spent >= need) + 1 || list.length : 0, known = list.slice(0, n).map(([a]) => a), owned = known.map((a) => a.id), sum = [0, 0, 0, 0];
   const usual = f.moves.filter((m) => m[1] > 0), base = usual.reduce((s, m) => s + m[1], 0) / usual.length, moves = [], kinds = {}, slots = slotsAt(level, f.boss || f.big), own = TAUGHT[kind].split(' '), rank = (a) => a.tier + (own.includes(a.path.id) ? 1.5 : 0);
   for (const a of [...known].sort((p, q) => rank(q) - rank(p))) { // the best of what it knows, of its own paths first, but not five of one sort
-    const t = actives(a.id); if (!t || moves.length >= slots) continue; const sort = SELF.includes(t[0]) ? 'self' : t[0]; if ((kinds[sort] ?? 0) >= (sort === 'self' ? Math.ceil(slots / 3) : 2) || (sort === 'self' && !moves.length && slots > 1)) continue;
+    const t = suits(a.id, kind) ? actives(a.id) : null; if (!t || moves.length >= slots) continue; const sort = SELF.includes(t[0]) ? 'self' : t[0]; if ((kinds[sort] ?? 0) >= (sort === 'self' ? Math.ceil(slots / 3) : 2) || (sort === 'self' && !moves.length && slots > 1)) continue;
     kinds[sort] = (kinds[sort] ?? 0) + 1; const big = (f.scale ?? 1) ** 0.5, [move, share, wait, rest, reach, more] = t;
     moves.push([move, tenth(share * base), wait, rest, move === 'slam' || move === 'bite' ? tenth(reach * big) : move === 'cone' && f.far ? 12 : reach, more]); // those who keep away sweep further
   }
-  if (!moves.length) { const a = known.find((q) => actives(q.id)); if (a) { const [move, share, wait, rest, reach, more] = actives(a.id); moves.push([move, tenth(share * base), wait, rest, reach, more]); } }
+  if (!moves.length) { const a = known.find((q) => actives(q.id) && suits(q.id, kind)); if (a) { const [move, share, wait, rest, reach, more] = actives(a.id); moves.push([move, tenth(share * base), wait, rest, reach, more]); } }
   for (const id of owned) passives(id)?.forEach((v, i) => { sum[i] += v; });
   for (const id of wayTo(owned)) gifts(id)?.forEach((v, i) => { sum[i] += v; }); // what every choice on the way gives
   const spent = spentOn({ owned });
-  return { owned, spent, level: levelOf({ owned }), moves, others: owned.filter((id) => !actives(id) && passives(id)), ...Object.fromEntries(KEYS.map((k, i) => [k, MOST[i] * (1 - Math.exp(-sum[i] / MOST[i]))])) };
+  return { owned, spent, level: levelOf({ owned }), moves, others: owned.filter((id) => !(actives(id) && suits(id, kind)) && passives(id)), ...Object.fromEntries(KEYS.map((k, i) => [k, MOST[i] * (1 - Math.exp(-sum[i] / MOST[i]))])) };
 });
 
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */

@@ -2,8 +2,9 @@
 import { createCharacter, loadLook, plainLook } from '../art/character.js';
 import { foeAct, hitSound, swingOfArm, voiceOf } from '../art/manner.js';
 import { createRockMonster } from '../art/rockmonster.js';
+import { SPIRIT, veil } from '../art/veil.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
-import { foeById, foeLevel, lookOf, membersOf, nameOf } from '../rules/foes.js';
+import { foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
 import { hurtsOf, loadoutOf, wayOf } from '../rules/loadout.js';
 import { biteOf, hitOf } from '../rules/hits.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
@@ -28,7 +29,7 @@ class Foe {
 }
 
 export function createFoes(w) {
-  const { zone, effects, scene } = w, foes = new Map(), packs = zone.packs.map((p) => ({ ...p, members: membersOf(p) })), born = new Map(), making = [];
+  const { zone, effects, scene } = w, foes = new Map(), packs = zone.packs.map((p) => ({ ...p, members: membersOf(p) })), born = new Map(), making = []; let frames = 0;
   let sent = 0, look = 0, blows = [], blowT = 0;
   const caves = new Map((zone.caves ?? []).map((d) => [d.id, d.cave]));
   const members = new Map(packs.flatMap((p) => p.members.map((m) => [m.id, { ...m, pack: p }])));
@@ -42,7 +43,7 @@ export function createFoes(w) {
     if (!f) { f = new Foe(id, r.kind, r.level, m, zone.clan); f.pack = m.pack; if (state) { f.x = state[0]; f.z = state[2]; } f.y = zone.floor(f.x, f.z, (state?.[1] ?? m.pack?.y ?? zone.height(f.x, f.z)) + 1); f.den = zone.within(f.x, f.y + 0.6, f.z); foes.set(id, f); f.hp = r.hp; making.push(f); }
     f.most = r.most; if (f.level !== r.level) f.grows(r.level); f.mine = r.keeper === w.id();
     f.hp = f.owed > 0 ? Math.min(r.hp, f.hp) : r.hp;
-    if (!f.mine && state) f.to = { x: state[0], y: state[1], z: state[2], yaw: state[3], speed: state[4] };
+    if (!f.mine && state) f.to = { x: state[0], y: state[1], z: state[2], yaw: state[3], speed: state[4] }; f.eyes = state?.[5] ?? null; // whom it is after, or * for a helper
   }
   const parse = (s) => { try { const v = JSON.parse(s || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
   function build(f) {
@@ -50,6 +51,13 @@ export function createFoes(w) {
     const put = (model) => { if (!foes.has(f.id) || foes.get(f.id) !== f) { model.dispose?.(); return; } f.model = model; model.root.scale.multiplyScalar(f.kindOf.scale ?? 1); scene.add(model.root); f.seen = 0; };
     if (f.kindOf.rock) { const boss = f.kindOf.boss ? f.type : null; put(createRockMonster(f.seed % 3, stoneOf(f.biome), boss)); if (boss) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; }
     else { const look = plainLook(lookOf(f.type, f.seed, zone.clan)); f.weapon = look.weapon ?? 0; loadLook(look).then(() => put(createCharacter(look))).catch((e) => console.error(e)); }
+  }
+  // The bodies of everyone who lives here are fetched before they are needed: those close by at once, the others one by one. In the middle of a fight that would be a jerk
+  const unmet = packs.flatMap((p) => p.members.map((m) => ({ m, p }))).filter(({ m }) => !foeById(m.kind).rock); let meets = 1;
+  async function meet(far = Infinity, most = Infinity) {
+    const me = w.me, met = new Set(), list = []; unmet.sort((a, b) => Math.hypot(a.p.x - me.x, a.p.z - me.z) - Math.hypot(b.p.x - me.x, b.p.z - me.z));
+    for (let i = 0; i < unmet.length && list.length < most; i++) { const { m, p } = unmet[i]; if (Math.hypot(p.x - me.x, p.z - me.z) > far) break; if (!met.has(m.kind)) { met.add(m.kind); list.push(m); } unmet.splice(i--, 1); }
+    await Promise.all(list.map((m) => loadLook(plainLook(lookOf(m.kind, m.seed, zone.clan))))).catch((e) => console.warn(e));
   }
   function retire(f) { if (f.model) { scene.remove(f.model.root); f.model.dispose?.(); } f.attack?.marks?.forEach((m) => m.end()); foes.delete(f.id); }
   function fall(f) { f.gone = 0.01; f.hp = 0; f.hearts = 0; f.down = f.stats.downTime; f.attack?.marks?.forEach((m) => m.end()); f.attack = null; const big = f.kindOf.boss ? 2.4 : f.kindOf.big ? 1.8 : 1; effects.crumble(f, DUST[f.biome] ?? DUST[likeOf(f.biome)] ?? 'gold', big); w.sound(f.kindOf.rock || f.kindOf.boss ? 'crumble' : 'fall', f, { pitch: 1.2 / big ** 0.5 }); w.fallen(f); }
@@ -65,7 +73,7 @@ export function createFoes(w) {
       for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
     }
     for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper, where(r)) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
-    if (list.length) w.ask('claim', { list: list.slice(0, 40) });
+    if (list.length) w.ask('claim', { list: list.slice(0, 12) });
   }
 
   // ---------------------------------------------------------------- Being hit
@@ -126,7 +134,7 @@ export function createFoes(w) {
       const m = Math.hypot(dx, dz) || 1; sx = (dx / m) * fast; sz = (dz / m) * fast;
     }
     f.speed = damp(f.speed, go ? fast : 0, 9, dt); const ox = f.x, oz = f.z, k = go ? f.speed / (fast || 1) : 0;
-    f.x += (sx * k + f.vx) * dt; f.z += (sz * k + f.vz) * dt; const fade = Math.exp(-6 * dt); f.vx *= fade; f.vz *= fade;
+    { const hill = zone.slope(f.x, f.z, f.y), [wx, wz] = f.grounded ? zone.onFoot(hill, sx * k, sz * k) : [sx * k, sz * k]; f.x += (wx + f.vx) * dt; f.z += (wz + f.vz) * dt; } const fade = Math.exp(-6 * dt); f.vx *= fade; f.vz *= fade;
     zone.push(f, f.r * 0.8, Math.min(f.tall, 1.8)); if (go && Math.hypot(f.x - ox, f.z - oz) < fast * k * dt * 0.35) { f.stuck += dt; if (f.stuck > 0.25 && f.stuck < 0.3) { f.turnWay = Math.random() < 0.5 ? 1 : -1; f.stuck = 1; } }
     const yaw = f.target && !(f.fx.fear > 0) ? f.face : go ? Math.atan2(-sx, -sz) : null; if (yaw !== null && yaw !== undefined) f.yaw = wrap(f.yaw + wrap(yaw - f.yaw) * (1 - Math.exp(-(f.kindOf.big || f.kindOf.boss ? 4 : 8) * dt)));
   }
@@ -181,7 +189,7 @@ export function createFoes(w) {
       if (a.move === 'mend') { w.sound('heal', f, { pitch: 0.8 }); for (const o of a.more.all ? [f, ...near(f.x, f.z, 9, f).filter((q) => q !== f)] : [f]) { effects.lift(o, a.more.el); if (o.mine) mend(o, a.more.share * (o.kindOf.boss || o.kindOf.big ? 0.4 : 1)); } }
       if (a.move === 'shoot') { w.sound(a.more.el === 'force' || !a.more.el ? 'sling' : a.more.el === 'steel' ? 'swingSword' : voiceOf(a.more.el), f, { pitch: 0.9, gain: 0.7 }); const n = a.more.n ?? 1, yaw = Math.atan2(f.x - a.to[0], f.z - a.to[1]); for (let i = 0; i < n; i++) { const b = a.more.all ? yaw + (i / n) * TAU : yaw + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(1.5, n * 0.17) : 0) + (blind ? 0.6 : 0); darts.push({ x: f.x - Math.sin(b) * f.r, y: f.y + Math.min(1.3, f.tall * 0.6), z: f.z - Math.cos(b) * f.r, a: b, v: f.kindOf.boss ? 11 : 13, left: a.reach + 5, foe: f, attack: a, model: effects.flying.make(a.more.el === 'force' ? 'stone' : 'orb', a.more.el ?? 'force', f.kindOf.boss ? 1.6 : 1.1), el: a.more.el ?? 'force' }); } }
       if (a.move === 'ring') { a.ring = 0; w.sound('boom', f, { pitch: 0.7 }); effects.slam(f, 3.5); }
-      if (a.move === 'call' && f.mine) { f.called = (f.called ?? 0) + 1; f.cried = -9; cry(f, 1.6); w.ask('claim', { list: Array.from({ length: a.more.n }, (_, i) => { const b = Math.random() * TAU; return { id: `${f.id}+${f.called}${i}`, kind: a.more.kind, level: Math.max(1, f.level - 1), state: JSON.stringify([round(f.x + Math.cos(b) * 4), round(f.y), round(f.z + Math.sin(b) * 4), 0, 0]) }; }) }); }
+      if (a.move === 'call' && f.mine) { f.called = (f.called ?? 0) + 1; f.cried = -9; cry(f, 1.6); w.ask('claim', { list: Array.from({ length: a.more.n }, (_, i) => { const b = Math.random() * TAU; return { id: `${f.id}+${a.more.ghost ? 'g' : ''}${f.called}${i}`, kind: a.more.own ? ownOf(f.type, zone.clan, a.more.kind) : a.more.kind, level: Math.max(1, f.level - 1), state: JSON.stringify([round(f.x + Math.cos(b) * 4), round(f.y), round(f.z + Math.sin(b) * 4), 0, 0]) }; }) }); }
     }
     if (a.ring !== undefined) { const was = a.ring; a.ring += dt * 8.5; if (Math.random() < dt * 60) for (let i = 0; i < 5; i++) { const b = Math.random() * TAU, p = { x: f.x + Math.cos(b) * a.ring, z: f.z + Math.sin(b) * a.ring }; p.y = zone.floor(p.x, p.z, f.y + 1) + 0.2; effects.trail(p, a.more.el ?? 'force', 3); effects.trail({ ...p, y: p.y + 0.3 }, a.more.el ?? 'force', 2); } const d = Math.hypot(me.x - f.x, me.z - f.z); if (!a.hit && d > was - 0.5 && d < a.ring + 0.3 && me.y - zone.height(me.x, me.z, me.y + 0.3) < 0.7 && a.ring < a.reach) a.hit = harm(f, a, { shove: 8, kind: 'ground' }); a.marks[0]?.end(); if (a.ring > a.reach) { f.attack = null; } }
     else if (a.t > a.wait + 0.45) f.attack = null;
@@ -226,8 +234,8 @@ export function createFoes(w) {
         if (t) { const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d > reach) go = t; else if (p.wait <= 0) { p.wait = p.far ? 0.75 : p.big ? 1.5 : 1; p.attackTime = 0; p.combo = (p.combo + 1) % 2; p.stats = { downTime: 1, windup: 0.2, active: 0.15, recover: 0.3 }; if (p.far) { effects.arc({ x: p.x, y: p.y + 0.7, z: p.z }, { x: t.x, y: t.y + t.tall * 0.5, z: t.z }, p.el ?? 'gold'); w.sound(p.weapon === 3 || !p.weapon ? voiceOf(p.el) : 'sling', p, { gain: 0.4 }); } else if (p.big) { effects.slam(t, 2.2); w.sound('slam', t, { gain: 0.5 }); } else w.sound(...((s) => [s[0], p, { pitch: s[1] ?? 1, gain: 0.45 }])(swingOfArm(p.weapon ?? 4))); w.powers.strike(t, p.dmg, 'pet', { fx: me.base.petfx, el: p.el ?? 'steel', from: p }); if (p.big) for (const o of near(t.x, t.z, 2.4)) if (o !== t) w.powers.strike(o, p.dmg * 0.6, 'pet', { el: 'steel', from: p }); } p.yaw = wrap(p.yaw + wrap(Math.atan2(p.x - t.x, p.z - t.z) - p.yaw) * (1 - Math.exp(-10 * dt))); }
         else { const a = me.yaw + Math.PI * 0.75 + p.slot * 0.7, x = me.x - Math.sin(a) * 2, z = me.z - Math.cos(a) * 2; if (Math.hypot(x - p.x, z - p.z) > 1.4) go = { x, z }; }
         if (p.still) go = null; if (Math.hypot(me.x - p.x, me.z - p.z) > 26 && !p.still) { p.x = me.x + 1; p.z = me.z + 1; p.y = me.y; }
-        if (go) { const dx = go.x - p.x, dz = go.z - p.z, l = Math.hypot(dx, dz) || 1; p.speed = damp(p.speed, p.speed0, 8, dt); p.x += (dx / l) * p.speed * dt; p.z += (dz / l) * p.speed * dt; if (!t) p.yaw = wrap(p.yaw + wrap(Math.atan2(-dx, -dz) - p.yaw) * (1 - Math.exp(-10 * dt))); for (const o of pets.list) if (o !== p) { const ox = p.x - o.x, oz = p.z - o.z, d = Math.hypot(ox, oz) || 0.1; if (d < 0.9) { p.x += (ox / d) * dt * 2; p.z += (oz / d) * dt * 2; } } zone.push(p, 0.38, 1.4); } else p.speed = damp(p.speed, 0, 10, dt);
-        p.y = damp(p.y, zone.floor(p.x, p.z, p.y + 0.6), 14, dt); p.model?.pose(p, dt, w.time());
+        if (go) { const dx = go.x - p.x, dz = go.z - p.z, l = Math.hypot(dx, dz) || 1; p.speed = damp(p.speed, p.speed0, 8, dt); { const [wx, wz] = zone.onFoot(zone.slope(p.x, p.z, p.y), (dx / l) * p.speed, (dz / l) * p.speed); p.x += wx * dt; p.z += wz * dt; } if (!t) p.yaw = wrap(p.yaw + wrap(Math.atan2(-dx, -dz) - p.yaw) * (1 - Math.exp(-10 * dt))); for (const o of pets.list) if (o !== p) { const ox = p.x - o.x, oz = p.z - o.z, d = Math.hypot(ox, oz) || 0.1; if (d < 0.9) { p.x += (ox / d) * dt * 2; p.z += (oz / d) * dt * 2; } } zone.push(p, 0.38, 1.4); } else p.speed = damp(p.speed, 0, 10, dt);
+        p.y = damp(p.y, zone.floor(p.x, p.z, p.y + 0.6), 14, dt); p.model?.pose(p, dt, w.time()); if (p.model && p.sort === 'ghost') veil(p.model.root, SPIRIT[0], SPIRIT[1]);
         if (p.model) { p.model.root.position.set(p.x, p.y, p.z); p.model.root.rotation.y = p.yaw; }
       }
       for (const p of pets.list.filter((q) => q.left <= 0 || q.hp <= 0)) { effects.lift(p, 'steel'); drop(p); }
@@ -246,7 +254,8 @@ export function createFoes(w) {
 
   function update(dt) {
     const me = w.me; look -= dt; if (look <= 0) { look = 0.5; for (const f of foes.values()) { f.den = zone.within(f.x, f.y + 0.6, f.z); f.far = !open(f.den); } wake(); } sent += dt; blowT += dt; if (blowT > 0.1) flush();
-    if (making.length) { making.sort((a, b) => Math.hypot(b.x - me.x, b.z - me.z) - Math.hypot(a.x - me.x, a.z - me.z)); const k = making.findLastIndex((f) => !f.far), f = making[k]; if (f && !foes.has(f.id)) making.splice(k, 1); else if (f && Math.hypot(f.x - me.x, f.z - me.z) < SEEN) { making.splice(k, 1); build(f); } }
+    if ((meets -= dt) < 0) { meets = 0.5; if (unmet.length) meet(Infinity, 1); }
+    if (making.length && ++frames % 3 === 0) { making.sort((a, b) => Math.hypot(b.x - me.x, b.z - me.z) - Math.hypot(a.x - me.x, a.z - me.z)); const k = making.findLastIndex((f) => !f.far), f = making[k]; if (f && !foes.has(f.id)) making.splice(k, 1); else if (f && Math.hypot(f.x - me.x, f.z - me.z) < SEEN) { making.splice(k, 1); build(f); } }
     const list = [];
     for (const f of foes.values()) {
       if (f.gone) { f.gone += dt; f.down = Math.max(0.95, f.down - dt * 0.4); if (f.gone > 1.5 && f.model) { f.model.root.position.y -= dt * 1.2; f.model.root.scale.multiplyScalar(1 - dt * 1.3); } else if (f.model) { f.model.pose(f, dt, w.time()); f.model.root.position.set(f.x, f.y, f.z); } if (f.gone > 3) retire(f); continue; }
@@ -259,12 +268,12 @@ export function createFoes(w) {
       else if (f.to) { const d = Math.hypot(f.to.x - f.x, f.to.z - f.z); if (d > 6) { f.x = f.to.x; f.z = f.to.z; } f.x = damp(f.x, f.to.x, 9, dt); f.z = damp(f.z, f.to.z, 9, dt); f.yaw = f.attack ? f.yaw : wrap(f.yaw + wrap(f.to.yaw - f.yaw) * (1 - Math.exp(-9 * dt))); f.speed = damp(f.speed, f.to.speed, 8, dt); f.target = f.shown > 0 ? 1 : f.target; }
       act(f, dt);
       const floor = zone.floor(f.x, f.z, f.y + 0.6, 0.3, 0.2); if (!f.grounded || f.y > floor + 0.6) { f.vy -= 20 * dt; f.y += f.vy * dt; f.grounded = false; if (f.y <= floor) { f.y = floor; f.vy = 0; f.grounded = true; } } else f.y = damp(f.y, floor, 16, dt);
-      const m = f.model, away = Math.hypot(f.x - me.x, f.z - me.z); if (m) { m.root.visible = away < SEEN + 8 && !f.far; f.seen = Math.min(1, f.seen + dt * 2.5); if (m.root.visible) { m.pose(f, dt, w.time()); m.root.position.set(f.x, f.y + (f.hop ?? 0), f.z); m.root.rotation.y = f.yaw; } }
+      const m = f.model, away = Math.hypot(f.x - me.x, f.z - me.z); if (m) { m.root.visible = away < SEEN + 8 && !f.far; f.seen = Math.min(1, f.seen + dt * 2.5); if (m.root.visible) { m.pose(f, dt, w.time()); if (f.id.includes('+g')) veil(m.root, SPIRIT[0], SPIRIT[1]); m.root.position.set(f.x, f.y + (f.hop ?? 0), f.z); m.root.rotation.y = f.yaw; } }
       if (away > SEEN + 25 && !f.kindOf.boss) { retire(f); continue; }
-      if (f.mine && sent > STEER) { const s = JSON.stringify([round(f.x), round(f.y), round(f.z), round(f.yaw), round(f.speed)]); if (s !== f.told || f.full || f.healed) { f.told = s; list.push(f.full ? [f.id, s, 'full'] : f.healed ? [f.id, s, f.healed] : [f.id, s]); f.full = false; f.healed = 0; } }
+      if (f.mine && sent > STEER) { const s = JSON.stringify([round(f.x), round(f.y), round(f.z), round(f.yaw), round(f.speed), ...(f.target ? [f.target === w.me ? w.id() : f.target.id && !foes.has(f.target.id) ? f.target.id : '*'] : [])]); if (s !== f.told || f.full || f.healed) { f.told = s; list.push(f.full ? [f.id, s, 'full'] : f.healed ? [f.id, s, f.healed] : [f.id, s]); f.full = false; f.healed = 0; } }
     }
     if (sent > STEER) { sent = 0; if (list.length) w.ask('steer', { list }); } throwing(dt); staining(dt); pets.update(dt);
   }
-  return { get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, update, pets, packs, lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
+  return { get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, meet, update, pets, packs, lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
 }
 

@@ -1,5 +1,6 @@
 // Makes the open land of a world. Only the town in the middle (valley.js) is the same everywhere. All else comes from the seed: which biomes there are, the hills, the sky, roads, villages, landmarks, who lives there, and the dungeons, which lie in the ground below.
 // No drawing here. view/land.js draws it, and the game walks on it.
+import { layTrails } from './trails.js';
 import { OPEN } from '../rules/open.js';
 import { CAP, ISLE, KEEP, MIRROR, OAK_FORT, PYRAMID, SNOW_ISLE, WALL, WELL } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
@@ -245,7 +246,11 @@ export function createLand(worldSeed) {
     for (const p of pools) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 5) h = mix(p.y + 0.25, h, smooth(p.r + 0.6, p.r + 4, d)) - 1.1 * smooth(p.r + 0.4, p.r - 1, d); }
     map[j * n + i] = h;
   }
-  for (const { cave } of dungeons) { const { x0, x1, z0, z1 } = cave.caves.box; for (let z = Math.ceil(z0); z <= z1; z++) for (let x = Math.ceil(x0); x <= x1; x++) if (Math.abs(x) < HALF && Math.abs(z) < HALF) { const k = (z + HALF) * n + x + HALF; map[k] = cave.cover(x, z, map[k]); } }
+  const coverAll = () => { for (const { cave } of dungeons) { const { x0, x1, z0, z1 } = cave.caves.box; for (let z = Math.ceil(z0); z <= z1; z++) for (let x = Math.ceil(x0); x <= x1; x++) if (Math.abs(x) < HALF && Math.abs(z) < HALF) { const k = (z + HALF) * n + x + HALF; map[k] = cave.cover(x, z, map[k]); } } };
+  coverAll();
+  const still = [...ponds, ...pools, ...villages, ...flats.map((f) => ({ x: f.x, z: f.z, r: f.r })), ...dungeons.map((d) => ({ x: d.x, z: d.z, r: 15 }))], edged = new Uint8Array(n * n);
+  for (const f of still) for (let z = Math.ceil(f.z - f.r - 1); z <= f.z + f.r + 1; z++) for (let x = Math.ceil(f.x - f.r - 1); x <= f.x + f.r + 1; x++) if (Math.hypot(x - f.x, z - f.z) < f.r + 1 && Math.abs(x) < HALF && Math.abs(z) < HALF) edged[(z + HALF) * n + x + HALF] = 1;
+  layTrails(map, n, HALF, { reach: RIM - 3, keep: (x, z) => edged[(z + HALF) * n + x + HALF] === 1, from: [0, 10] }); coverAll();
   /** The same triangles as the drawn ground, so feet meet it exactly. */
   const height = (x, z) => {
     const px = Math.min(SIZE - 0.001, Math.max(0, x + HALF)), pz = Math.min(SIZE - 0.001, Math.max(0, z + HALF)), i = Math.floor(px), j = Math.floor(pz), u = px - i, v = pz - j;

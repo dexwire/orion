@@ -1,4 +1,5 @@
 // Any place that can be walked in: the open land of a world, or one of its dungeons.
+import { EASE, STEEP } from './trails.js';
 import { OPEN, closed } from '../rules/open.js';
 import { edgeOf, topOf } from '../art/shape.js';
 import { foeLevel } from '../rules/foes.js';
@@ -16,6 +17,8 @@ export function seedOf(text) {
   return (h >>> 0) % 2147483647;
 }
 
+const LEVEL = { much: 0, x: 0, z: 0 }, SLIDE = 1.08;
+
 export class Zone {
   /** The levels of the weakest and the strongest hero in here. The foes are as strong as they are. */
   span = [1, 1];
@@ -28,6 +31,16 @@ export class Zone {
   /** The height of the ground, or with y, of the floor of the cave at that height. */
   height(x, z, y) { return ((y !== undefined && this.within(x, y, z)) || this).ground(x, z); }
   /** The cave that someone is down in, and not only at its opening. */
+  /** How the open ground rises at a spot: { much: metres up for every metre, x, z: which way is up }. Nothing in caves, or on top of something. */
+  slope(x, z, y) {
+    if (this.within(x, y + 0.6, z)) return LEVEL; const e = 0.7, gx = (this.height(x + e, z, y + 0.6) - this.height(x - e, z, y + 0.6)) / (2 * e), gz = (this.height(x, z + e, y + 0.6) - this.height(x, z - e, y + 0.6)) / (2 * e), much = Math.hypot(gx, gz);
+    return much > EASE && y < this.height(x, z, y + 0.6) + 0.35 ? { much, x: gx / much, z: gz / much } : LEVEL;
+  }
+  /** What is left of a step [x, z] of somebody on foot: slower uphill where it is steep, and not at all where it is a cliff. There they slide down. */
+  onFoot(s, px, pz) {
+    if (s.much <= EASE) return [px, pz]; const up = px * s.x + pz * s.z, less = up > 0 ? up * Math.min(1, ((s.much - EASE) / (STEEP - EASE)) ** 1.5) : 0, slide = s.much > SLIDE ? Math.min(6, 1.5 + (s.much - SLIDE) * 6) : 0;
+    return [px - s.x * (less + slide), pz - s.z * (less + slide)];
+  }
   under({ x, y, z }) { const cave = this.within(x, y + 0.6, z); return cave?.caves.sample(x, z).roofed ? cave : null; }
   /** Whether rock lies between two, one on the hills and one below them. */
   apart(a, b) { return Math.abs(a.y - b.y) > 5 && this.within(a.x, a.y + 0.6, a.z) !== this.within(b.x, b.y + 0.6, b.z); }

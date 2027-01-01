@@ -183,12 +183,15 @@ const SIZE = [[[0.74, 0.2], [0.94, 0.25], [1.2, 0.3], [1.3, 0.32], [1.46, 0.36]]
   TIPS.map(([, z]) => [z + 0.06, z + 0.06]), [[0.58, 0.34], [0.58, 0.34], [0.6, 0.36], [0.78, 0.36], [0.72, 0.4]], [[0.3, 0.14], [0.42, 0.18], [0.46, 0.25], [0.5, 0.3], [0.52, 0.34]], Array(5).fill([0.45, 0.14]), [[0.78, 0.34], [0.98, 0.36], [1.08, 0.46], [1.22, 0.55], [1.34, 0.56]]];
 const GLOW = [['#d8dee8', '#e8e0c0', '#ff9a5a', '#6ad8ff', '#ffd070'], ['#c8a878', '#d8dee8', '#b88aff', '#ff8a3c', '#b09aff']], TRAIL = ['#d8dee8', '#e8e0c0', '#c8d8ff', '#ff9a4a', '#ffe27a'];
 const made = new Map();
+/** The same weapon with its lights in another colour. */
+function lit(kit, color) { const out = new Kit(), c = new THREE.Color(color); out.parts = new Map(kit.parts); const glow = kit.parts.get('glow'); if (glow) out.parts.set('glow', { ...glow, colors: glow.colors.map((_, i) => [c.r, c.g, c.b][i % 3]) }); return out; }
 
-/** The model of a weapon: { kit, hands, ends, edge, fork, chain, second, thrown, lightning, glow }. hands: what is worn on them instead of held. fork: between which points a string is stretched. chain: what hangs from it. second: where the other hand holds it. thrown: it leaves the hand. Without a stage it is the one that foes carry. */
-export function armOf(weapon, stage, color = '#7ae8dc', cloth = '#3f7fc4') {
-  if (weapon < 4 && (stage === undefined || stage === null)) { const m = modelOf(weapon); return { kit: m.weapon, ends: m.ends, edge: m.edge, fork: m.fork, lightning: m.lightning, glow: ['#ff9a5a', '#b88aff', '#ffe07a', '#7ae8dc'][weapon] }; }
-  const key = [weapon, stage, weapon === 3 ? color : '', weapon === 5 || weapon === 7 ? cloth : ''].join(); let out = made.get(key); if (out) return out;
-  const first = stage === 3 && weapon < 3 ? modelOf(weapon) : null, kit = stage ? first?.weapon ?? MAKE[weapon][stage](color, cloth) : new Kit(), ends = SIZE[weapon][Math.max(0, stage - 1)], swung = [0, 1, 7, 8, 13].includes(weapon) && stage > 0;
-  out = { kit: weapon === 4 ? new Kit() : kit, hands: weapon === 4 && stage ? kit : null, ends, edge: swung ? [weapon === 7 ? -0.7 : -0.3, -ends[0]] : undefined, fork: weapon === 2 ? FORK : weapon === 9 && stage ? { bow: true, y: TIPS[stage - 1][0], z: TIPS[stage - 1][1] } : undefined, chain: weapon === 11 && stage ? { ...HUNG[stage], from: -ends[0] + 0.02 } : undefined, second: weapon === 10 ? -0.26 : undefined, thrown: weapon === 12, lightning: weapon === 1 ? [0, 0, -ends[0] * 0.8] : undefined, glow: GLOW[weapon]?.[stage - 1] ?? TRAIL[stage - 1] };
+/** The model of a weapon: { kit, hands, ends, edge, fork, chain, second, thrown, glow }. hands: what is worn on them instead of held. fork: between which points a string is stretched. chain: what hangs from it. second: where the other hand holds it. thrown: it leaves the hand. Without a stage it is the one that foes carry. */
+export function armOf(weapon, stage, gem, cloth = '#3f7fc4') {
+  const color = gem ?? '#7ae8dc', light = gem ?? '#e8d4a8';
+  if (weapon < 4 && (stage === undefined || stage === null)) { const key = `plain ${weapon} ${light}`, m = modelOf(weapon); if (!made.has(key)) made.set(key, { kit: lit(m.weapon, weapon === 3 ? color : light), ends: m.ends, edge: m.edge, fork: m.fork, glow: weapon === 3 ? color : gem ?? '#d8dee8' }); return made.get(key); }
+  const key = [weapon, stage, gem ?? '', weapon === 5 || weapon === 7 ? cloth : ''].join(); let out = made.get(key); if (out) return out;
+  const first = stage === 3 && weapon < 3 ? modelOf(weapon) : null, kit = stage ? (first && lit(first.weapon, light)) ?? MAKE[weapon][stage](color, cloth) : new Kit(), ends = SIZE[weapon][Math.max(0, stage - 1)], swung = [0, 1, 7, 8, 13].includes(weapon) && stage > 0;
+  out = { kit: weapon === 4 ? new Kit() : kit, hands: weapon === 4 && stage ? kit : null, ends, edge: swung ? [weapon === 7 ? -0.7 : -0.3, -ends[0]] : undefined, fork: weapon === 2 ? FORK : weapon === 9 && stage ? { bow: true, y: TIPS[stage - 1][0], z: TIPS[stage - 1][1] } : undefined, chain: weapon === 11 && stage ? { ...HUNG[stage], from: -ends[0] + 0.02 } : undefined, second: weapon === 10 ? -0.26 : undefined, thrown: weapon === 12, glow: gem && weapon !== 3 ? gem : GLOW[weapon]?.[stage - 1] ?? TRAIL[stage - 1] };
   made.set(key, out); return out;
 }

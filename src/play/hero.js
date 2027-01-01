@@ -117,7 +117,7 @@ export class Me {
   busy() { return this.hp <= 0 || this.stun > 0 || !!this.diving; }
   wait(id) { return Math.max(0, this.cool[id] ?? 0); }
   jump() {
-    this.jumpT = 9; this.held2 = 0; if (this.ails.root) return;
+    this.jumpT = 9; this.held2 = 0; if (this.ails.root || (this.slips && !this.flying && !this.gliding)) return;
     if (this.grounded || this.airTime < TUNE.coyote) { this.vy = TUNE.jump * Math.sqrt(1 + this.stat('jump')); this.grounded = false; this.airTime = 1; this.gliding = this.flying = false; this.world.sound('jump', this); this.world.effects.step(this); return true; }
     if (this.flying || this.gliding) return false;
     if (this.airJumps < this.stat('airjump')) { this.airJumps++; this.vy = TUNE.jump * 0.95; this.world.sound('jump', this, { pitch: 1.3 }); this.world.effects.dash(this); return true; }
@@ -151,7 +151,7 @@ export class Me {
     if (m.move === 'dive') { if (this.grounded || this.y - w.zone.floor(this.x, this.z, this.y) < 1.5) return no('This works from up in the air.'); this.startDive(m); return; }
     if (this.on(m.id)) return this.fold();
     if (this.buffs.some((b) => b.mount)) return no('Get off first.');
-    if (m.move === 'glide') { if (this.grounded) return no('Jump first, and then glide.'); this.gliding = true; this.flying = false; } else { if (this.wind < 8) return no('Your wings are tired. They rest on the ground.'); if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 1; } this.gliding = this.flying = true; }
+    if (m.move === 'glide') { if (this.grounded) return no('Jump first, and then glide.'); this.gliding = true; this.flying = false; } else { if (this.wind < 8 || this.spent) return no('Your wings are tired. They rest on the ground.'); if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 1; } this.gliding = this.flying = true; }
     this.sneak = false; w.sound('wings', this);
   }
   /** An ability goes on its way, or starts to charge. */
@@ -209,7 +209,7 @@ export class Me {
       this.actTime += dt;
       if (this.held) {
         const h = this.held, was = h.power; h.t += dt; if (h.can) h.power = clamp(((h.t - TUNE.tap) * (1 + this.stat('quickcharge'))) / TUNE.charge, 0, 1);
-        if (h.t > 0.08) effects.gather({ x: this.x, y: this.y + 1.1, z: this.z }, h.power >= 1 ? 'shadow' : h.m.el, h.power);
+        if (h.t > 0.08) effects.gather({ x: this.x, y: this.y + 1.1, z: this.z }, h.power >= 1 ? 'gold' : h.m.el, h.power);
         if (h.power >= 1 && was < 1) { w.sound('charge', this, { pitch: 1.3 }); w.rumble(0.2, 0.5, 90); }
         if (h.t > ACTS[this.act].hold && (!h.can || !input.held(`s${h.slot}`))) this.letGo();
       } else { this.actOut += dt; if (this.actOut > this.stay) this.act = null; }
@@ -221,12 +221,16 @@ export class Me {
     const facing = this.attackTime >= 0 || this.act, rate = this.gliding ? 3 : 13; let want = null;
     if (facing && locked) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (facing && (this.act || ARMS[this.weapon].far)) want = this.wantYaw ?? null; else if (facing) want = mag > 0.05 ? Math.atan2(-dir.x, -dir.z) : w.camYaw(); else if (locked && this.dash <= 0 && !this.gliding && mag < 0.05) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (mag > 0.05) want = Math.atan2(-dir.x, -dir.z);
     if (want !== null && this.dash <= 0) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * (1 - Math.exp(-rate * dt)));
-    // Wings
+    // Wings. Staying up takes breath, whatever else one does up there. Without any left, one falls.
+    if (this.flying) {
+      const climbs = input.held('jump') && !this.busy() && this.dash <= 0; this.wind -= ((climbs ? TUNE.windClimb : TUNE.windUse) / (1 + this.stat('lungs'))) * dt;
+      if (this.wind <= 0) { this.wind = 0; this.spent = true; this.fold(); this.world.say('Out of breath.'); }
+    }
     if (!this.grounded && !this.busy() && this.dash <= 0) {
       this.held2 = input.held('jump') ? (this.held2 ?? 0) + dt : 0;
-      if (this.flying && this.held2 > 0 && this.wind > 0) { this.vy = damp(this.vy, TUNE.climb, 4, dt); this.wind -= (TUNE.windClimb / (1 + this.stat('lungs'))) * dt; } else if (this.flying && this.wind > 0) { this.vy = damp(this.vy, 0, 4, dt); this.wind -= (TUNE.windUse / (1 + this.stat('lungs'))) * dt; } else if (this.gliding) { this.flying = false; this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); }
+      if (this.flying) this.vy = damp(this.vy, this.held2 > 0 ? TUNE.climb : 0, 4, dt); else if (this.gliding) { this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); }
     }
-    if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); this.airJumps = 0; }
+    if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); if (this.wind > 30) this.spent = false; this.airJumps = 0; }
     const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * (this.sneak && this.grounded ? 0.5 + this.stat('speed') * 0.3 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
     const top = this.gliding ? (this.flying ? TUNE.flySpeed * (this.has('swift') ? 1.3 : 1) : TUNE.glideSpeed) : this.grounded ? TUNE.run : TUNE.airSpeed, goal = (this.gliding && !this.flying ? Math.max(0.55, mag) : mag) * top * pace;
     const gx = this.gliding && !this.flying ? -Math.sin(this.yaw) * goal : (mag > 0 ? dir.x / Math.max(mag, 0.001) : 0) * goal, gz = this.gliding && !this.flying ? -Math.cos(this.yaw) * goal : (mag > 0 ? dir.z / Math.max(mag, 0.001) : 0) * goal, grip = this.grounded ? 14 : 5;
@@ -237,9 +241,11 @@ export class Me {
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, oy = this.y, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
+    // Nobody runs up a cliff, or jumps up it bit by bit. That takes climbing or wings
+    const meant = Math.hypot(px, pz); if (this.grounded) { const s = zone.slope(this.x, this.z, this.y); this.slips = s.much > 1.08; [px, pz] = zone.onFoot(s, px, pz); if (this.slips) { this.vx = damp(this.vx, px, 8, dt); this.vz = damp(this.vz, pz, 8, dt); } } else if (this.gliding || this.climbing > 0 || this.ride) this.slips = false;
     for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, this.wide, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
-    if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
+    if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < meant * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down
     if (!this.grounded || this.vy > 0) {
       if (this.diving) this.dive(dt); else if (!this.gliding) this.vy = Math.max(-24, this.vy - TUNE.gravity * (this.dash > 0 && !this.runs ? 0.4 : this.vy > 0 && !this.thrown && !input.held('jump') ? 1.5 : 1) * dt);
@@ -272,7 +278,7 @@ export class Me {
   meetHill(zone, ax, az) {
     const y = this.y + 0.3, h = zone.height(this.x, this.z, y); if (h <= this.y) return;
     const e = 0.4, gx = (zone.height(this.x + e, this.z, y) - zone.height(this.x - e, this.z, y)) / (2 * e), gz = (zone.height(this.x, this.z + e, y) - zone.height(this.x, this.z - e, y)) / (2 * e), m = Math.hypot(gx, gz);
-    if (m < 1.3) { this.y = h; return; }
+    if (m < 1 || (m < 1.3 && h - this.y < 0.12 && !this.slips)) { this.y = h; return; }
     const ux = gx / m, uz = gz / m, back = (h - this.y) / m + 0.02, into = this.vx * ux + this.vz * uz; this.x -= ux * back; this.z -= uz * back;
     if (into > 0) { this.vx -= ux * into; this.vz -= uz * into; }
     if (zone.height(this.x, this.z, y) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az, y), this.y + 0.3)); }
@@ -284,7 +290,8 @@ export class Me {
   }
   /** Whether what the hero is doing flies to where it is aimed. */
   aims() { const m = this.held?.m; return !!(ARMS[this.weapon].far || (m && (m.far || m.do === 'bolt'))); }
-  aimAt() { if ((this.attackTime < 0 && !this.act) || (this.attackTime >= 0 && !ARMS[this.weapon].far)) { this.wantYaw = null; return; } const t = this.world.target(this, ARMS[this.weapon].far || this.held ? 20 : 6); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
+  aimAt() { if ((this.attackTime < 0 && !this.act) || (this.attackTime >= 0 && !ARMS[this.weapon].far)) { this.wantYaw = null; return; } const m = this.held?.m ?? this.due?.m, far = ARMS[this.weapon].far, leaps = m && ['leap', 'rush', 'blink', 'move'].includes(m.do); if (this.act && !m && this.attackTime < 0) return; // it is on its way already
+    const t = leaps ? this.world.target(this, m.far || 6) : m ? this.world.target(this, m.far || (m.do === 'bolt' ? 20 : 6), !!(m.far || m.do === 'bolt')) : this.world.target(this, far ? ARMS[this.weapon].shot.far * (1 + this.stat('far')) + 2 : 6, far); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
 
   /** The swing under way. Held back at the top of it, it charges, for someone who has learned that. */
   strike(dt, input) {
@@ -295,7 +302,7 @@ export class Me {
     if (may && this.attackTime + dt * quick >= top) {
       if (this.combo !== 2) { this.combo = 2; this.attackTime = COMBOS[this.weapon][2].windup * 0.9; }
       const was = this.power1; this.attackTime = COMBOS[this.weapon][2].windup * 0.9; this.power1 = clamp(((this.attackHeld - TUNE.tap) * (1 + this.stat('quickcharge'))) / (TUNE.charge * 0.9), 0, 1);
-      this.world.effects.gather({ x: this.x, y: this.y + 1.2, z: this.z }, this.power1 >= 1 ? 'shadow' : this.base.el, this.power1); if (this.power1 >= 1 && was < 1) { this.world.sound('charge', this, { pitch: 1.3 }); this.world.rumble(0.2, 0.5, 90); }
+      this.world.effects.gather({ x: this.x, y: this.y + 1.2, z: this.z }, this.power1 >= 1 ? 'gold' : this.base.el, this.power1); if (this.power1 >= 1 && was < 1) { this.world.sound('charge', this, { pitch: 1.3 }); this.world.rumble(0.2, 0.5, 90); }
       return;
     }
     this.attackTime += dt * quick; const { windup, active, recover } = s;
@@ -305,5 +312,5 @@ export class Me {
   }
   startDive(m) { this.cancel(); this.diving = { m, from: this.y, t: 0 }; this.gliding = true; this.flying = false; this.vy = 2.5; this.world.sound('call', this, { pitch: 1.2 }); }
   dive(dt) { this.diving.t += dt; this.vx = damp(this.vx, -Math.sin(this.yaw) * 7, 6, dt); this.vz = damp(this.vz, -Math.cos(this.yaw) * 7, 6, dt); this.vy = damp(this.vy, this.diving.t < 0.16 ? 2 : -TUNE.dive, this.diving.t < 0.16 ? 6 : 9, dt); this.world.effects.streak(this, dt); }
-  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.rest(this.diving.m); this.diving = null; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'storm', plain: true, fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
+  crash() { const fell = clamp((this.diving.from - this.y) / 9, 0.35, 1.6); this.rest(this.diving.m); this.diving = null; this.world.powers.cast({ id: 'dive', do: 'nova', dmg: 34 * fell, r: 3.6 + fell * 1.4, el: 'stone', plain: true, fx: { push: 4, stun: 0.6 } }, 0); this.world.shake(0.9); }
 }

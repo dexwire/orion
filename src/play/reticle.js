@@ -64,6 +64,7 @@ export class Reticle {
   /** Call each frame an attack is being wound up or let go. kind: fire, bolt, twin (half and half) or both (purple); power 0..1. */
   show(kind, power) { this.mark = { kind, power, left: HOLD }; }
 
+  /** target: { pos, size }, size being how far the ring is from its middle, in metres. */
   update(dt, t, target, focused, camera) {
     const m = this.mark, w = this.now, u = this.mesh.material.uniforms, on = (k) => (m && (m.kind === k || (m.kind === 'twin' && k !== 'both')) ? 1 : 0);
     for (const k of ['fire', 'bolt', 'both']) u[k].value = w[k] = damp(w[k], on(k), 13, dt);
@@ -71,6 +72,6 @@ export class Reticle {
     if (target && (target !== this.last || (m?.kind === 'both' && this.kind !== 'both'))) this.pop = 1; this.last = target; this.kind = m?.kind;      // a ripple on a new target, and as it turns purple
     this.pop = Math.max(0, this.pop - dt * 3.2); u.pop.value = this.pop; u.lock.value = damp(u.lock.value, focused ? 1 : 0, 8, dt); u.t.value = t % 600;
     this.mesh.visible = !!target; if (!target) return;
-    this.mesh.position.copy(target.pos); this.mesh.scale.setScalar(1.75 * target.size * (focused ? 1.25 : 1) * (1 - 0.10 * w.power + 0.25 * this.pop * this.pop)); this.mesh.quaternion.copy(camera.quaternion);
+    this.mesh.position.copy(target.pos); this.mesh.scale.setScalar((target.size / 0.68) * (focused ? 1.08 : 1) * (1 - 0.10 * w.power + 0.25 * this.pop * this.pop)); this.mesh.quaternion.copy(camera.quaternion);
   }
 }
