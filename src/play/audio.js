@@ -1,4 +1,5 @@
 // Plays the sounds that sounds.js makes: how loud, from which side, and when. The tunes are Perimeter's, which make themselves up as they go.
+import { cadence } from '../art/gait.js';
 import { MUSIC_PITCH, RATE, SOUNDS, makeEcho, makeSound } from '../art/sounds.js';
 
 const FAR = 38, MOST = 34;
@@ -75,7 +76,7 @@ export function createAudio(settings) {
       ear = listener; cave = place.cave; here = place.name; heat = Math.max(0, heat - dt); wake(); if (ctx.state !== 'running') return;
       for (const f of walkers) {
         let foot = feet.get(f); if (!foot) feet.set(f, (foot = { x: f.x, z: f.z, walked: 0, flap: 0 })); const moved = Math.hypot(f.x - foot.x, f.z - foot.z); foot.x = f.x; foot.z = f.z;
-        foot.flap = f.gliding ? foot.flap + dt : 0; if (foot.flap > 0.8) { foot.flap = 0.1; sound('flap', f); } if (!f.grounded || moved > 2 || f.dash > 0) continue; foot.walked += moved; if (foot.walked < (f.kind === 'rock' ? 2.1 : 1.65)) continue; foot.walked = 0;
+        foot.flap = f.gliding ? foot.flap + dt : 0; if (foot.flap > 0.8) { foot.flap = 0.1; sound('flap', f); } if (!f.grounded || moved > 2 || f.dash > 0) continue; foot.walked += moved; const pace = moved / Math.max(dt, 0.001); if (foot.walked < (f.kind === 'rock' ? 2.1 : Math.min(1.9, Math.max(0.5, pace / (2 * Math.max(0.4, cadence(pace, 0.5))))))) continue; // as often as the feet come down foot.walked = 0;
         if (f.kind === 'rock') sound('stepMonster', f); else sound(f.wet > 0.1 ? 'splash' : place.cave || f.paved ? 'stepStone' : (place.share?.snow ?? 0) > 0.5 || (place.share?.desert ?? 0) > 0.5 ? 'stepSnow' : 'stepGrass', f, { gain: f.wet > 0.1 ? 0.3 : f.sneak ? 0.22 : f.quiet ? 0.5 : 1, spread: 0.1, wet: 0 });
       }
       settle -= dt; if (settle <= 0) { settle = 0.25; const s = place.share ?? {}; loop('wind', place.cave ? 0 : 0.25 + 0.3 * (s.forest ?? 0) + 0.3 * (s.desert ?? 0)); loop('coldwind', place.cave ? (here === 'icecave' ? 0.3 : 0) : s.snow ?? 0); loop('rumble', place.cave ? (here === 'magma' ? 0.7 : 0.2) : s.volcano ?? 0); loop('fire', place.fire ?? 0); }

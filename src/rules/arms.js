@@ -3,13 +3,13 @@ import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
 
 const magic = [...PATHS.keys()].filter((id) => id.startsWith('mag.'));
-/** By number, as a look holds them. a: what one gets. names: what it is called at each of its five looks. gives: what holding it does. hits: how hard a blow is. */
+/** By number, as a look holds them. a: what one gets. names: what it is called at each of its five looks. gives: what holding it does. each: what every ability of its path adds to that. hits: how hard a blow is. */
 export const ARMS = [
   { name: 'Sword', a: 'a sword', from: ['wpn.melee'], icon: 'wpn.melee', el: 'steel', hits: 1, how: 'Quick cuts, and a spin that hits all around you', names: ['Training sword', 'Soldier’s sword', 'Runed longsword', 'Stormcutter', 'Dawnblade'] },
   { name: 'Hammer', a: 'a hammer', from: ['str.might'], icon: 'cra.smithing', el: 'storm', hits: 1.2, how: 'Slow and heavy, and shoves foes away', names: ['Wooden mallet', 'War maul', 'Runed warhammer', 'Mountain breaker', 'Falling star'] },
   { name: 'Slingshot', a: 'a slingshot', from: ['wpn.ranged'], icon: 'wpn.ranged', el: 'force', hits: 1, far: true, how: 'Stones from afar', names: ['Forked twig', 'Hunter’s slingshot', 'Horned slingshot', 'Dragonbone slingshot', 'Starcaster'] },
   { name: 'Staff', a: 'a staff', from: magic, icon: 'mystic', el: 'ice', hits: 1, far: true, how: 'Your kind of magic, from afar', names: ['Walking stick', 'Apprentice’s staff', 'Crystal staff', 'Archmage’s staff', 'Staff of the first light'] },
-  { name: 'Fists', a: 'fighting wraps', from: ['wpn.unarmed'], icon: 'wpn.unarmed', el: 'force', hits: 0.72, how: 'Very fast, but only up close', names: ['Hand wraps', 'Leather gloves', 'Iron knuckles', 'Stone fists', 'Dragon fists'] },
+  { name: 'Fists', a: 'fighting wraps', from: ['wpn.unarmed'], icon: 'wpn.unarmed', el: 'force', hits: 0.9, each: { quick: 0.04 }, how: 'Only up close, and a little faster with every Unarmed ability you learn', names: ['Hand wraps', 'Leather gloves', 'Iron knuckles', 'Stone fists', 'Dragon fists'] },
   { name: 'Shield', a: 'a shield', from: ['wpn.shields'], icon: 'wpn.shields', el: 'steel', hits: 0.85, gives: { guard: 0.1 }, how: 'Bashes and shoves. Holding it takes 10% off all damage', names: ['Barrel lid', 'Round shield', 'Knight’s shield', 'Runed bulwark', 'Aegis of dawn'] },
   { name: 'Knives', a: 'throwing knives', from: ['wpn.throwing'], icon: 'wpn.throwing', el: 'steel', hits: 0.7, far: true, how: 'Thrown quickly, from a little way off', names: ['Kitchen knives', 'Throwing knives', 'Winged daggers', 'Shadow fangs', 'Comet blades'] },
   { name: 'Spear', a: 'a spear', from: ['wpn.polearms'], icon: 'wpn.polearms', el: 'gold', hits: 1, how: 'Long thrusts that keep foes away', names: ['Sharp stick', 'Guard’s spear', 'Halberd', 'Dragon lance', 'Sunspear'] },

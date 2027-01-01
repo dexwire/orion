@@ -94,7 +94,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   /** The seal of a lair is gone once its guards have fallen. */
   function gates() {
     const now = Date.now(), { zone, me, foes } = place;
-    for (const { cave } of zone.dungeons) {
+    for (const { cave } of zone.caves) {
       if (!cave.gate || cave.gate.wall.off) continue; const all = foes.packs.filter((p) => cave.seals.includes(p.id)).flatMap((p) => p.members); if (!all.length || !all.every((m) => { const r = place.row(m.id); return r && r.dead > now; })) continue;
       cave.gate.wall.off = true; if (time - place.since > 0.5 && zone.within(me.x, me.y + 0.6, me.z) === cave) { ui.big('The way to the lair is open'); audio.ui('rise'); place.shake(0.8); }
     }
@@ -127,8 +127,9 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     for (const f of place.foes.near(me.x, me.z, r)) { const dx = f.x - me.x, dz = f.z - me.z, d = Math.hypot(dx, dz) - f.r; if (d > r) continue; const a = Math.abs(wrap(Math.atan2(-dx, -dz) - (near ? me.yaw : cam.yaw))), side = near ? a : Math.max(0, a - Math.atan2(f.r, d + 0.5)); if (side > wide && !(near && d < 1)) continue; const v = d * (near ? 1 : 0.25) + side * (near ? 1.5 : 24); if (v < much) { much = v; best = f; } }
     return best;
   }
+  /** Locking on is for shots and spells. Whoever swings a weapon aims it themselves. */
   function locking() {
-    const me = place.me; if (!me.has('lock') || me.hp <= 0) { game.locked = null; return; } if (input.pressed('lock')) { game.lockOn = !game.lockOn || !game.locked ? !(game.locked && game.lockOn) : false; if (!game.lockOn) game.locked = null; else game.manual = 0; }
+    const me = place.me; if (!me.has('lock') || me.hp <= 0 || !me.aims()) { game.locked = null; return; } if (input.pressed('lock')) { game.lockOn = !game.lockOn || !game.locked ? !(game.locked && game.lockOn) : false; if (!game.lockOn) game.locked = null; else game.manual = 0; }
     if (game.locked && (game.locked.hp <= 0 || Math.hypot(game.locked.x - me.x, game.locked.z - me.z) > 26)) { game.locked = null; game.manual = 0; } if (!game.lockOn) return;
     const seen = (f) => place.zone.sight({ x: me.x, y: me.y + 1.3, z: me.z }, { x: f.x, y: f.y + f.tall * 0.7, z: f.z }, 0.1) > 0.93, all = place.foes.near(me.x, me.z, 19);
     const way = input.flick ?? (input.pressed('next') ? { x: 1, y: 0 } : null);

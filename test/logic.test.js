@@ -6,6 +6,7 @@ import { Refusal, act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { sha256 } from '../src/net/sha256.js';
 import { ELEMENTS, FLAGS, MOVES, PETS, SHAPES, STATS, describe } from '../src/rules/moves.js';
+import { armAt, legAt } from '../src/art/gait.js';
 import { ARMS, BARE, givenBy, inHand, skillWith } from '../src/rules/arms.js';
 import { OPEN } from '../src/rules/open.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
@@ -177,4 +178,14 @@ test('everyone starts out tiny and grows with their health, and nobody grows wit
   for (const hp of [120, 200, 300, 500, 2000, 9000]) { const now = growthOf(hp); assert.ok(now > last && now < 2.46); last = now; }
   const size = (n, key) => growthOf(derive({ ...newHero('x', { kind: 'bull' }), owned: [...ABILITIES.keys()].filter((id) => id.startsWith(key)).slice(0, n) }).hp);
   assert.ok(size(60, 'mag.') < 0.9, 'others stay small'); assert.ok(size(14, 'con.') < 0.95); assert.ok(size(45, 'con.') > 1.5 && size(98, 'con.') > 2, 'much Constitution makes giants');
+});
+
+test('bare fists are slow, and learning to fight with them makes them fast', () => {
+  const hero = newHero('x', { kind: 'fox' }); hero.xp = 999; assert.ok(!derive(hero).quick); let was = 0;
+  for (const q of PATHS.get('wpn.unarmed').abilities) { learn(hero, q); const { quick } = derive(hero); assert.ok(quick > was, q.id); was = quick; } assert.ok(was > 0.7);
+});
+
+test('whoever walks or runs swings the hand farther than the elbow, and one foot is always down while walking', () => {
+  for (const run of [0, 1]) { const arms = [], legs = []; for (let i = 0; i < 60; i++) { const a = armAt({}, i / 60, run, 1); const e = [Math.sin(a.arm), Math.cos(a.arm)]; arms.push([e, [e[0] + Math.sin(a.arm + a.elbow), e[1] + Math.cos(a.arm + a.elbow)]]); legs.push([0, 0.5].map((k) => legAt({}, i / 60 + k, run, 1).load)); }
+    const span = (k) => Math.max(...arms.flatMap((a) => arms.map((b) => Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1])))); assert.ok(span(1) > span(0) * 1.5); if (!run) assert.ok(legs.every(([a, b]) => Math.max(a, b) > 0.95)); }
 });

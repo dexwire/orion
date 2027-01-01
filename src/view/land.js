@@ -87,7 +87,7 @@ function surveyGround(land) {
     }
   }
   // The ground in front of a cave stays smooth, however steep the hill above it is
-  for (const { cave, x, z } of land.dungeons) for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const a = Math.round(x) + i, b = Math.round(z) + j, q = cave.caves.sample(a, b); if (q.d < 1 && q.inside <= 0.01) { const k = (b + half) * n + a + half; crag[k] = 0; cover.grass[k] *= 0.3; cover.fern[k] = 0; } }
+  for (const { cave, x, z } of land.caves) for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const a = Math.round(x) + i, b = Math.round(z) + j, q = cave.caves.sample(a, b); if (q.d < 1 && q.inside <= 0.01) { const k = (b + half) * n + a + half; crag[k] = 0; cover.grass[k] *= 0.3; cover.fern[k] = 0; } }
   return { colors, kinds, cover, crag, n, half };
 }
 
@@ -139,7 +139,7 @@ function cliffs(land, { colors, kinds, crag, n, half }, pi, pj, size, out, isOpe
 /** True for the squares that hang in front of the opening of a cave. They are left out, and the rocks around it hide the edges. */
 function openings(land) {
   const out = new Set();
-  for (const { cave, x, z } of land.dungeons) for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
+  for (const { cave, x, z } of land.caves) for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) {
     const a = Math.floor(x) + i, b = Math.floor(z) + j, corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => cave.caves.sample(a + u, b + v));
     if (corners.some((c) => c.d < 0.8) && corners.some((c) => c.roofed) && corners.some((c) => c.d < 90 && c.inside <= 0)) out.add(a * 1000 + b);
   }
@@ -434,7 +434,7 @@ export function createLandView(renderer, land) {
   const lamps = [0, 1].map(() => new THREE.PointLight('#ffffff', 0, 12, 1.6));
   scene.add(...lamps);
   // From afar an opening is only dark
-  const gloom = new THREE.MeshBasicMaterial({ color: '#0c0a10', side: THREE.BackSide }), round = new THREE.BoxGeometry(6.4, 4.9, 4.4), veils = new Map(land.dungeons.map(({ cave, cave: { mouth: m } }) => { const v = new THREE.Mesh(round, gloom); v.position.set(m.x + m.dx, m.y + 1.85, m.z + m.dz); v.rotation.y = Math.atan2(m.dx, m.dz); scene.add(v); return [cave, v]; }));
+  const gloom = new THREE.MeshBasicMaterial({ color: '#0c0a10', side: THREE.BackSide }), round = new THREE.BoxGeometry(6.4, 4.9, 4.4), veils = new Map(land.caves.map(({ cave, cave: { mouth: m } }) => { const v = new THREE.Mesh(round, gloom); v.position.set(m.x + m.dx, m.y + 1.85, m.z + m.dz); v.rotation.y = Math.atan2(m.dx, m.dz); scene.add(v); return [cave, v]; }));
   const caves = new Map(); let work = null, warm = false;
   const begin = (cave) => { work = { cave, steps: caveMaker(cave, survey, time, gone) }; }, toMouth = (cave, x, z) => Math.hypot(cave.mouth.x - x, cave.mouth.z - z);
   const finish = (part) => { caves.set(part.zone, part); part.group.visible = false; scene.add(part.group); };
@@ -443,7 +443,7 @@ export function createLandView(renderer, land) {
     const inside = land.within(x, y, z);
     for (const [cave, part] of caves) if (cave !== inside && toMouth(cave, x, z) > FAR) { scene.remove(part.group); part.dispose(); caves.delete(cave); }
     if (inside && !caves.has(inside)) { if (work?.cave !== inside) begin(inside); let step; do step = work.steps.next(); while (!step.done); finish(step.value); work = null; } // somebody who was put there
-    if (!work) { const next = land.dungeons.map((d) => d.cave).filter((c) => !caves.has(c) && toMouth(c, x, z) < NEAR).sort((a, b) => toMouth(a, x, z) - toMouth(b, x, z))[0]; if (!next) return; begin(next); }
+    if (!work) { const next = land.caves.map((d) => d.cave).filter((c) => !caves.has(c) && toMouth(c, x, z) < NEAR).sort((a, b) => toMouth(a, x, z) - toMouth(b, x, z))[0]; if (!next) return; begin(next); }
     const until = performance.now() + (toMouth(work.cave, x, z) < 30 ? 14 : 4); let step; do step = work.steps.next(); while (!step.done && performance.now() < until);
     if (step.done) { finish(step.value); work = null; }
   }

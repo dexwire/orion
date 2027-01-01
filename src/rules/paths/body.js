@@ -1,7 +1,7 @@
 // What the abilities of Strength, Dexterity and Constitution do, path by path. See ../moves.js for what the words mean. The older paths are in there too.
 export const BODY = {
   'str.grappling': [
-    { do: 'strike', dmg: 14, cool: 4, el: 'force', lock: true, fx: { root: 2.5 } },
+    { do: 'strike', dmg: 14, cool: 4, el: 'force', fx: { root: 2.5 } },
     { do: 'strike', dmg: 18, cool: 7, el: 'force', fx: { stun: 1.6 } },
     { do: 'strike', dmg: 12, hits: 3, cool: 10, el: 'force', fx: { silence: 4, root: 1.5 } },
     { do: 'strike', dmg: 10, cool: 10, el: 'force', fx: { root: 4, weak: 5 } },

@@ -81,7 +81,7 @@ export function derive(hero) {
   }
   const arm = inHand(hero), old = hero.gear.weapon, grown = levelOf(hero) - 1, tier = old?.type === arm.weapon ? old.tier : 0;
   for (const item of Object.values(hero.gear)) if (item && (item !== old || tier)) add(item.stats);
-  if (arm.stage) add(ARMS[arm.weapon].gives ?? {});
+  if (arm.stage) { const { gives = {}, each = {} } = ARMS[arm.weapon]; add(gives); add(Object.fromEntries(Object.entries(each).map(([k, v]) => [k, v * arm.known]))); }
   const worn = hero.gear.armor?.tier ?? 0, tough = Math.max(Math.min(11, grown), worn); s.hp += Math.max(Math.min(11, grown) * 3, worn * 6); s.armor = (s.armor ?? 0) + (tough - worn) * 0.35; // everyone gets tougher as they learn, as armor did once
   s.damage = blowOf(arm, grown);
   s.weapon = arm.weapon; s.stage = arm.stage; s.el = arm.el;
