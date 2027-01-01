@@ -2,12 +2,12 @@
 // That gives weight: moves start gently, overshoot a little and settle, and a blow simply kicks the springs.
 import { farOf } from './far.js';
 import * as THREE from 'three';
-import { DASH, HOP, NOVA, SPIN, ROLL, swingOf } from './shape.js';
+import { HOP, NOVA, SPIN, ROLL, swingOf } from './shape.js';
 import { DRESSED, SKIN } from './sculpt.js';
 import { itemById } from './cosmetics.js';
 import { amplitude, armAt, bobAt, cadence, legAt, runShare } from './gait.js';
 import { KEYS } from './poses.js';
-import { WRIST, createBands, createChain, createDome, createLightning, createRibbon, createStreak } from './gear.js';
+import { WRIST, createBands, createChain, createDome, createLightning, createRibbon } from './gear.js';
 
 const N = Object.fromEntries(KEYS.map((key, i) => [key, i]));
 const list = (pose) => Float64Array.from(KEYS, (key) => pose[key] ?? 0);
@@ -185,9 +185,6 @@ export function createRig(index, color, model) {
   const chain = model.chain && createChain(root, model.chain);
   const ribbon = (model.edge || chain) && createRibbon(model.glow ?? color, model.edge, weapon, root, chain?.ends);
   // The dash is Blinx's own, unless the model says otherwise.
-  const streakColor = model.streak;
-  const streak = streakColor ? createStreak(streakColor) : null;
-  if (streak) root.add(streak.group);
 
   // Arms bend down and out, legs bend forward.
   const bend = { armR: new THREE.Vector3(0.45, -0.75, 0.5), armL: new THREE.Vector3(-0.45, -0.75, 0.5), legR: new THREE.Vector3(0.03, 0, -1), legL: new THREE.Vector3(-0.03, 0, -1) };
@@ -226,7 +223,7 @@ export function createRig(index, color, model) {
   // Arms and legs that swing: see gait.js
   const TURN = Math.PI * 2, moves = { ahead: 0, down: 0, toe: 0, load: 0, arm: 0, elbow: 0 }, upperArm = V(), lowerArm = V(), elbows = V(), legSize = legs[0].length;
   const splay = ['x', 'lx'].map((k, i) => clamp((Math.abs(poses.idle[N[k]]) - Math.abs(clay.bones[i ? 'armL' : 'armR'].at[0])) / arms[i].length, 0.06, 0.34));
-  let walk = 0, lastSide = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
+  let walk = 0, lastSide = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, charge = 0;
   let talk = 0, low = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
@@ -449,7 +446,6 @@ export function createRig(index, color, model) {
         axis.set(-Math.cos(angle), 0, Math.sin(angle));
         middle.quaternion.setFromAxisAngle(axis, Math.PI * 2 * (1 - f.dash / ROLL.time));
       }
-      dash = ease(dash, dashing ? 1 : 0, dt, dashing ? 40 : 9);
       if (wings) {
         fly = ease(fly, f.gliding ? 1 : 0, dt, f.gliding ? 11 : 9);
         level = ease(level, smooth((9 - f.vy) / 10), dt, 6);
@@ -588,12 +584,7 @@ export function createRig(index, color, model) {
         middle.position.y += fly * falling * depth * 0.1;
       }
       chain?.update(weapon, frozen ? 0 : Math.min(dt, 0.05), attacking ? clamp(through < 0 ? 0.35 : 1.6 - through * 0.6, 0, 1) : whirling ? 1 : 0);
-      ribbon?.update(frozen ? 0 : dt, (through >= 0 && through < 1.05) || dashing || whirling, whirling || (attacking && f.combo === 2));
-      if (streak) {
-        streak.group.visible = dash > 0.03;
-        streak.power.value = dash * 0.9;
-        streak.group.scale.set(0.8, 0.8, 0.25 + 0.75 * Math.min(1, 1 - f.dash / DASH.time + 0.1));
-      }
+      ribbon?.update(frozen ? 0 : dt, (through >= 0 && through < 1.05) || whirling, whirling || (attacking && f.combo === 2));
       if (dome) {
         const { mesh, uniforms } = dome;
         mesh.visible = guard > 0.02;

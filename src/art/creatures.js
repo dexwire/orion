@@ -159,17 +159,17 @@ function sculptBody(name, p, wear) {
     skin.limb('footR', [[x, 0.08, 0.03], [x + 0.004, 0.064, -0.05], [x + 0.008, 0.05, -0.12]], [0.048 * k, 0.058 * k, 0.056 * k], { mirror: true });
     for (const [dx, dz, r] of [[-0.036, -0.163, 0.029], [0.004, -0.182, 0.031], [0.044, -0.166, 0.029]]) skin.blob('footR', [x + dx * k, 0.036, dz], [r * k, 0.031, 0.04], { mirror: true, blend: 0.012 });
   }
-  if (['claw', 'web'].includes(p.feet)) for (const [dx, dz] of [[-0.055, -0.19], [0.006, -0.225], [0.066, -0.18]]) skin.limb('footR', [[x, 0.08, 0.02], [x + dx * 0.5, 0.055, -0.09], [x + dx * (p.feet === 'web' ? 1.35 : 1), 0.034, dz]], [0.045 * k, 0.042 * k, 0.03], { mirror: true, blend: p.feet === 'web' ? 0.055 : 0.02 });
+  if (['claw', 'web'].includes(p.feet)) for (const [dx, dz] of p.feet === 'web' ? [[-0.03, -0.195], [0.036, -0.222], [0.1, -0.175]] : [[-0.055, -0.19], [0.006, -0.225], [0.066, -0.18]]) skin.limb('footR', [[x, 0.08, 0.02], [x + dx * 0.5, 0.055, -0.09], [x + dx, 0.034, dz]], [0.045 * k, 0.042 * k, 0.03], { mirror: true, blend: p.feet === 'web' ? 0.034 : 0.02 }); // what touches the other foot grows together with it, and stretches with every step
   if (p.feet === 'hoof') {
     skin.limb('footR', [[x, 0.13, 0.016], [x, 0.085, -0.004]], [0.046 * k, 0.05 * k], { mirror: true });
     for (const [q, z] of [[-0.045, 0.0], [-0.02, -0.035], [0.02, -0.035], [0.045, 0.0], [0, 0.04]]) skin.limb('footR', [[x + q * 0.6, 0.135, z * 0.5 + 0.01], [x + q * 1.25, 0.1, z * 1.1 - 0.004], [x + q * 1.5, 0.058, z * 1.5 - 0.02]], [0.026, 0.026, 0.005], { mirror: true, blend: 0.014 }); // hair over the hoof
   }
   if (p.feet === 'stump') skin.limb('footR', [[x, 0.13, 0.02], [x + 0.002, 0.07, -0.005], [x + 0.002, 0.045, -0.035]], [0.062 * k, 0.078 * k, 0.082 * k], { mirror: true, blend: 0.04 });
-  if (p.feet === 'root') for (const [dx, dz] of [[-0.085, -0.12], [-0.03, -0.2], [0.05, -0.185], [0.11, -0.09], [0.06, 0.13], [-0.06, 0.12]]) skin.limb('footR', [[x, 0.11, 0.015], [x + dx * 0.5, 0.05, dz * 0.45], [x + dx, 0.018, dz]], [0.046 * k, 0.038, 0.012], { mirror: true, blend: 0.025 });
+  if (p.feet === 'root') for (const [dx, dz] of [[-0.062, -0.12], [-0.022, -0.2], [0.05, -0.185], [0.11, -0.09], [0.06, 0.13], [-0.05, 0.12]]) skin.limb('footR', [[x, 0.11, 0.015], [x + dx * 0.5, 0.05, dz * 0.45], [x + dx, 0.018, dz]], [0.046 * k, 0.038, 0.012], { mirror: true, blend: 0.025 });
   if (p.feet === 'metal') skin.limb('footR', [[x, 0.1, 0.03], [x, 0.062, 0.02], [x + 0.004, 0.05, -0.08], [x + 0.006, 0.042, -0.14]], [0.05, 0.056, 0.056, 0.048], { mirror: true, blend: 0.02, flat: 1 });
   if (['boot', 'wrapped'].includes(p.feet)) bareFoot(skin, x, k);
   if (p.feet === 'stuffed') skin.limb('footR', [[x, 0.1, 0.03], [x, 0.058, 0.025], [x + 0.004, 0.05, -0.08], [x + 0.008, 0.052, -0.155]], [0.05, 0.056, 0.055, 0.058], { mirror: true, blend: 0.03 });
-  if (p.feet === 'puddle') { skin.limb('footR', [[x, 0.12, 0.015], [x, 0.05, 0.0]], [0.06, 0.09], { mirror: true }).blob('footR', [x + 0.005, 0.022, -0.02], [0.118, 0.022, 0.14], { mirror: true, blend: 0.05 }); for (const [dx, dz, r] of [[0.09, -0.11, 0.03], [-0.07, -0.14, 0.024], [0.06, 0.12, 0.026]]) skin.blob('footR', [x + dx, 0.018, dz], [r, 0.018, r], { mirror: true, blend: 0.03 }); }
+  if (p.feet === 'puddle') { skin.limb('footR', [[x, 0.12, 0.015], [x + 0.008, 0.05, 0.0]], [0.058, 0.07], { mirror: true }).blob('footR', [x + 0.024, 0.022, -0.02], [0.092, 0.022, 0.135], { mirror: true, blend: 0.03 }); for (const [dx, dz, r] of [[0.1, -0.1, 0.03], [-0.02, -0.15, 0.024], [0.07, 0.11, 0.026]]) skin.blob('footR', [x + dx, 0.018, dz], [r, 0.018, r], { mirror: true, blend: 0.03 }); }
 
   // The head
   const head = skin.shapes.length, eye = eyeOf(p), fine = { blend: 0.02 * h };
@@ -274,7 +274,7 @@ function sculptBody(name, p, wear) {
     socket(1, p.hook ? 0.8 : 0.7, 0.2); skin.limb('head', [H(0.035, 0.082, -0.175), H(0.1, 0.112, -0.15), H(0.16, 0.1, -0.07)], [0.016 * h, 0.022 * h, 0.01 * h], { mirror: true, blend: 0.03 * h });
     for (const [y, z] of [[-0.1, 0.02], [-0.14, -0.02]]) skin.limb('head', [H(0.1, y, z), H(0.15, y - 0.04, z + 0.02), H(0.18, y - 0.1, z + 0.05)], [0.045 * h, 0.03 * h, 0.004 * h], { mirror: true, blend: 0.02 * h });
   }
-  if (furry) for (const [q, y, r] of [[0.05, sh + 0.02, 0.05], [-0.05, sh + 0.015, 0.05], [0, sh + 0.01, 0.055]]) skin.limb('chest', [[q * 0.8, y + 0.02, -0.06 * tt], [q * 1.1, y - 0.03, -0.1 * tt - 0.012], [q * 1.5, y - 0.085, -0.108 * tt - 0.024]], [r, r * 0.72, 0.006], { blend: 0.016, color: p.pale, tuft: true });
+  if (furry) for (const [q, y, r] of [[0.05, sh + 0.02, 0.05], [-0.05, sh + 0.015, 0.05], [0, sh + 0.01, 0.055]]) skin.limb('chest', [[q * 0.8, y + 0.02, -0.06 * tt], [q * 1.1, y - 0.03, -0.096 * tt - 0.006], [q * 1.4, y - 0.072, -0.102 * tt - 0.012]], [r, r * 0.72, 0.006], { blend: 0.016, color: p.pale, tuft: true });
   const ruff = skin.shapes.length, hand = 0.056 * mix(1, at, 0.75);
   fist(clay, skin, 'handR', W, [0.7, -0.71], hand);
   skin.fine = [{ box: [-0.5, 0.5, f.neck + 0.045, 9, -0.9, 0.9], cell: 0.0112 * h }, ...[1, -1].map((s) => ({ box: [s > 0 ? W[0] - 0.02 : -9, s > 0 ? 9 : 0.02 - W[0], W[1] - 0.24, W[1] + 0.012, -0.24, 0.2], cell: 0.0098 }))];
@@ -313,7 +313,7 @@ function sculptBody(name, p, wear) {
       .blob('shinR', [lx, L * 0.5 + 0.03, -0.072], [0.05, 0.062, 0.034], { mirror: true }).limb('shinR', [[x, 0.2, 0.01], [x, 0.135, 0.018]], [0.066, 0.066], { mirror: true })
       .blob('footR', [x + 0.006, 0.044, -0.145], [0.058, 0.04, 0.05], { mirror: true });
   }
-  const bulky = p.head === 'wrapped', frame = { ...f, sh, sw, puff: bulky ? 0.016 : 0, t: t * (bulky ? 1.0 : 0.93), L, a1, l1: l1 * (bulky ? 1.08 : 1), tt, k, x, furry, feet: p.feet, legless }, skins = clay.layers.length;
+  const bulky = p.head === 'wrapped' || grain === 'jelly', frame = { ...f, sh, sw, puff: bulky ? 0.016 : 0, t: t * (bulky ? 1.0 : 0.93), L, a1, l1: l1 * (bulky ? 1.08 : 1), tt, k, x, furry, feet: p.feet, legless }, skins = clay.layers.length;
   clothe(clay, skin, frame, wear);
   return { ...f, clay, skin: real, form: skin, H, eye, frame, skins };
 }
@@ -326,7 +326,7 @@ function bonesOf(clay, { S, E, W, lx, hips, neck }, { sh, h, leg: L, tones }, H,
   b.limb(['hips', 'chest', 'chest', 'head'], [[0, hips, 0.045], [0, mix(hips, sh, 0.5), 0.063], [0, sh, 0.055], [0, neck + 0.07, 0.03]], [0.021, 0.019, 0.018, 0.02]);
   for (let i = 0; i < 7; i++) { const rx = [0.105, 0.145, 0.17, 0.182, 0.182, 0.17, 0.145][i], rz = [0.082, 0.105, 0.122, 0.13, 0.13, 0.12, 0.1][i], y = sh + 0.02 - i * 0.042, end = i < 5 ? 0.16 : 0.5 + (i - 5) * 0.35, pts = []; for (let k = 0; k <= 7; k++) { const a = mix(2.95, end, k / 7), fore = (Math.cos(a) + 1) / 2; pts.push([Math.sin(a) * rx, y - fore * 0.055 + (i > 3 ? fore ** 4 * 0.05 : 0), 0.0 - Math.cos(a) * rz]); } b.limb('chest', pts, pts.map((_, k) => 0.0155 - Math.abs(k - 3) * 0.0006), M); }
   b.limb('chest', [[0, sh - 0.015, -0.088], [0, sh - 0.1, -0.125], [0, sh - 0.205, -0.138]], [0.026, 0.021, 0.014], { flat: 0.7, color: pale }).limb('chest', [[0.012, sh - 0.01, -0.088], [S[0] * 0.5, sh + 0.025, -0.072], [S[0] - 0.012, sh + 0.03, 0.005]], [0.02, 0.016, 0.022], { ...M, color: pale });
-  b.blob('chest', [0.135, sh - 0.075, 0.105], [0.062, 0.088, 0.014], { ...M, rot: [0.1, 0.35, 0.16] }).limb('chest', [[0.07, sh - 0.03, 0.12], [S[0] - 0.02, sh + 0.02, 0.06]], [0.013, 0.018], M);
+  b.blob('chest', [0.135, sh - 0.075, 0.088], [0.062, 0.088, 0.014], { ...M, rot: [0.1, 0.35, 0.16] }).limb('chest', [[0.07, sh - 0.03, 0.102], [S[0] - 0.02, sh + 0.02, 0.06]], [0.013, 0.018], M);
   b.limb('hips', [[0.02, hips + 0.02, 0.07], [0.11, hips + 0.075, 0.05], [0.142, hips + 0.045, -0.02], [0.1, hips - 0.03, -0.06], [0.03, hips - 0.055, -0.07]], [0.03, 0.03, 0.028, 0.024, 0.022], { ...M, blend: 0.03 }).blob('hips', [0.085, hips + 0.02, 0.03], [0.05, 0.055, 0.022], { ...M, rot: [0.2, 0.5, 0], blend: 0.03 }).blob('hips', [0, hips - 0.005, 0.07], [0.042, 0.06, 0.024], { blend: 0.02 }).limb('hips', [[lx, L - 0.01, -0.01], [0.055, hips - 0.095, -0.01], [0.03, hips - 0.055, -0.066]], [0.032, 0.02, 0.02], M);
   const between = (a, c, k, dx = 0, dz = 0) => [mix(a[0], c[0], k) + dx, mix(a[1], c[1], k), mix(a[2], c[2], k) + dz], knee = [lx - 0.002, L * 0.5 + 0.045, -0.035], ankle = [lx - 0.002, 0.09, 0.02];
   // Arms and legs: shafts with knobs at their ends

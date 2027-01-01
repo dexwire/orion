@@ -135,7 +135,7 @@ function ice({ seed }) {
 }
 
 function rockPile({ seed, look }) {
-  const [stone, cover, from] = { moss: ['#8a857b', MOSS, 0.6], snow: ['#8793a3', SNOW, 0.35], volcano: ['#3f383b', new THREE.Color('#5f5254'), 0.75], desert: ['#b5794a', new THREE.Color('#e4c48a'), 0.6], canyon: ['#a84f2c', new THREE.Color('#dc9a5e'), 0.6] }[look];
+  const stones = { moss: ['#8a857b', MOSS, 0.6], snow: ['#8793a3', SNOW, 0.35], volcano: ['#3f383b', new THREE.Color('#5f5254'), 0.75], desert: ['#b5794a', new THREE.Color('#e4c48a'), 0.6], canyon: ['#a84f2c', new THREE.Color('#dc9a5e'), 0.6] }, [stone, cover, from] = stones[look] ?? stones.moss;
   return new Kit()
     .add(boulder(seed * 9 + 2, 2, 0.45), stone, { at: [0, 0.15, 0], scale: [1, 0.72, 1], finish: 'stone', paint: covered(cover, from) })
     .add(boulder(seed * 9 + 5, 1, 0.4), stone, { at: [0.85, 0, 0.3], scale: 0.38, finish: 'stone', paint: covered(cover, from) });

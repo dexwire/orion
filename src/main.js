@@ -50,23 +50,44 @@ const go = {
   drop: (d, b) => { if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Really delete?'; b.classList.add('warn'); return; } during('Saying goodbye', async () => { const id = net.heroId; await net.act('dropHero', { id }); net.heroId = net.heroes().find((h) => h.id !== id)?.id ?? null; stage.hide(); }); },
   out: () => during('One moment', async () => { const alone = net.backend && net.alone; if (!alone && net.account) await net.act('hello').catch(() => {}); net.use(null); page = 'title'; if (!alone) { store.set('orion.account', null); await mail.forget(); } }),
 };
-async function connect() { if (net.backend && !net.alone && net.backend.status === 'ready') return; const token = await mail.token(); if (!token) await mail.ask(); const { createCloud } = await import('./net/cloud.js'); net.use(await createCloud(token).catch((e) => { if (e.stale) mail.stale(); throw e; })); net.backend.news = (what, name) => { if (playing && what === 'old') ui.toast(`You and ${name} have different versions of the game open. Load the page again, both of you.`); if (playing && what === 'alone') ui.toast(`Your browser cannot reach ${name}'s yet. You play in your own copy of this world until it does.`); }; net.backend.onLost = () => { if (playing) { leave(true); } wrong = 'The connection was lost. Your heroes are safe.'; net.use(null); show('title'); }; }
+/** Waits until something is there, for instance a row that the server still has to send. Gives null if it never comes. */
+async function until(find, ms = 9000) { for (const end = Date.now() + ms; ;) { if (!net.backend) throw new Error('The connection was lost. Try again.'); const it = find(); if (it || Date.now() > end) return it || null; await new Promise((r) => setTimeout(r, 40)); } }
+/** here: stay on this page, whatever happens. Otherwise it goes to the page that asks for the email if it has to. */
+async function connect(here = false) { if (net.backend && !net.alone && net.backend.status === 'ready') return; const token = await mail.token(); if (!token && here) throw new Error('You have to sign in again. Go back to the title for that.'); if (!token) await mail.ask(); const { createCloud } = await import('./net/cloud.js'); net.use(await createCloud(token).catch((e) => { if (e.stale) mail.stale(); throw e; })); net.backend.news = (what, name) => { if (playing && what === 'old') ui.toast(`You and ${name} have different versions of the game open. Load the page again, both of you.`); if (playing && what === 'alone') ui.toast(`Your browser cannot reach ${name}'s yet. You play in your own copy of this world until it does.`); }; net.backend.onLost = () => { if (playing) { leave(true); } net.use(null); if (making) return ui.toast('The connection was lost. Your new hero is still here, just try again.'); wrong = 'The connection was lost. Your heroes are safe.'; show('title'); }; }
 /** Signed in by email: on to the heroes, or to pick a name the first time. */
 async function arrive() { await connect(); if (!net.account) { page = 'name'; return; } await net.act('hello'); await net.watchHome(); store.set('orion.account', { name: net.name }); home(); }
 const forms = {
-  signup: (v) => during('One moment', async () => { tried = v.name.trim(); await connect(); await net.act('signup', { name: tried }); await net.backend.settle?.(); if (!net.account) throw new Error('That did not work. Try again.'); await arrive(); }),
+  signup: (v) => during('One moment', async () => { tried = v.name.trim(); await connect(); await net.act('signup', { name: tried }); if (!(await until(() => net.account))) throw new Error('That did not work. Try again.'); await arrive(); }),
 };
 function home() { const all = net.heroes(), last = store.get(`orion.hero.${net.alone}`, null); net.heroId = (all.find((h) => h.id === last) ?? all[0])?.id ?? null; page = 'heroes'; if (!all.length) setTimeout(make); else setTimeout(show); }
 function make() {
   if (making) return; box.hidden = true; stage.side = 0.2; making = creator({ look: randomLook(), input, focus, audio, stage, done: async (look, name) => {
-    if (!look) { making = null; box.innerHTML = ''; show('heroes'); return; }
-    try { const before = new Set(net.heroes().map((h) => h.id)); await net.act('newHero', { name, look }); await net.backend.settle?.(); const h = net.heroes().find((q) => !before.has(q.id)); net.heroId = h?.id ?? net.heroId; store.set(`orion.hero.${net.alone}`, net.heroId); if (!net.worlds().length) { await net.act('newWorld', { name: worldName(Math.random), seed: '' }); await net.backend.settle?.(); } making = null; box.innerHTML = ''; audio.ui('accept'); if (net.worlds().length === 1 && before.size === 0) { travel(net.worlds()[0]); } else show('worlds'); return true; } catch (e) { ui.toast(e.message); return false; }
+    if (!look) { making = null; box.innerHTML = ''; show(net.backend ? 'heroes' : 'title'); return; }
+    const over = (name, text = '') => { making = null; box.innerHTML = ''; wrong = text; show(name); return true; }; wrong = '';
+    try {
+      if (!net.backend) await again(); const before = new Set(net.heroes().map((h) => h.id)), had = new Set(net.worlds().map((w) => w.id)); await net.act('newHero', { name, look });
+      // From here on the hero exists. Whatever goes wrong now must not ask for it to be made once more
+      try {
+        const h = await until(() => net.heroes().find((q) => !before.has(q.id))); if (!h) return over('heroes', `${name} was made, but the server is slow to answer. Look here again in a moment.`); net.heroId = h.id; store.set(`orion.hero.${net.alone}`, h.id);
+        if (!had.size) { await net.act('newWorld', { name: worldName(Math.random), seed: '' }); if (!(await until(() => net.worlds().length))) return over('worlds', `${name} is ready. The server is slow with the world, look here again in a moment.`); }
+      } catch (e) { console.warn(e); return over(net.backend ? 'worlds' : 'title', `${name} is safe. ${e.message}`); }
+      audio.ui('accept'); making = null; box.innerHTML = ''; if (!had.size && !before.size) travel(net.worlds()[0]); else show('worlds'); return true;
+    } catch (e) { ui.toast(e.message); return false; }
   } });
 }
+/** Back to the shared worlds after the connection was lost. */
+async function again() { await connect(true); await net.act('hello'); await net.watchHome(); }
 async function travel(world) {
-  if (!net.heroId) return show('heroes'); playing = true; box.hidden = true; stage.stop(); stage.hide(); input.grab(); await game.travel(world, 'land'); if (!game.place) leave(true); else if (!store.get('orion.told', false)) { store.set('orion.told', true); ui.toast(input.device === 'gamepad' ? 'Left stick to move, A to jump, RT to attack. Up on the pad is where you learn.' : input.device === 'touch' ? 'Drag on the left to move, on the right to look.' : 'W A S D to move, Space to jump, click to attack. Tab is where you learn.'); }
+  if (playing) return; // a second click while the first is on its way
+  wrong = '';
+  if (!net.heroId) return show('heroes'); playing = true; box.hidden = true; stage.stop(); stage.hide(); input.grab(); await game.travel(world, 'land'); if (!playing) return; if (!game.place) { leave(true); wrong = `The way into ${world.name} was cut short. Try again.`; show('worlds'); } else if (!store.get('orion.told', false)) { store.set('orion.told', true); ui.toast(input.device === 'gamepad' ? 'Left stick to move, A to jump, RT to attack. Up on the pad is where you learn.' : input.device === 'touch' ? 'Drag on the left to move, on the right to look.' : 'W A S D to move, Space to jump, click to attack. Tab is where you learn.'); }
 }
 function leave(quiet = false) { panels.close(); game.leave(); ui.show(false); ui.loading(null); ui.show(false); if (!quiet) net.act('leave').catch(() => {}); net.backend?.save?.(); input.free(); input.open = true; playing = false; document.querySelector('#loading').hidden = true; if (net.backend) { net.backend.watch('zone', null, null); show('worlds'); } }
+/** A world would not open, not even the second time. */
+game.onFailed = (world, e) => {
+  const ours = e?.constructor === Error, why = ours ? e.message : /fetch|import|network|load/i.test(e?.message ?? '') ? 'A piece of the game did not arrive.' : `Something in it could not be made (${e?.message ?? 'unknown'}).`;
+  if (!ours) window.refetch?.(); if (playing) leave(true); wrong = `${world.name} did not open, and a second try did not help. ${why} Your heroes and worlds are safe.${ours ? '' : ' Refresh the page and try again.'}`; show('worlds');
+};
 game.onKicked = () => { if (!playing) return; leave(true); wrong = 'You are back at the start: that world was closed, or you opened the game somewhere else.'; show('worlds'); };
 
 panels.outside({ get travel() { return playing ? null : travel; }, refresh() { if (!playing && !making && (page === 'worlds' || page === 'heroes')) show(); } });

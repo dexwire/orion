@@ -219,7 +219,7 @@ export function createCharacter(some) {
   const rig = createRig(Math.max(0, ORDER.indexOf(look.kind)), look.cloth, {
     size: body.size * scale, clay, geometry, extras: extras.filter(Boolean), hatGeometry: body.hatGeometry, hatRigid: body.hatRigid, rigid, lids: body.lids, fit: body.fit, ...wings,
     weapon: arm.kit, weaponScale: k, ends: arm.ends.map((v) => v * k), edge: arm.edge, lightning: arm.lightning, fork: arm.fork && { ...arm.fork, x: (arm.fork.x ?? 0) * k, y: (arm.fork.y ?? 0) * k, z: arm.fork.z * k }, chain: arm.chain, second: (arm.second ?? 0.17 / k) * k, thrown: arm.thrown,
-    glow: arm.glow, streak: look.cloth, dome: '#7ad8ff', domeSize: 1,
+    glow: arm.glow, dome: '#7ad8ff', domeSize: 1,
     poses: posesFor(body, look.weapon),
   });
   rig.wear({ hat: look.hat, face: look.face, neck: look.neck });

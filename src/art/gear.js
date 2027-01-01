@@ -179,33 +179,6 @@ export function createChain(root, { ball: make, link, links, long, r, from }) {
   };
 }
 
-// The streak of light behind a dash.
-export function createStreak(color) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: { uPower: { value: 0 }, uColor: { value: new THREE.Color(color) } },
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 vUv; uniform float uPower; uniform vec3 uColor;
-      void main() {
-        float across = abs(vUv.y - 0.5) * 2.0;
-        float lines = 0.55 + 0.45 * sin(vUv.y * 46.0);
-        float a = pow(1.0 - vUv.x, 1.6) * smoothstep(1.0, 0.3, across) * lines;
-        gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.9, 0.7), smoothstep(0.45, 0.0, across) * 0.7), a * uPower);
-        ${asLight(1.5)}
-      }`,
-  });
-  const group = new THREE.Group();
-  for (const turn of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
-    // Runs from the hero backwards.
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.3).translate(2.1, 0, 0).rotateY(-Math.PI / 2).rotateZ(turn), material);
-    plane.position.y = 0.8;
-    plane.frustumCulled = false;
-    group.add(plane);
-  }
-  group.visible = false;
-  return { group, power: material.uniforms.uPower };
-}
-
 /**
  * A ribbon of light along the path of a blade. edge: where it starts and ends along the weapon (local z).
  * It hangs in the world while the hero moves on, so it follows the true path of every swing.

@@ -70,11 +70,11 @@ export function createFoes(w) {
 
   // ---------------------------------------------------------------- Being hit
   /** The hero here lands a blow. */
-  function strike(f, damage, fx, el, { crit, from = w.me, as = hitOf(el), path, sort } = {}) {
+  function strike(f, damage, fx, el, { crit, from = w.me, as = hitOf(el), path, sort, plain } = {}) {
     if (f.hp <= 0) return; const bite = biteOf(f.type, as), unseen = !f.target && !f.angry, sly = unseen && w.me.sneak && sort !== 'pet' ? 1.5 : 1; damage = Math.round(damage * bite * sly * (f.fx.weak > 0 ? 1.3 : 1) * (1 - (f.boon?.guard ?? 0)));
     f.by = { path, sort }; if (damage > 0) { if (crit) w.deed('crit'); if (unseen && sort !== 'pet') w.deed('unseen'); if (sly > 1) word(f, 'Sneak attack', '#c8a8ff'); else if (bite !== 1) word(f, bite > 1 ? 'Weak' : 'Resists', bite > 1 ? '#ffb03c' : '#9aa8b8'); } f.hp = Math.max(f.hp > 0 && damage < f.hp ? 1 : 0, f.hp - damage); f.owed = 0.8; f.shown = 5;
     blows.push([f.id, damage, fx, round(from.x), round(from.z)]); struck(f, fx, from, w.id(), damage > 0);
-    const at = { x: f.x, y: f.y + f.tall * 0.6, z: f.z }; effects.hit(at, el, crit ? 1.7 : 1); if (f.kindOf.rock) effects.chip(at); if (damage > 0) w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(damage), crit ? '#ffd23c' : bite > 1 ? '#ffb86a' : bite < 1 ? '#a8b4c2' : '#ffffff', crit || sly > 1);
+    const at = { x: f.x, y: f.y + f.tall * 0.6, z: f.z }; effects.hit(at, el, crit ? 1.7 : 1, plain); if (f.kindOf.rock) effects.chip(at); if (damage > 0) w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(damage), crit ? '#ffd23c' : bite > 1 ? '#ffb86a' : bite < 1 ? '#a8b4c2' : '#ffffff', crit || sly > 1);
     if (blowT > 0.1 || f.hp <= 0) flush();
   }
   /** Says now and then, above a foe, how well an attack works on it. */
@@ -169,7 +169,7 @@ export function createFoes(w) {
   function act(f, dt) {
     const a = f.attack, me = w.me; if (!a) return; a.t += dt; const blind = f.fx.blind > 0 && Math.random() < 0.8; for (const m of a.marks) m.fill(Math.min(1, a.t / a.wait));
     if (f.attackTime >= 0) f.attackTime = a.t; if (f.act) { f.actTime = a.t; f.actOut = a.t >= a.wait ? a.t - a.wait : -1; } if (f.figure) f.figure.left = Math.max(0, a.wait + 0.25 - a.t);
-    if (a.move === 'leap' && a.more.blink) { if (a.t >= a.wait && !a.done) { effects.lift(f, a.more.el); if (f.mine || !f.to) { f.x = a.to[0]; f.z = a.to[1]; } } } else if (a.move === 'leap') { const k = Math.min(1, Math.max(0, (a.t - a.wait * 0.45) / (a.wait * 0.55))); if (f.mine || !f.to) { f.x = a.from.x + (a.to[0] - a.from.x) * k; f.z = a.from.z + (a.to[1] - a.from.z) * k; } f.hop = Math.sin(k * Math.PI) * 2.4; }
+    if (a.move === 'leap' && a.more.blink) { if (a.t >= a.wait && !a.done) { effects.wisp(f, a.more.el); if (f.mine || !f.to) { f.x = a.to[0]; f.z = a.to[1]; } } } else if (a.move === 'leap') { const k = Math.min(1, Math.max(0, (a.t - a.wait * 0.45) / (a.wait * 0.55))); if (f.mine || !f.to) { f.x = a.from.x + (a.to[0] - a.from.x) * k; f.z = a.from.z + (a.to[1] - a.from.z) * k; } f.hop = Math.sin(k * Math.PI) * 2.4; }
     if (a.move === 'charge' && a.t > a.wait && a.t < a.wait + a.reach / 15) { if (!a.ran) { a.ran = true; a.marks.forEach((m) => m.end()); w.sound('dash', f, { pitch: 0.7, gain: 1.3 }); } f.dash = f.kindOf.rock ? 0 : 0.2; f.speed = 9; if (f.mine) { f.x -= Math.sin(f.yaw) * 15 * dt; f.z -= Math.cos(f.yaw) * 15 * dt; zone.push(f, f.r * 0.8, 1.6); } effects.puff(f, 1, 1.5, 0.25); if (!a.hit && !blind && Math.hypot(me.x - f.x, me.z - f.z) < f.r + 1.1 && Math.abs(me.y - f.y) < 1.8) a.hit = harm(f, a, { shove: 11 }); bitePets(f, { ...a, dmg: a.dmg * dt * 3 }, f.x, f.z, f.r + 1); if (a.t + dt >= a.wait + a.reach / 15) { f.dash = 0; f.attack = null; f.attackTime = -1; f.speed = 0; } return; }
     if (a.t >= a.wait && !a.done && a.move !== 'charge') {
       a.done = true; const d = Math.hypot(me.x - f.x, me.z - f.z);

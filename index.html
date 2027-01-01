@@ -37,8 +37,13 @@
 </div>
 <noscript>Orion Online needs JavaScript.</noscript>
 <script>
-// If the game itself cannot be fetched, the goat should not run forever
-addEventListener('error', (e) => { if (!window.orion && (e.target?.tagName === 'SCRIPT' || e.message)) document.querySelector('#loading p').textContent = 'That did not load. Refresh the page to try again.'; }, true);
+// Right after an update a browser may still hold some of the old files, and old and new do not go together. This gets all of them anew.
+window.refetch = () => Promise.all(performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && /\.(js|css|json|bin)(\?|$)/.test(u)).map((u) => fetch(u, { cache: 'reload' }).catch(() => {})));
+// If the game itself cannot be started: once from scratch, and then the goat should not run forever
+addEventListener('error', (e) => {
+  if (window.orion || !(e.target?.tagName === 'SCRIPT' || e.message)) return; let before = 0; try { before = +sessionStorage.getItem('orion.again'); sessionStorage.setItem('orion.again', Date.now()); } catch { before = Date.now(); }
+  if (Date.now() - before > 60000) refetch().then(() => location.reload()); else document.querySelector('#loading p').textContent = 'That did not load. Refresh the page to try again.';
+}, true);
 </script>
 <script type="module" src="src/main.js"></script>
 </body>
