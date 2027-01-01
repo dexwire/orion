@@ -71,17 +71,23 @@ The database keeps what lasts: names, friends, heroes, worlds, and who is in whi
 - What a hero does between two saves is kept in a journal in the browser (`journal.js`). It goes to the database with every purchase and finished quest, on leaving a world, and every two minutes if there is anything new. After a crash the rest is sent the next time. Entries are numbered, so nothing counts twice.
 - Browsers that are joined can see each other's internet address, as with any direct line. The letters that say how to reach a browser can only be read by the one they are for.
 
-They need a [SpacetimeDB](https://spacetimedb.com) database, published once from your own login:
+They need a [SpacetimeDB](https://spacetimedb.com) database, `orion-worlds`. GitHub publishes it: [publish-database.yml](.github/workflows/publish-database.yml) runs whenever something the database is built from changes on `main` (`server/src`, `src/net/logic.js`, `src/rules`), and by hand with Run workflow on the [Actions page](https://github.com/dexwire/orion/actions/workflows/publish-database.yml). It never deletes what is saved. If a change to the tables would need that, the run fails and the live database stays as it was. New columns therefore need a default value and go at the end of their table.
+
+It logs in with the repository secret `SPACETIME_TOKEN`, which is what `spacetime login show --token` prints. If a run says the login was refused, log in again and replace the secret. Treat it like a password.
+
+After a change to the tables, also run `spacetime generate --lang typescript --out-dir bindings --module-path .` and `npm run build` in `server`. After an update of `spacetimedb` in `server/package.json`, put the same version in the workflow.
+
+To publish a database of your own from your own login:
 
 ```sh
 curl -sSf https://install.spacetimedb.com | sh   # only once
 spacetime login
 cd server
 npm install
-spacetime publish orion-worlds --server maincloud
+spacetime publish your-name --server maincloud
 ```
 
-If the name is taken, choose another and put it in `src/net/config.js`. Publish again after every change to `src/net/logic.js`, `src/rules` or `server/src`. After a change to the tables, also run `spacetime generate --lang typescript --out-dir bindings --module-path .` and `npm run build`.
+Then put its name in `src/net/config.js` and in the workflow.
 
 To try it on one computer: `spacetime start`, publish with `--server local`, and open `http://127.0.0.1:8080/?host=http://127.0.0.1:3000`.
 
