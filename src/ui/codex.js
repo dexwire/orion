@@ -65,6 +65,7 @@ const LORE = {
   goldlair: ['cha.fame', 'Greed, piled up for so long that it stood up by itself.', 'It runs at you. Put yourself where it will miss, then strike its back.'],
   firelair: ['mag.fire', 'Somebody lit it to forge a sword for a king. Nobody put it out.', 'Watch the ground more than the monster. Jump when the fire runs outwards.'],
   cryptlair: ['r.Skeleton', 'He kept the graves in good order. Then he ran out of graves.', 'He calls the dead to help him. Lead them away from him first.'],
+  denlair: ['r.Bearfolk', 'Was told once that it could sleep for just five more minutes. Somebody came to wake it.', 'It charges after it strikes. Step aside, and let it run into the roots.'],
   rimelair: ['mag.ice', 'She asked the winter to stay for one more dance. It has been a long one.', 'Six circles of ice. Keep walking in a curve, and strike while her hands are down.'],
   drakelair: ['r.Dragonborn', 'Took the throne by sitting on it. Nobody could sit there afterwards.', 'When he goes up, run. When he comes down, he is yours for a moment.'],
   foremanlair: ['r.Dwarf', 'The shift never ends, because he has the only clock.', 'Rocks come down in five places. Stay near him and there is room between them.'],
@@ -75,7 +76,7 @@ const LORE = {
   jackallair: ['r.Wolffolk', 'Weighs every heart that comes in. None has been light enough so far.', 'He charges, then he strikes. Dodge both, and only then answer.'],
   tomblair: ['r.Mummy', 'Took his gold, his servants and his temper with him.', 'The ground bursts in five places at once. Look for the gap, then run to him.'],
 };
-const HOMES = { ...Object.fromEntries(Object.entries(KINDS).map(([b, k]) => [b, k.name])), icecave: 'Ice caves', magma: 'Fire caves', goldmine: 'Gold mines', grotto: 'Grottoes', shrooms: 'Mushroom caverns', crystal: 'Crystal caves', crypt: 'Crypts', tomb: 'Desert tombs' };
+const HOMES = { ...Object.fromEntries(Object.entries(KINDS).map(([b, k]) => [b, k.name])), icecave: 'Ice caves', magma: 'Fire caves', goldmine: 'Gold mines', grotto: 'Grottoes', shrooms: 'Mushroom caverns', crystal: 'Crystal caves', crypt: 'Crypts', roots: 'Root hollows', tomb: 'Desert tombs' };
 const metres = (n) => `${Math.round(n)} metre${Math.round(n) === 1 ? '' : 's'}`, EL = { force: 'stone', shadow: 'shadow', poison: 'poison', fire: 'fire', ice: 'ice', gold: 'gold', life: 'roots' };
 const ATTACKS = {
   bite: ['Strike', 'k.hurt', (r) => `A blow up close, within ${metres(r)}.`], slam: ['Slam', 'str.might', (r) => `Hits everything within ${metres(r)} of it.`],

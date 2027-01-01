@@ -18,6 +18,7 @@ const TUNES = {
   desert: { notes: [0, 1, 4, 5, 7, 8, 12, 13, 16], bass: [0, 5, 1, 0], beat: 0.38, voice: 'string', rest: [3, 6] },
   icecave: { notes: [7, 9, 14, 16, 21, 23, 26, 28], bass: [4, 0, 9, 7], beat: 0.8, voice: 'bell', rest: [3, 7] },
   shrooms: { notes: [2, 6, 7, 9, 13, 14, 18, 21], bass: [2, 7, 9, 2], beat: 0.44, voice: 'bell', rest: [2, 5] },
+  roots: { notes: [0, 2, 4, 7, 9, 12, 14, 16], bass: [0, 5, 7, 2], beat: 0.5, voice: 'string', rest: [3, 6] },
   // A hammering beat
   goldmine: { notes: [0, 3, 5, 7, 10, 12, 15, 17, 19], bass: [0, 0, 5, 3], beat: 0.32, voice: 'string', rest: [2, 5] },
   // Drops that fall into still water

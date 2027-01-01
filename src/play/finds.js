@@ -29,8 +29,8 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
     },
     /** Camps, goods and sacks that a job asks for: { x, z, kind }. cave: only those in it, or null for the hills, where what lies in a dungeon is shown at its opening. */
     wanted(cave) {
-      const list = jobs(), out = []; if (!list.length) return out; const mouth = (id) => zone.dungeons.find((d) => d.id === id);
-      for (const o of all) if (wants(o, list) && there(o)) { if (cave ? o.cave === zone.dungeons.find((d) => d.cave === cave)?.id : !o.cave) out.push({ x: o.x, z: o.z, kind: o.loot ? 'steal' : 'gather' }); else if (!cave && o.loot) { const d = mouth(o.cave); out.push({ x: d.x, z: d.z, kind: 'steal' }); } }
+      const list = jobs(), out = []; if (!list.length) return out; const mouth = (id) => zone.caves.find((d) => d.id === id);
+      for (const o of all) if (wants(o, list) && there(o)) { if (cave ? o.cave === zone.caves.find((d) => d.cave === cave)?.id : !o.cave) out.push({ x: o.x, z: o.z, kind: o.loot ? 'steal' : 'gather' }); else if (!cave && o.loot) { const d = mouth(o.cave); out.push({ x: d.x, z: d.z, kind: 'steal' }); } }
       for (const j of list) if (j.kind === 'spy') { const p = zone.packs.find((q) => q.id === j.zone); if (!p) continue; const d = p.cave && mouth(p.cave); if (cave ? d?.cave === cave : true) out.push(d && !cave ? { x: d.x, z: d.z, kind: 'spy' } : { x: p.x, z: p.z, kind: 'spy' }); }
       return out;
     },

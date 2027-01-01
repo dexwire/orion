@@ -30,7 +30,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function* making(seed) {
     for (const k of [...ready.keys()]) if (k !== seed) drop(k); let it = ready.get(seed); if (!it) { it = { zone: createLand(seed), view: null }; ready.set(seed, it); yield; }
     if (!it.view) { it.view = createLandView(renderer, it.zone); it.own = new Set(it.view.scene.children); yield; }
-    for (const { cave } of it.zone.dungeons) if (cave.gate) cave.gate.wall.off = false; it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
+    for (const { cave } of it.zone.caves) if (cave.gate) cave.gate.wall.off = false; it.view.setGrass?.({ low: 0.35, medium: 0.7 }[settings.detail] ?? 1);
   }
   function resize() { const most = { low: 0.7, medium: 1, high: 1.6 }[settings.detail] ?? 1; ratio = Math.min(devicePixelRatio, most) * (game.scale ?? 1); renderer.setPixelRatio(1); const x = Math.max(2, Math.round(innerWidth * ratio)), y = Math.max(2, Math.round(innerHeight * ratio)); renderer.setSize(x, y, false); post.resize(x, y, 1); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); game.size = [x, y]; }
 

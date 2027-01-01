@@ -21,8 +21,7 @@ export const MOODS = {
   blossom: { fog: '#f0d4d4', near: 34, far: 140, top: '#5a9ac4', middle: '#c4d0e0', low: '#fbd8d4', sun: '#ffe2cc', power: 3.3, fill: 0.75 },
   autumn: { fog: '#dcb684', near: 24, far: 112, top: '#5f8fa4', middle: '#c8c0a0', low: '#f6c888', sun: '#ffc880', power: 3.6, fill: 0.85 },
   jungle: { fog: '#8fb48a', near: 14, far: 88, top: '#3f8f9c', middle: '#8cc49c', low: '#d8e8a4', sun: '#fff0b0', power: 3.5, fill: 1.05 },
-  fungal: { fog: '#6f6a9c', near: 10, far: 88, top: '#2f2f62', middle: '#5f62a0', low: '#a88cc0', sun: '#d0c4ff', power: 1.9, fill: 1.0 },
-  shard: { fog: '#a8a0d8', near: 28, far: 128, top: '#3a3a8a', middle: '#8a86cc', low: '#e4c4ec', sun: '#f0e0ff', power: 3.0, fill: 0.85 },
+  savanna: { fog: '#e6cf96', near: 34, far: 150, top: '#4f94c0', middle: '#c8d0b4', low: '#fbe0a0', sun: '#ffd890', power: 3.8, fill: 0.8 },
   gloom: { fog: '#7c868a', near: 8, far: 76, top: '#3f4a58', middle: '#77848c', low: '#a8aca4', sun: '#d8e0e4', power: 1.7, fill: 0.95 },
   // Up on the owls' island, with a view over the whole valley
   sky: { fog: '#c2d9e8', near: 60, far: 185, top: '#2f6fb8', middle: '#8cc4e8', low: '#f4e6cc', sun: '#fff0cc', power: 3.5, fill: 0.75 },
@@ -34,6 +33,7 @@ export const MOODS = {
   magma: { fog: '#5c2416', near: 8, far: 66, top: '#3a1610', middle: '#5c2416', low: '#a0482c', sun: '#ffb084', power: 1.2, fill: 0.7, shine: 0.35 },
   goldmine: { fog: '#4a3414', near: 8, far: 64, top: '#33240f', middle: '#4a3414', low: '#7a5a24', sun: '#ffe0a0', power: 1.4, fill: 0.72, shine: 0.45 },
   grotto: { fog: '#1c4e58', near: 9, far: 66, top: '#16343f', middle: '#1c4e58', low: '#3f8a84', sun: '#b8f4ff', power: 1.2, fill: 0.74, shine: 0.5 },
+  roots: { fog: '#3c2c1a', near: 8, far: 62, top: '#2a2014', middle: '#3c2c1a', low: '#6a5a34', sun: '#ffe0a8', power: 1.25, fill: 0.74, shine: 0.4 },
   crypt: { fog: '#2c2a38', near: 8, far: 62, top: '#1c1a26', middle: '#2c2a38', low: '#4a4458', sun: '#c8c0ec', power: 1.15, fill: 0.62, shine: 0.34 },
   shrooms: { fog: '#1f4a50', near: 8, far: 64, top: '#1a3a48', middle: '#1f4a50', low: '#3a7a70', sun: '#a8ffdc', power: 1.1, fill: 0.7, shine: 0.4 },
 };
