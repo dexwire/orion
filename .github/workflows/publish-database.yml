@@ -64,8 +64,15 @@ jobs:
             exit 1
           fi
           cli="$RUNNER_TEMP/spacetimedb-cli"
-          "$cli" login --token "$SPACETIME_TOKEN" > /dev/null
-          unset SPACETIME_TOKEN
+          # Copied from a terminal, the token may have line breaks in it or the words around it. Only the token is kept.
+          token=$(printf %s "$SPACETIME_TOKEN" | tr -d '[:space:]' | grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -n 1 || true)
+          if [ -z "$token" ]; then
+            echo "::error::The repository secret SPACETIME_TOKEN does not hold a whole SpacetimeDB token. Run spacetime login show --token and put the long text that starts with eyJ in it again."
+            exit 1
+          fi
+          echo "::add-mask::$token"
+          "$cli" login --token "$token" > /dev/null
+          unset SPACETIME_TOKEN token
           # never: stop when saved data would have to go. Do not change it, and do not add delete-data or all to --yes.
           if ! "$cli" publish orion-worlds --server maincloud --module-path server --no-config --delete-data=never --yes=remote,break-clients,skip-login < /dev/null; then
             echo "::error::The database was not published. The live one and everything saved in it are unchanged. The lines above say why: a change that needs saved data cleared, or a login that was refused."
