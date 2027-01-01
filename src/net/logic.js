@@ -35,6 +35,8 @@ export const TABLES = {
 export const LIVE = new Set(['move', 'cast', 'claim', 'steer', 'hit']);
 /** How far someone can go from a foe and still be the one who thinks for it, if somebody else is close. */
 export { LEND };
+/** What only changes one's own hero while playing. It can wait for the next save, see journal.js. */
+export const LATER = new Set(['slay', 'deed', 'gather', 'loot', 'pocket', 'useItem', 'fell']);
 export class Refusal extends Error {}
 const no = (why) => { throw new Refusal(why); };
 
@@ -264,6 +266,14 @@ const ACTS = {
     const a = ctx.db.actors.get(me(ctx)); if (!a || !Array.isArray(list)) return;
     for (const s of list.slice(0, 20)) if (foeById(s?.kind)) slain(ctx, a.id, { id: text(s.id, 24), kind: s.kind, level: num(Math.round(s.level), 1, TOP), at: [num(s.at?.[0], -999, 999), num(s.at?.[1], -999, 999)], first: s.first === true });
   },
+  /** Writes down what a hero did since the last save. j: which journal. n: the number of the first entry. */
+  play(ctx, { hero: id, j, n, list }) {
+    const { row } = mine(ctx, String(id)); if (!/^[0-9a-z]{7,10}-[0-9a-z]{4,10}$/.test(j) || !Number.isSafeInteger(n) || n < 1 || !Array.isArray(list)) no('That is no journal.');
+    const born = parseInt(j, 36), log = readLog(row), done = log.at[j] ?? (born <= log.since ? Infinity : 0), last = n + Math.min(list.length, 200) - 1; if (last <= done) return;
+    for (let k = Math.max(n, done + 1); k <= last; k++) try { replay(ctx, row.account, row.id, list[k - n]); } catch (error) { if (!(error instanceof Refusal)) throw error; }
+    const now = ctx.db.heroes.get(row.id), hero = readHero(now.data); delete log.at[j]; log.at[j] = last; const all = Object.keys(log.at); if (all.length > 12) { log.since = Math.max(log.since, parseInt(all[0], 36)); delete log.at[all[0]]; } // what is older than that is never taken again
+    hero.log = log; save(ctx, now, hero);
+  },
   /** Passes a letter on to the browser of someone in the same world. */
   call(ctx, { to, data }) {
     const a = ctx.db.actors.get(me(ctx)), b = a && ctx.db.actors.where('world', a.world).find((o) => o.page === to && o.id !== a.id); if (!b || a.page !== ctx.page) no('They are not here any more.');
@@ -405,6 +415,16 @@ function shown(hero) { return JSON.stringify({ ...hero.look, level: levelOf(hero
 function face(ctx, hero) { const a = ctx.db.actors.get(me(ctx)); if (a) ctx.db.actors.put({ ...a, look: shown(hero) }); }
 function offline(ctx, account) { const p = ctx.db.players.get(account); if (p) ctx.db.players.put({ ...p, online: false, place: '', at: ctx.now }); }
 
+/** Which journals a hero has in it, and how far. */
+export const readLog = (row) => { const l = JSON.parse(row.data).log; return { since: l?.since ?? 0, at: { ...l?.at } }; };
+const luck = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const NOTHING = { get() {}, where: () => [], put() {}, del() {} };
+/** Does one thing from a journal, as if the hero were in that world at that time. It comes out the same wherever it is done. aloud: whether the player is to be told. */
+export function replay(ctx, account, id, entry, aloud = false) {
+  const [kind, data, seed, at, world] = Array.isArray(entry) ? entry : []; if (!LATER.has(kind)) no('That is not for a journal.');
+  const w = ctx.db.worlds.get(String(world)), may = w && friendly(ctx.db, account, w.owner), here = { id: account, hero: id, world: String(world), zone: `${world}/land`, page: '' };
+  ACTS[kind]({ ...ctx, now: num(at, ctx.now - 30 * 24 * 60 * MINUTE, ctx.now + 5000), random: luck(num(seed, 0, 2 ** 32)), grant: null, db: { ...ctx.db, foes: undefined, sessions: { get: () => ({ account }) }, actors: { ...NOTHING, get: (k) => (k === account ? here : undefined) }, casts: aloud ? ctx.db.casts : NOTHING, counts: aloud ? ctx.db.counts : NOTHING, marks: may ? ctx.db.marks : { ...NOTHING, get: (k) => ctx.db.marks.get(k) } } }, data ?? {});
+}
 export function act(ctx, kind, data) {
   if (!Object.hasOwn(ACTS, kind)) no('Your game is out of date. Load the page again.');
   ACTS[kind](ctx, data ?? {});

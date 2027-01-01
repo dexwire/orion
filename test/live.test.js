@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLive } from '../src/net/live.js';
+import { packer, unpacker } from '../src/net/pack.js';
 import { makeTables } from '../src/net/local.js';
 import { healthOf } from '../src/rules/loadout.js';
 
@@ -55,4 +56,12 @@ test('those far apart have foes of their own, and hear of each other now and the
   B.live.act('claim', CLAIM('p1.0', 3)); await pause(100); assert.equal(A.foe('p1.0').keeper, 'A', 'its keeper is right there');
   B.move(10); await pause(400); assert.equal(B.foe('p1.0').state, at(6), 'now it is'); A.move(300); B.live.act('claim', CLAIM('p1.0', 3)); await pause(150); assert.equal(A.foe('p1.0').keeper, 'B', 'the one who left does not keep it');
   B.live.act('claim', CLAIM('p3.0', 12)); await pause(50); A.move(20); await pause(100); B.live.act('claim', CLAIM('p4.0', 12)); await pause(100); assert.equal(B.foe('p3.0').most, most('p3.0', 1)); assert.equal(B.foe('p4.0').most, most('p4.0', 2), 'two are close to it'); end();
+});
+
+test('what is packed comes out as it was, takes little room, and nonsense is turned away', () => {
+  const pack = packer(), unpack = unpacker(), state = '[123.45,-12.34,0.07,-2.13,6.5,1,12,1,["@",0,1.5,null],["wolf",1,2,3,-0.5]]', all = [0, -1, 199, 200, 65536.25, 1 / 3, -1e-9, 1767279600123, '', 'héllo 🌍', '[not json', '{"a": 1}', state, 'x'.repeat(300), null, true, false, [], {}, { t: 5, l: [[0, 'player1', { state, hp: 97, at: 1.5 }]], deep: [[[{ a: [1, { b: 'c' }] }]]] }];
+  for (const v of [...all, all, ...all]) assert.deepEqual(unpack(pack(v)), v);
+  for (let i = 0; i < 7000; i++) { const v = [`name${i % 3500}`, i]; assert.deepEqual(unpack(pack(v)), v); }
+  const say = (x) => ({ t: 1767279600123, l: [[0, 'player17', { state: `[${x},1.25,-88.1,3.14,6.5,1,12,1]` }]] }); pack(say(1)); const { length } = pack(say(123.45)); assert.ok(length < JSON.stringify(say(123.45)).length * 0.5, `${length}`);
+  for (const bad of [[], [11, 200, 1], [10, 250, 99], [8, 50, 1], [12, 56], [56, 56], Array(40).fill(13), [99999 & 255, 3]]) assert.throws(() => unpacker()(Uint8Array.from(bad)));
 });
