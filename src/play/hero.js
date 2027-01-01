@@ -212,7 +212,7 @@ export class Me {
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
-    for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; zone.push(this, BODY.r, BODY.tall, this.grounded ? TUNE.step : 0.25); }
+    for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, BODY.r, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
     if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < Math.hypot(px, pz) * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down
@@ -221,13 +221,14 @@ export class Me {
       const floorNow = zone.floor(this.x, this.z, this.y); if (this.y - floorNow > high) this.vy = Math.min(this.vy, 0);
       const was = this.y, roof = zone.roof(this.x, this.z, this.y, BODY.tall); this.y += this.vy * dt; if (this.y + BODY.tall > roof && this.vy > 0) { this.y = Math.max(was - 0.05, roof - BODY.tall); this.vy = Math.min(this.vy, 0); }
       const floor = zone.floor(this.x, this.z, Math.max(was, this.y), 0.12, BODY.r);
-      if (this.y <= floor && this.vy <= 0) {
+      if (this.y < floor && this.vy > 0.05) this.y = floor; // still on the way up, along the slope
+      if (this.y <= floor && this.vy <= 0.05) {
         const hard = -this.vy; this.y = floor; this.vy = 0; this.grounded = true; this.gliding = this.flying = false;
         if (this.diving) this.crash(); else { if (hard > 3) { w.sound('land', this); effects.step(this); } if (hard > 17 && !this.has('softland') && this.hp > 0) this.lose((hard - 15) * 4); this.leapt?.(); this.leapt = null; }
       }
     } else {
       const floor = zone.floor(this.x, this.z, this.y, TUNE.step, BODY.r);
-      if (floor < this.y - 0.5) { this.grounded = false; this.vy = 0; this.airTime = 0; } else this.y = floor > this.y ? damp(this.y, floor, 22, dt) : Math.max(floor, this.y - 14 * dt);
+      if (floor < this.y - 0.5) { this.grounded = false; this.vy = 0; this.airTime = 0; } else this.y = floor > this.y ? Math.max(floor - TUNE.step, damp(this.y, floor, 22, dt)) : Math.max(floor, this.y - 14 * dt);
     }
     if (this.grounded && this.hp > 0) for (const d of zone.drums ?? []) if (Math.hypot(this.x - d.x, this.z - d.z) < d.r && Math.abs(this.y - d.y) < 0.45) {
       if (d.ride) { this.cancel(); this.ride = { ...d.ride, from: { x: this.x, y: this.y, z: this.z }, t: 0 }; this.yaw = Math.atan2(this.x - d.ride.to.x, this.z - d.ride.to.z); } else { this.vy = d.speed * 0.86; this.thrown = true; }
@@ -238,6 +239,15 @@ export class Me {
     if (zone.burns(this.x, this.y, this.z) && this.hp > 0 && this.hurtT > 0.5) { this.hurtT = 0.2; this.quiet = 0; this.lose(12); this.vy = 7; this.grounded = false; effects.hit(this, 'fire', 1.4); w.sound('burn', this); }
     this.speed = Math.hypot(this.vx, this.vz) * (this.grounded ? 1 : 0.6); if (this.dash > 0) this.speed = 7;
     this.down = this.hp > 0 ? Math.max(0, this.down - dt) : 1.6; this.blocking = this.buffs.some((b) => b.stats.guard >= 0.5);
+  }
+  /** The ground is solid from the side too. In the air, a gentle slope lifts the hero, and a steep one stops them, so that they slide along it. ax, az: where they were. */
+  meetHill(zone, ax, az) {
+    const h = zone.height(this.x, this.z); if (h <= this.y) return;
+    const e = 0.4, gx = (zone.height(this.x + e, this.z) - zone.height(this.x - e, this.z)) / (2 * e), gz = (zone.height(this.x, this.z + e) - zone.height(this.x, this.z - e)) / (2 * e), m = Math.hypot(gx, gz);
+    if (m < 1.3) { this.y = h; return; }
+    const ux = gx / m, uz = gz / m, back = (h - this.y) / m + 0.02, into = this.vx * ux + this.vz * uz; this.x -= ux * back; this.z -= uz * back;
+    if (into > 0) { this.vx -= ux * into; this.vz -= uz * into; }
+    if (zone.height(this.x, this.z) > this.y + 0.05) { this.x = ax; this.z = az; this.y = Math.max(this.y, Math.min(zone.height(ax, az), this.y + 0.3)); }
   }
   /** On the way through the air to somewhere far, in an arc. */
   riding(dt) {
