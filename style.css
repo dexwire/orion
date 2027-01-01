@@ -651,3 +651,26 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
   .panel.game[data-page='shop'] { background: linear-gradient(0deg, rgb(20 29 25 / 0.97) 55%, transparent 70%), linear-gradient(rgb(20 29 25 / 0.9), transparent 9rem); }
   .panel.game[data-page='shop'] .body { margin-top: 34vh; }
 }
+
+/* The map: the world goes on around it, and one can walk on */
+.panel.game[data-page='map'] { background: rgb(20 29 25 / 0.62); }
+.panel.game[data-page='map'] .about { background: rgb(20 29 25 / 0.88); }
+.chart { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; text-shadow: 0 2px 8px rgb(0 0 0 / 0.8); }
+.chart:active { cursor: grabbing; }
+.chart canvas { opacity: 0.9; border-radius: 1.2rem; }
+.chart .closer { position: absolute; right: 0; top: 0; display: grid; gap: 0.4rem; }
+.chart .closer button { width: 2.8rem; height: 2.8rem; min-height: 0; padding: 0; display: grid; place-items: center; font-size: 1.6rem; line-height: 1; }
+.place i { font-style: normal; }
+.walkpad, .chart .hop { position: absolute; bottom: 0.2rem; border-radius: 50%; touch-action: none; }
+.walkpad { left: 0.2rem; width: 7.4rem; height: 7.4rem; display: grid; place-items: center; background: rgb(12 18 15 / 0.6); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4); }
+.walkpad i { width: 3rem; height: 3rem; border-radius: 50%; background: rgb(255 255 255 / 0.8); }
+.chart .hop { right: 0.4rem; bottom: 1rem; width: 4rem; height: 4rem; padding: 0; display: grid; place-items: center; background: rgb(12 18 15 / 0.75); }
+.chart .hop svg { width: 1.9rem; height: 1.9rem; }
+/* One's life, on top of every menu */
+#vital { position: fixed; inset: 0; z-index: 8; pointer-events: none; transition: box-shadow 0.25s; }
+#vital[hidden] { display: none; }
+#vital i { position: absolute; left: 0; right: 0; top: 0; height: 0.32rem; background: #7ad08a; transform-origin: 0 0; transition: transform 0.15s, background 0.2s; }
+#vital.low i { background: #ff5a4a; }
+#vital.hit { box-shadow: inset 0 0 5rem #c0200ecc; }
+#vital p { position: absolute; right: 1.2rem; bottom: max(0.9rem, env(safe-area-inset-bottom)); margin: 0; padding: 0.5rem 1.2rem; border-radius: 999px; background: #8c1408; color: #fff; font-weight: 800; white-space: nowrap; }
+#vital p[hidden] { display: none; }

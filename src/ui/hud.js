@@ -25,6 +25,7 @@ export function createHud({ input, net, audio }) {
       <div id="bars"><div class="life hp"><s></s><i></i><b></b></div><div class="life mp" hidden><i></i><b></b></div><div class="life breath" hidden><i></i></div><div class="life wind" hidden><i></i></div></div>
       <button type="button" class="orb xp" data-open="tree" aria-label="Learn">${icon('start')}<b></b><kbd></kbd></button></div></div>
     <div id="near" hidden></div><div id="plates"></div><div id="numbers"></div><div id="boss" hidden><p></p><div class="life"><s></s><i></i></div></div><div id="big"></div><div id="hurt"></div><div id="fallen" hidden></div><div id="touch"></div>`;
+  const vital = document.createElement('div'); vital.id = 'vital'; vital.hidden = true; vital.innerHTML = '<i></i><p role="alert" hidden></p>'; document.body.append(vital); let warned = 0;
   const deck = $('#deck'), arch = deck.querySelector('svg'), plates = $('#plates'), numbers = $('#numbers'), mini = $('#mini'); let beat = 0, shownDeck = '', bigT = 0, discs = [], was = {}, lag = 1, bossLag = 1;
   const life = (sel) => hud.querySelector(sel), bars = (sel, share, text) => { const b = life(sel); b.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, share))})`; if (text !== undefined) { const t = b.querySelector('b'); if (t && t.textContent !== text) t.textContent = text; } };
   /** Touches the page only where something has changed. */
@@ -56,6 +57,8 @@ export function createHud({ input, net, audio }) {
       set(`${d.k}c`, left > 0, (v, old) => { d.g.classList.toggle('cooling', v); if (old && !v) pulse(d.g, 'ready'); }); set(`${d.k}p`, poor, (v) => d.g.classList.toggle('poor', v)); set(`${d.k}h`, Math.round(held * 100), (v) => { d.g.classList.toggle('live', v >= 0); d.g.classList.toggle('full', v >= 100); d.fill.style.strokeDasharray = `${Math.max(0, v)} 200`; });
     }
     set('quick', me.item, (v) => { const i = itemById(v); life('.potion i').innerHTML = icon(i.icon); life('.potion').style.setProperty('--o', i.color); life('.potion').title = i.name; }); set('potions', me.count(me.item), (v) => { life('.potion b').textContent = v; life('.potion').classList.toggle('out', !v); }); set('xp', hero.xp, (v, old) => { life('.xp b').textContent = v; life('.xp').classList.toggle('has', v > 0); if (old !== undefined && v > old) pulse(life('.xp'), 'ready'); });
+    const under = panels.busy(); set('vital', under, (v) => { vital.hidden = !v; warned = 0; }); // one's life stays in sight in every menu, because nothing waits
+    if (under) { if (me.hurtT >= 0 && me.hurtT < 0.2) warned = 3; else warned -= dt; set('vitalHp', hp.toFixed(3), (v) => { vital.firstChild.style.transform = `scaleX(${v})`; }); set('vitalLow', hp < 0.3, (v) => vital.classList.toggle('low', v)); set('vitalHit', warned > 0 ? Math.ceil(me.hp) : -1, (v) => { vital.classList.toggle('hit', v >= 0); vital.lastChild.hidden = v < 0; vital.lastChild.textContent = v < 0 ? '' : `You are being hurt. ${v} health left`; }); }
     $('#hurt').style.opacity = me.hp <= 0 ? 0 : Math.max(me.hurtT < 0.5 && me.hurtT >= 0 ? (0.5 - me.hurtT) * 1.5 : 0, hp < 0.3 ? 0.3 + 0.12 * Math.sin(performance.now() / 260) : 0).toFixed(2);
   }
   const keyOf = (e) => e.target.closest('[data-hold]')?.dataset.hold ?? e.target.closest('[data-tap]')?.dataset.tap;
@@ -73,8 +76,8 @@ export function createHud({ input, net, audio }) {
     for (const [who, w] of want) { let el = plate.get(who); if (!el) { el = document.createElement('div'); el.className = `plate ${w.foe ? 'foe' : w.friend ? 'friend' : 'folk'}`; el.innerHTML = `<span></span>${w.share !== undefined ? '<div><i></i></div>' : ''}`; plates.append(el); plate.set(who, el); } const at = flat(who.x, who.y + w.up, who.z); el.hidden = !at; if (!at) continue; const text = w.foe ? `${w.name} <em class="${w.rank}">${w.sub}</em>` : `${esc(w.name)}${w.sub ? ` <em>${w.sub}</em>` : ''}${w.down ? ' <em>needs help</em>' : ''}`; if (el.text !== text) el.firstChild.innerHTML = el.text = text; if (w.share !== undefined) el.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, w.share))})`; el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px) translate(-50%, -100%)`; }
   }
   const ui = {
-    game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), role: roleOf,
-    show(on) { hud.hidden = !on; }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
+    game(g, p) { game = g; panels = p; }, busy: () => panels.busy(), roams: () => panels.now() === 'map', shut: () => panels.shut(), role: roleOf,
+    show(on) { hud.hidden = !on; if (!on) { vital.hidden = true; was.vital = false; } }, clear() { for (const el of plate.values()) el.remove(); plate.clear(); numbers.replaceChildren(); $('#boss').hidden = true; ui.fallen(false); shownDeck = ''; },
     loading(text) { const l = $('#loading'); l.hidden = !text; if (text) { l.querySelector('p').textContent = text; hud.hidden = true; } else hud.hidden = false; },
     arrive(zone, world) { ui.big(world.name, `${zone.town.name}, under ${zone.sky.name}`); $('#where').textContent = ''; seen = null; },
     toast(text) { const last = toasts.lastChild; if (last?.textContent === text) return; const el = document.createElement('p'); el.textContent = text; toasts.append(el); while (toasts.children.length > 4) toasts.firstChild.remove(); setTimeout(() => el.classList.add('out'), 3600); setTimeout(() => el.remove(), 4200); },

@@ -8,6 +8,8 @@ export const NAMES = {
   keyboard: { jump: 'Space', attack: 'Left click', s0: 'Right click', s1: 'Q', s2: 'E', s3: 'R', s4: 'C', dash: 'Shift', use: 'F', lock: 'T', potion: 'H', swap: 'G', tree: 'Tab', bag: 'I', map: 'M', codex: 'N', pause: 'Esc', sneak: 'Z' },
   touch: { jump: 'Jump', attack: 'Attack', s0: '1', s1: '2', s2: '3', s3: '4', s4: '5', dash: 'Dash', use: 'Talk', lock: 'Aim', potion: 'Item', tree: 'Learn', bag: 'Bag', map: 'Map', pause: 'Menu', sneak: 'Sneak' },
 };
+// With the map open, one can walk, look round and get over things. On a controller A and B belong to the map.
+const ROAM = { jump: 'Y', dash: 'X', sneak: 'L3' };
 const CHORD = 0.1; // seconds. Both bumpers within this are one press.
 
 export function stick(x, y, dead = 0.16, curve = 1.25) {
@@ -19,14 +21,14 @@ export function stick(x, y, dead = 0.16, curve = 1.25) {
 
 export class Input {
   constructor(canvas) {
-    this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.zoom = 0; this.flick = null; this.walk = false; this.open = false; // open: a menu has the controls
+    this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; this.zoom = 0; this.flick = null; this.walk = false; this.open = false; this.mode = ''; // open: a menu has the controls. mode: 'menu' while one is open, or 'map' for the one menu a hero can walk with
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
     this.onDevice = () => {}; this.invert = false; this.speed = 1;
     this.keys = new Set(); this.hits = new Set(); this.now = new Set(); this.touched = new Set(); this.before = []; this.fresh = []; this.mouse = [0, 0]; this.wheel = 0; this.bump = null; this.ready = true; this.pads = new Set(); this.menuWay = null; this.menuWait = 0;
     this.touch = { stick: null, look: null, move: [0, 0] }; this.canvas = canvas;
     const down = (code) => { this.keys.add(code); for (const [a, codes] of Object.entries(KEYS)) if (codes.includes(code)) this.hits.add(a); };
-    addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea')) return; if (/^(Space|Arrow|Tab|Alt)/.test(e.code) && !(this.open && e.code === 'Space')) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey) return; down(e.code); this.use('keyboard'); });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea')) return; if (/^(Space|Arrow|Tab|Alt)/.test(e.code) && !(this.open && this.mode !== 'map' && e.code === 'Space')) e.preventDefault(); if (e.repeat || e.ctrlKey || e.metaKey) return; down(e.code); this.use('keyboard'); });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (this.mode === 'map' && e.code === 'Space') e.preventDefault(); });
     addEventListener('blur', () => { this.keys.clear(); this.touched.clear(); });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY) * 0.12; }, { passive: false });
@@ -37,8 +39,7 @@ export class Input {
       if (document.pointerLockElement !== canvas) { this.grab(); if (canvas.requestPointerLock) return; }
       down(`Mouse${e.button}`);
     });
-    canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'touch') return;
+    addEventListener('pointermove', (e) => {
       const { stick: s, look: l } = this.touch;
       if (s?.id === e.pointerId) this.touch.move = [(e.clientX - s.x) / 62, -(e.clientY - s.y) / 62];
       if (l?.id === e.pointerId) { this.mouse[0] += (e.clientX - l.x) * 1.5; this.mouse[1] += (e.clientY - l.y) * 1.5; l.x = e.clientX; l.y = e.clientY; }
@@ -50,6 +51,8 @@ export class Input {
     addEventListener('gamepadconnected', () => this.use('gamepad'));
   }
 
+  /** A finger or the mouse on the map: on the pad it walks, anywhere else it looks round. */
+  reach(part, e, x = e.clientX, y = e.clientY) { if (this.touch[part]) return; if (e.pointerType === 'touch') this.use('touch'); this.touch[part] = { id: e.pointerId, x, y }; if (part === 'stick') this.touch.move = [(e.clientX - x) / 62, -(e.clientY - y) / 62]; }
   grab() { if (this.device === 'keyboard') this.canvas.requestPointerLock?.()?.catch?.(() => {}); }
   /** Gives the mouse back, for a menu. */
   free() { if (document.pointerLockElement) { this.let = true; document.exitPointerLock(); } }
@@ -62,7 +65,8 @@ export class Input {
 
   update(dt) {
     const on = (...c) => c.some((q) => this.keys.has(q));
-    let x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), m = Math.hypot(x, y);
+    const arrow = (c) => !this.open && on(c); // in a menu they choose things
+    let x = (on('KeyD') || arrow('ArrowRight')) - (on('KeyA') || arrow('ArrowLeft')), y = (on('KeyW') || arrow('ArrowUp')) - (on('KeyS') || arrow('ArrowDown')), m = Math.hypot(x, y);
     if (m > 0) { const s = (on(...KEYS.walk) ? 0.4 : 1) / m; x *= s; y *= s; }
     this.look.x = this.mouse[0] * 0.0026 * this.speed; this.look.y = this.mouse[1] * 0.0022 * this.speed; this.zoom = this.wheel; this.flick = null;
     this.mouse = [0, 0]; this.wheel = 0;
@@ -79,15 +83,17 @@ export class Input {
       for (const [name, i] of Object.entries(PAD)) if (hit(i)) this.pads.add(name);
       if (this.bump && (this.bump.t += dt) > CHORD) { this.hits.add(this.bump.a); this.bump = null; }
       this.both = down[PAD.LB] && down[PAD.RB];
-      const wx = down[PAD.LEFT] || p.axes[0] < -0.55 ? -1 : down[PAD.RIGHT] || p.axes[0] > 0.55 ? 1 : 0, wy = down[PAD.UP] || p.axes[1] < -0.55 ? -1 : down[PAD.DOWN] || p.axes[1] > 0.55 ? 1 : 0;
+      const [sx, sy] = this.mode === 'map' ? [0, 0] : p.axes, wx = down[PAD.LEFT] || sx < -0.55 ? -1 : down[PAD.RIGHT] || sx > 0.55 ? 1 : 0, wy = down[PAD.UP] || sy < -0.55 ? -1 : down[PAD.DOWN] || sy > 0.55 ? 1 : 0;
       if (wx || wy) { this.menuWait -= dt; if (this.menuWait <= 0) { this.menuWay = { x: wx, y: wy }; this.menuWait = this.menuHeld ? 0.13 : 0.34; this.menuHeld = true; } } else { this.menuWait = 0; this.menuHeld = false; }
-      this.scroll = ry; this.before = down;
+      this.scroll = this.mode === 'map' ? 0 : ry; this.before = down;
     }
     if (this.invert) this.look.y *= -1;
     m = Math.max(1, Math.hypot(x, y)); this.move.x = x / m; this.move.y = y / m; this.now = this.hits; this.hits = new Set();
   }
   /** Takes this frame's steps and buttons away, because a menu is open. */
   still() { this.move.x = this.move.y = this.look.x = this.look.y = this.zoom = 0; this.now = new Set(); this.flick = null; }
-  held(action) { return this.touched.has(action) || (KEYS[action] ?? []).some((c) => this.keys.has(c)) || (action === 's3' ? this.both : (PADS[action] ?? []).some((i) => this.before[i])); }
+  /** Leaves only what one can do with the map open. */
+  roam() { const now = new Set(); for (const [a, b] of Object.entries(ROAM)) if (this.device === 'gamepad' ? this.pads.has(b) : this.now.has(a)) now.add(a); this.now = now; this.zoom = 0; this.flick = null; }
+  held(action) { if (this.mode === 'menu' || (this.mode && !ROAM[action])) return false; if (this.mode && this.device === 'gamepad') return !!this.before[PAD[ROAM[action]]]; return this.touched.has(action) || (KEYS[action] ?? []).some((c) => this.keys.has(c)) || (action === 's3' ? this.both : (PADS[action] ?? []).some((i) => this.before[i])); }
   pressed(action) { return this.now.has(action); }
 }
