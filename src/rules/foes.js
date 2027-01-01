@@ -94,7 +94,7 @@ export function lookOf(kind, seed) {
   return out;
 }
 export const healthOf = (kind, level, players = 1) => Math.round(FOES[kind].hp * (1 + 0.34 * (level - 1)) * (1 + 0.55 * (players - 1)));
-export const hurtsOf = (level) => 1 + 0.2 * (level - 1);
+export const hurtsOf = (level) => 1 + 0.16 * (level - 1);
 /** XP for bringing it down: 1 to 4 by how dangerous it is, and more for the big ones. */
 export const xpOf = (kind, level) => { const f = FOES[kind], one = level < 3 ? 1 : level < 6 ? 2 : level < 11 ? 3 : 4; return f.boss ? 9 + one * 3 : f.big ? 4 + one : one; };
 export const FOE_IDS = Object.keys(FOES);

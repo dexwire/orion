@@ -59,7 +59,7 @@ export function unlearn(hero, a) {
 /** Damage of a blow. It grows with what one knows about the weapon, and a little with everything else. */
 const blowOf = (arm, grown) => (11 + (Math.min(12, arm.rank + grown * 0.25) - 1) * 3.2) * ARMS[arm.weapon].hits;
 export const damageWith = (hero, skill, weapon) => Math.round(blowOf({ ...skill, weapon }, levelOf(hero) - 1));
-const COUNTS = { str: { melee: 0.012, push: 0.02 }, dex: { speed: 0.004, crit: 0.004 }, con: { hp: 5 }, int: { cool: 0.006, mp: 1 }, wis: { healing: 0.02, regen: 0.06 }, cha: { petmight: 0.02, gold: 0.02 }, mag: { spell: 0.012, mp: 3, mregen: 0.06 }, wpn: { melee: 0.008, ranged: 0.012 }, cra: { potion: 0.02, hp: 2 } };
+const COUNTS = { str: { melee: 0.012, push: 0.02 }, dex: { speed: 0.004, crit: 0.004 }, con: { hp: 3 }, int: { cool: 0.006, mp: 1 }, wis: { healing: 0.02, regen: 0.06 }, cha: { petmight: 0.02, gold: 0.02 }, mag: { spell: 0.012, mp: 3, mregen: 0.06 }, wpn: { melee: 0.008, ranged: 0.012 }, cra: { potion: 0.02, hp: 1 } };
 /** Everything that adds up: the stats of a hero, and flags such as lock and dash. */
 export function derive(hero) {
   const s = { hp: 100, mp: 0, regen: 0, mregen: 0, potions: 0, twin: 0, last: 0 };
@@ -67,6 +67,7 @@ export function derive(hero) {
   for (const d of DISCIPLINES) {
     const n = hero.owned.filter((id) => id.startsWith(`${d.key}.`)).length;
     for (const [k, v] of Object.entries(COUNTS[d.key])) s[k] = (s[k] ?? 0) + v * n;
+    if (d.key === 'con') s.hp += n * n * 0.07; // the more of it one knows, the more each one adds. This is how heroes become giants
     if (d.key === 'mag' && n) { s.mp += 20; s.mregen += 1.6; }
   }
   for (const id of hero.owned) {
@@ -81,7 +82,7 @@ export function derive(hero) {
   const arm = inHand(hero), old = hero.gear.weapon, grown = levelOf(hero) - 1, tier = old?.type === arm.weapon ? old.tier : 0;
   for (const item of Object.values(hero.gear)) if (item && (item !== old || tier)) add(item.stats);
   if (arm.stage) add(ARMS[arm.weapon].gives ?? {});
-  const worn = hero.gear.armor?.tier ?? 0, tough = Math.max(Math.min(11, grown), worn); s.hp += tough * 6; s.armor = (s.armor ?? 0) + (tough - worn) * 0.35; // everyone gets tougher as they learn, as armor did once
+  const worn = hero.gear.armor?.tier ?? 0, tough = Math.max(Math.min(11, grown), worn); s.hp += Math.max(Math.min(11, grown) * 3, worn * 6); s.armor = (s.armor ?? 0) + (tough - worn) * 0.35; // everyone gets tougher as they learn, as armor did once
   s.damage = blowOf(arm, grown);
   s.weapon = arm.weapon; s.stage = arm.stage; s.el = arm.el;
   s.scale = 1 + Math.max(tier - 1, Math.min(11, grown * 1.1)) * 0.13; // everything one has learned helps every ability
@@ -118,7 +119,7 @@ export function itemLines(item) {
 }
 export const openPaths = (paths) => paths.filter(workable);
 
-/** Everyone starts out tiny, and grows with every bit of health they gain: 100 is where all begin. */
-export const growthOf = (health) => 0.66 + 0.84 * (1 - Math.exp(-Math.max(0, (health || 100) - 100) / 330));
+/** Everyone starts out tiny at 100 health, and grows with every bit more. Slowly at first: as large as a grown person at about 270, and a giant from 450 on, which takes a lot of Constitution. */
+export const growthOf = (health) => { const x = (Math.max(0, (health || 100) - 100) / 340) ** 1.7; return 0.66 + (1.8 * x) / (1 + x); };
 /** How a hero looks on a pedestal: as large as they are in the world. */
 export const sizedLook = (hero, look = hero.look) => ({ ...look, health: derive(hero).hp });
