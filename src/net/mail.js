@@ -1,6 +1,6 @@
 // Signing in to the shared worlds by email. SpacetimeAuth asks for the address, sends a link and answers with a token that says who someone is (OpenID Connect with PKCE). The address itself stays there: the game never asks for it, so neither the page nor the database knows it.
 /** Who gives out the tokens, and the game's number there. Neither is a secret. The database takes nobody else's, see server/src/index.ts. */
-export const ISSUER = 'https://auth.spacetimedb.com/oidc', CLIENT = 'CLIENT_ID_HERE';
+export const ISSUER = 'https://auth.spacetimedb.com/oidc', CLIENT = 'client_035P1Sjm8c2EKrdOq7EK3M';
 /** Whether a token is from there and for this game. */
 export const isOurs = (claims) => claims?.issuer === ISSUER && !!claims.audience?.includes(CLIENT);
 
