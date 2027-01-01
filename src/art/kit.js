@@ -1,7 +1,7 @@
 // Builds models out of simple shapes. A Kit collects coloured pieces and merges them,
 // so a character made of a hundred shapes still costs only a few draw calls per moving part.
 import * as THREE from 'three';
-import { fade, hash, mix, noise, random } from './noise.js';
+import { fade, hash, mix, noise, random, smooth } from './noise.js';
 import { DETAILED } from './look.js';
 import { flat } from './post.js';
 import { surfaced, surfaceOf, weather } from './surface.js';
@@ -255,6 +255,17 @@ export function brick(seed) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** A large block of stone with rounded, chipped edges, 1 x 1 x 1 before scaling. */
+export function rockEdge(seed) {
+  const n = 5, g = welded(new THREE.BoxGeometry(1, 1, 1, n, n, n)), p = g.attributes.position, v = new THREE.Vector3(), steps = [-0.5, -0.42, -0.16, 0.16, 0.42, 0.5], to = (c) => steps[Math.round((c + 0.5) * n)];
+  for (let i = 0; i < p.count; i++) {
+    v.set(to(p.getX(i)), to(p.getY(i)), to(p.getZ(i)));
+    const x = Math.max(0, Math.abs(v.x) - 0.42), y = Math.max(0, Math.abs(v.y) - 0.42), z = Math.max(0, Math.abs(v.z) - 0.42), l = Math.hypot(x, y, z), k = l > 0.08 ? 0.08 / l : 1, rough = noise(v.x * 2.2 + seed + 30, v.y * 2.2 + 30, v.z * 2.2 + 30), chip = l > 0.1 ? smooth(0.55, 0.75, rough) * 0.07 : 0;
+    const a = (c, e) => Math.sign(c) * (Math.min(Math.abs(c), 0.42) + e * k) * (1 - chip) * (0.97 + rough * 0.06); p.setXYZ(i, a(v.x, x), a(v.y, y), a(v.z, z));
+  }
+  g.computeVertexNormals(); return g;
 }
 
 export class Kit {

@@ -110,7 +110,11 @@ const KINDS = {
   bark: { tiles: 0.5, rough: 0.92, bump: 1.25, dirt: [0.05, 0.07, 0.03, 0.55], make: () => { const a = noise(26, 3, 1), b = noise(60, 7, 2), c = noise(9, 5, 3), d = noise(90, 90, 5); return (k) => { const h = Math.min(1, Math.abs(a[k] * 0.6 + b[k] * 0.25 + c[k] * 0.35 - 0.6) * 3.2); return [h * 3.0 + b[k] * 0.8 + d[k] * 0.3, 0.22 + 0.34 * h + 0.10 * c[k], 0.55 + 0.1 * d[k]]; }; } },
   // Sawn timber: grain along the piece, with a knot now and then
   wood: { tiles: 0.9, rough: 0.72, bump: 0.8, dirt: [0.07, 0.04, 0.02, 0.5], make: () => { const a = noise(44, 2, 1), b = noise(110, 5, 2), c = noise(6, 3, 3), d = noise(18, 2, 4); return (k) => { const x = X(k), y = Y(k); let knot = 0, bend = 0; for (const [q, w] of [[0.24, 0.3], [0.7, 0.78]]) { const r = Math.hypot((x - q) * 3.2, y - w); knot = Math.max(knot, near(r, 0, 0.075)); bend += near(r, 0, 0.2); } const line = 0.5 + 0.5 * Math.sin((x * 9 + c[k] * 1.3 + bend * 1.1) * TAU), crack = near(d[k], 0.5, 0.025) * smoothstep(c[k], 0.45, 0.7); return [line * 0.8 + a[k] * 1.3 + b[k] * 0.6 - crack * 2.6 - knot, 0.30 + 0.12 * line + 0.13 * a[k] + 0.05 * b[k] - 0.2 * crack - 0.18 * knot, 0.5 + 0.15 * a[k]]; }; } },
-  rock: { tiles: 0.55, rough: 0.9, bump: 1.25, dirt: [0.08, 0.08, 0.07, 0.6], make: () => { const c = cells(5, 2), e = cells(13, 8), a = noise(6, 6, 3), b = noise(22, 22, 4), d = noise(70, 70, 5), f = noise(4, 14, 6); return (k) => { const crack = 1 - smoothstep(c.edge[k], 0, 0.035 + 0.05 * b[k]), fine = (1 - smoothstep(e.edge[k], 0, 0.05)) * smoothstep(a[k], 0.4, 0.7); return [c.id[k] * 1.6 + e.id[k] * 0.9 + a[k] * 2 + b[k] * 1.5 + d[k] * 0.6 + f[k] * 0.8 - crack * 3 - fine * 1.2, 0.36 + 0.10 * a[k] + 0.12 * b[k] + 0.06 * d[k] + 0.06 * c.id[k] - 0.2 * crack - 0.09 * fine, 0.55 + 0.1 * d[k]]; }; } },
+  rock: { tiles: 0.4, rough: 0.9, bump: 1.15, dirt: [0.08, 0.08, 0.07, 0.5], make: () => {
+    // Weathered layers with pits, lumps and a few cracks that do not close up into tiles
+    const c = cells(4, 2), a = noise(5, 9, 3), b = noise(13, 22, 4), d = noise(60, 70, 5), f = noise(3, 26, 6), e = noise(34, 34, 8), q = noise(7, 7, 9);
+    return (k) => { const crack = (1 - smoothstep(c.edge[k], 0, 0.03 + 0.06 * b[k])) * smoothstep(q[k], 0.45, 0.75), layer = f[k] * 0.6 + b[k] * 0.4, pit = smoothstep(e[k], 0.62, 0.8); return [a[k] * 2.6 + layer * 3.2 + d[k] * 0.7 + e[k] * 0.9 - crack * 2.4 - pit * 0.8, 0.34 + 0.13 * a[k] + 0.16 * layer + 0.07 * d[k] - 0.16 * crack - 0.05 * pit, 0.55 + 0.1 * d[k]]; };
+  } },
   // Courses of dressed stone, 2 metres by 2 for one picture
   ashlar: { tiles: 0.5, rough: 0.88, bump: 1.15, dirt: [0.11, 0.12, 0.08, 0.6], make: () => { const a = noise(9, 9, 3), b = noise(34, 34, 4), d = noise(90, 90, 5), f = noise(5, 5, 6); return (k) => { const x = X(k), y = Y(k) * 5, row = Math.floor(y), count = 3, off = hash(row, 3, 2); let u = x * count + off, i = Math.floor(u); u -= i; const cut = 0.5 + (hash(((i % count) + count) % count, row, 1) - 0.5) * 0.5, right = u > cut, w = right ? 1 - cut : cut, uu = right ? (u - cut) / w : u / w, id = hash((((i % count) + count) % count) * 2 + (right ? 1 : 0), row, 9), v = y - row, e = Math.min(Math.min(uu, 1 - uu) * w * (N / count), Math.min(v, 1 - v) * (N / 5)) + (b[k] - 0.5) * 3.4, inside = smoothstep(e, 0.8, 4.2); return [inside * 3.4 + a[k] * 1.4 * inside + b[k] * 1.1 + d[k] * 0.4 + id * 0.8, (0.33 + 0.13 * id + 0.09 * a[k] + 0.08 * b[k] + 0.04 * d[k] + 0.05 * (f[k] - 0.5)) * lerp(0.5, 1, inside), 0.55]; }; } },
   shingle: { tiles: 0.55, rough: 0.8, bump: 1.1, dirt: [0.05, 0.05, 0.04, 0.55], make: () => { const a = noise(50, 6, 1), b = noise(70, 70, 2); const f = overlap(8, 8, (u, v) => 0.485 - 0.16 * smoothstep(v, 0.72, 1) - Math.abs(u), (u, v, id, e) => [smoothstep(e, 0, 0.05) * 0.4, (0.27 + 0.2 * id) * (0.65 + 0.35 * smoothstep(e, 0, 0.06)) + 0.08 * v]); return (k) => { const o = f(k); return [o[0] + a[k] * 0.8 + b[k] * 0.4, o[1] + 0.10 * (a[k] - 0.5) + 0.06 * (b[k] - 0.5), 0.5]; }; } },
@@ -281,6 +285,14 @@ export function grounded(material) {
         float broad = texture(uSurfaces, vec3(vLay.xz * 0.021, ${id.plain}.0)).b + texture(uSurfaces, vec3(vLay.zx * 0.0083, ${id.rock}.0)).b - 1.0;
         float hollow = clamp((0.4 - bright) * 1.9, 0.0, 1.0) * dirt.a;
         diffuseColor.rgb *= (bright * 1.75 + 0.12) * (1.0 + broad * 0.7);
+        // Layers of stone run level through every cliff, strongest in red clay
+        float cliff = smoothstep(0.35, 0.8, vGroundB.x);
+        if (cliff > 0.0) {
+          float h = vLay.y * 0.62 + (texture(uSurfaces, vec3(vLay.xz * 0.013, ${id.plain}.0)).b - 0.5) * 5.0 + (bright - 0.5) * 0.7, red = smoothstep(0.03, 0.22, diffuseColor.r - diffuseColor.b * 1.25), i = floor(h), t = h - i;
+          float a = fract(sin(i * 12.9) * 43758.5), b = fract(sin((i + 1.0) * 12.9) * 43758.5), band = mix(a, b, smoothstep(0.82, 1.0, t));
+          vec3 clay = band < 0.5 ? mix(vec3(0.62, 0.46, 0.42), vec3(1.0), band * 2.0) : mix(vec3(1.0), vec3(1.32, 1.28, 1.22), band * 2.0 - 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.82 + band * 0.34), clay, red), cliff);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, dirt.rgb * (dot(diffuseColor.rgb, vec3(0.4)) + 0.02), hollow);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough + (shine - 0.5) * 0.5, 0.2, 1.0);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
