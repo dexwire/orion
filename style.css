@@ -561,3 +561,4 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 .panel .find input:focus, body[data-device='gamepad'] .panel .find input:focus { outline: none; }
 .find:focus-within { box-shadow: 0 0 0 3px var(--gold); }
 @media (orientation: portrait) { .tabs button { padding: 0.45rem 0.6rem; } .tabs { gap: 0; } .learn .sides { flex-wrap: nowrap; gap: 0; } .learn .sides button { padding-inline: 0.55rem; white-space: nowrap; } .find input { width: 9rem; } }
+@media (orientation: portrait) { .game .foes { order: 2; } }
