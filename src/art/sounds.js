@@ -145,15 +145,14 @@ const RECIPES = {
   bounce: [0.55, 2, (r) => ring(thud(silence(0.55), 92, 0.4, 1), [[138, 0.5, 0.3], [212, 0.25, 0.2]], { bend: -0.5, attack: 0.002, gain: 0.8 + r() * 0.1 })],
   wings: [0.5, 2, (r) => swish(swish(silence(0.62), r, { length: 0.3, from: 130, to: 620, narrow: 0.7, peak: 0.4 }), r, { at: 0.27, length: 0.32, from: 120, to: 480, narrow: 0.7, peak: 0.4, gain: 0.7 })],
   whirl: [0.5, 1, (r) => [0, 0.7, 1.5, 2.3].reduce((out, at, i) => swish(out, r, { at, length: 1.4, from: 180 + i * 90, to: 700 + i * 220, narrow: 1.2, peak: 0.45, gain: 0.7 }), silence(4))],
-  burner: [0.4, 2, (r) => hiss(silence(1.7), r, { length: 1.6, kind: 'low', pitch: (t) => 900 - t * 250, gain: (t) => 0.9 * swell(t, 1.6, 0.25) })],
   flap: [0.24, 3, (r) => swish(silence(0.36), r, { length: 0.34, from: 110, to: 420, narrow: 0.7, peak: 0.4 })],
 
   // Weapons
   swingSword: [0.32, 3, (r) => swish(silence(0.24), r, { length: 0.22, from: 500, to: 2300, narrow: 1.6 })],
   swingHammer: [0.42, 3, (r) => swish(silence(0.36), r, { length: 0.34, from: 160, to: 780, narrow: 1.2 })],
-  hitSword: [0.55, 3, (r) => ring(stoneCrack(silence(0.42), r, 0.7), steel(620 + r() * 80, 0.32), { gain: 0.35 })],
+  hitSword: [0.65, 3, (r) => ring(stoneCrack(silence(0.42), r, 0.7), steel(620 + r() * 80, 0.32), { gain: 0.35 })],
   hitHammer: [0.75, 3, (r) => stoneCrack(thud(silence(0.4), 82, 0.26, 1), r, 0.6)],
-  hitPebble: [0.42, 3, (r) => stoneCrack(ring(silence(0.14), [[760, 0.6, 0.07], [2100, 0.3, 0.04]]), r, 0.35)],
+  hitPebble: [0.6, 3, (r) => stoneCrack(ring(silence(0.14), [[760, 0.6, 0.07], [2100, 0.3, 0.04]]), r, 0.35)],
   hitMagic: [0.45, 3, (r) => swish(ring(silence(0.7), [...chime(note(24), 0.6), ...chime(note(31), 0.45)], { gain: 0.5 }), r, { length: 0.18, from: 400, to: 1500, peak: 0.2, gain: 0.8 })],
   hitHero: [0.55, 2, (r) => hiss(thud(silence(0.26), 120, 0.15, 1), r, { length: 0.1, pitch: 700, narrow: 0.6, gain: (t) => 0.7 * strike(t, 0.09) })],
   dash: [0.5, 2, (r) => ring(swish(silence(0.7), r, { length: 0.42, from: 260, to: 1900, narrow: 1.1, peak: 0.3 }), steel(880, 0.6), { at: 0.05, gain: 0.12, attack: 0.03 })],
@@ -164,7 +163,7 @@ const RECIPES = {
   catch: [0.3, 2, (r) => ring(silence(0.16), wood(420 + r() * 50))],
   magic: [0.32, 3, (r) => swish(ring(ring(silence(0.8), chime(note(19), 0.6), { gain: 0.5, attack: 0.012 }), chime(note(26), 0.6), { at: 0.05, gain: 0.35, attack: 0.012 }), r, { length: 0.4, from: 700, to: 2600, narrow: 2, gain: 0.35 })],
   throw: [0.36, 1, (r) => hiss(swish(silence(0.9), r, { length: 0.26, from: 300, to: 900 }), r, { at: 0.1, length: 0.78, pitch: 5200, narrow: 1, gain: (t) => 0.16 * swell(t, 0.78, 0.2) * (0.6 + 0.4 * r()) })],
-  boom: [0.95, 2, (r) => grains(hiss(thud(silence(1.5), 46, 0.9, 1), r, { length: 1.3, kind: 'low', pitch: (t) => 120 + 1500 * Math.exp(-t * 7), gain: (t) => 1.1 * strike(t, 1.2, 0.004) }), r, { count: 16, length: 0.8, at: 0.15, pitch: [300, 1200], ring: 0.03, gain: 0.12, fall: 0.8 })],
+  boom: [0.8, 2, (r) => grains(hiss(thud(silence(1.5), 46, 0.9, 1), r, { length: 1.3, kind: 'low', pitch: (t) => 120 + 1500 * Math.exp(-t * 7), gain: (t) => 1.1 * strike(t, 1.2, 0.004) }), r, { count: 16, length: 0.8, at: 0.15, pitch: [300, 1200], ring: 0.03, gain: 0.12, fall: 0.8 })],
   finisher: [0.7, 1, (r) => hiss(thud(silence(1.1), 60, 0.5, 1), r, { length: 1, pitch: (t) => 2400 * Math.exp(-t * 4) + 200, narrow: 0.6, gain: (t) => 0.7 * strike(t, 0.9, 0.004) * (0.55 + 0.45 * Math.sin(t * 90 + Math.sin(t * 37) * 4)) })],
   call: [0.3, 2, (r) => hiss(silence(0.42), r, { length: 0.4, narrow: 1.4, pitch: (t) => 900 + 5200 * t, gain: (t) => swell(t, 0.4, 0.8) * (0.4 + 0.6 * Math.abs(Math.sin(t * 160 + Math.sin(t * 67) * 5))) })],
   storm: [0.95, 2, (r) => {
@@ -186,6 +185,41 @@ const RECIPES = {
   }],
   dome: [0.42, 2, (r) => swish(ring(silence(1.1), [...chime(note(12), 1), ...chime(note(19.1), 0.8), ...chime(note(24), 0.6)], { gain: 0.4, attack: 0.006 }), r, { length: 0.3, from: 500, to: 1400, peak: 0.2, gain: 0.35 })],
 
+  // What magic is made of: one short voice for each element, see manner.js
+  flare: [0.5, 2, (r) => grains(hiss(silence(0.75), r, { length: 0.7, kind: 'low', pitch: (t) => 300 + 1700 * swell(t, 0.7, 0.2), gain: (t) => swell(t, 0.7, 0.18) * (0.8 + 0.2 * Math.sin(t * 51)) }), r, { count: 9, length: 0.5, at: 0.06, pitch: [900, 3000], ring: 0.008, gain: 0.2 })],
+  frost: [0.38, 2, (r) => grains(ring(silence(0.8), [...chime(note(31), 0.5), ...chime(note(38), 0.35)], { gain: 0.3, attack: 0.006 }), r, { count: 26, length: 0.35, when: (u) => u ** 1.5, pitch: [2400, 6200], ring: 0.03, gain: 0.3, fall: 0.6 })],
+  zap: [0.62, 3, (r) => hiss(thud(silence(0.4), 90, 0.12, 0.5), r, { length: 0.34, kind: 'high', pitch: 1900, gain: (t) => strike(t, 0.3, 0.001) * (0.35 + 0.65 * Math.abs(Math.sin(t * 190 + 3 * Math.sin(t * 61)))) })],
+  thump: [0.6, 2, (r) => hiss(thud(silence(0.5), 66, 0.3, 1), r, { length: 0.3, kind: 'low', pitch: 480, gain: (t) => 0.7 * strike(t, 0.26, 0.006) })],
+  clash: [0.45, 2, (r) => ring(swish(silence(0.6), r, { length: 0.18, from: 500, to: 2200, narrow: 1.5, gain: 0.8 }), steel(820 + r() * 60, 0.42), { at: 0.07, gain: 0.5 })],
+  bloom: [0.36, 2, (r) => swish([12, 16, 21].reduce((out, n, i) => pluck(out, r, { at: 0.03 + i * 0.05, pitch: note(n), gain: 0.4, length: 0.7, soft: 0.8 }), silence(0.9)), r, { length: 0.4, from: 500, to: 1500, narrow: 0.6, gain: 0.25 })],
+  dark: [0.32, 2, (r) => hiss(ring(silence(0.95), [[58, 0.7, 0.9], [87, 0.5, 0.8], [91, 0.3, 0.8]], { attack: 0.14 }), r, { length: 0.8, pitch: (t) => 420 - t * 320, narrow: 2.4, gain: (t) => 0.9 * swell(t, 0.8, 0.45) })],
+  hiss: [0.34, 2, (r) => { const out = hiss(silence(0.7), r, { length: 0.6, pitch: (t) => 3600 - t * 2200, narrow: 0.9, gain: (t) => 0.7 * swell(t, 0.6, 0.2) }); for (let i = 0; i < 5; i++) ring(out, [[260 + r() * 300, 0.5, 0.07]], { at: 0.08 + r() * 0.4, bend: -0.5, attack: 0.008 }); return out; }],
+  roar: [0.5, 2, (r) => { const rough = (t) => (0.4 + 0.6 * Math.abs(Math.sin(t * 105 + 2 * Math.sin(t * 13)))) * swell(t, 0.9, 0.22), out = hiss(silence(1), r, { length: 0.9, pitch: (t) => 250 - t * 110, narrow: 2.6, gain: rough }); hiss(out, r, { length: 0.9, pitch: (t) => 720 - t * 220, narrow: 2.8, gain: (t) => 0.7 * rough(t) }); return hiss(out, r, { length: 0.8, pitch: 1500, narrow: 1.6, gain: (t) => 0.16 * rough(t) }); }],
+  glint: [0.34, 2, (r) => ring(ring(silence(0.8), chime(note(28), 0.6), { gain: 0.5 }), chime(note(33), 0.55), { at: 0.07 + r() * 0.01, gain: 0.45 })],
+  surge: [0.5, 2, (r) => { const out = hiss(silence(0.95), r, { length: 0.85, kind: 'low', pitch: (t) => 380 + 1300 * swell(t, 0.85, 0.4), narrow: 0.7, gain: (t) => swell(t, 0.85, 0.35) }); for (let i = 0; i < 6; i++) ring(out, [[600 + r() * 800, 0.16, 0.07]], { at: 0.25 + r() * 0.45, bend: -0.35, attack: 0.004 }); return out; }],
+  quake: [0.52, 2, (r) => grains(thud(silence(0.8), 50, 0.45, 1), r, { count: 20, length: 0.5, at: 0.02, when: (u) => u * u, pitch: [220, 950], ring: 0.03, gain: 0.25, fall: 0.8 })],
+  shine: [0.34, 2, () => [24, 28, 31, 36].reduce((out, n, i) => ring(out, chime(note(n), 0.9 - i * 0.1), { at: i * 0.035, gain: 0.35, attack: 0.02 }), silence(1.1))],
+  lull: [0.26, 2, () => ring(ring(silence(1.2), chime(note(12), 1.1), { gain: 0.6, attack: 0.07 }), chime(note(19), 0.9), { at: 0.1, gain: 0.45, attack: 0.07 })],
+  chord: [0.42, 2, (r) => [0, 7, 12, 16, 19].reduce((out, n, i) => pluck(out, r, { at: i * 0.018, pitch: note(n), gain: 0.4, length: 1, soft: 0.35 }), silence(1.1))],
+  warp: [0.36, 2, (r) => { const out = swish(silence(0.75), r, { length: 0.6, from: 260, to: 2100, narrow: 2.4, peak: 0.75, gain: 0.7 }); for (let i = 0; i < 4; i++) ring(out, wood(1150 - (i % 2) * 260), { at: i * 0.11, gain: 0.45 }); return out; }],
+  hum: [0.26, 2, () => ring(silence(0.95), [[220, 0.6, 0.9], [223.5, 0.6, 0.9], [331, 0.35, 0.7], [664, 0.12, 0.5]], { attack: 0.09 })],
+  heart: [0.6, 2, (r) => hiss(thud(thud(silence(0.6), 62, 0.16, 1), 54, 0.2, 0.8, 0.17), r, { at: 0.02, length: 0.4, pitch: 360, narrow: 0.7, gain: (t) => 0.25 * swell(t, 0.4, 0.3) })],
+  // What abilities do
+  heal: [0.38, 2, (r) => [12, 16, 19, 24].reduce((out, n, i) => ring(pluck(out, r, { at: i * 0.06, pitch: note(n), gain: 0.35, length: 1, soft: 0.8 }), chime(note(n + 12), 0.6), { at: i * 0.06, gain: 0.08, attack: 0.03 }), silence(1.3))],
+  vanish: [0.3, 2, (r) => hiss(silence(0.6), r, { length: 0.55, narrow: 0.8, pitch: (t) => 1900 * Math.exp(-t * 5) + 200, gain: (t) => swell(t, 0.55, 0.12) })],
+  blink: [0.4, 2, (r) => ring(swish(silence(0.6), r, { length: 0.17, from: 300, to: 3000, narrow: 1.6, peak: 0.85 }), chime(note(31), 0.4), { at: 0.15, gain: 0.35 })],
+  summon: [0.5, 2, (r) => thud(ring(ring(swish(silence(1.3), r, { length: 0.45, from: 250, to: 1700, narrow: 1.2, peak: 0.8, gain: 0.5 }), chime(note(12), 0.8), { at: 0.36, gain: 0.4 }), chime(note(19), 0.7), { at: 0.4, gain: 0.3 }), 74, 0.24, 0.7, 0.36)],
+  setup: [0.38, 2, (r) => ring(ring(silence(0.32), wood(300 + r() * 30), { gain: 0.8 }), steel(1500, 0.1), { at: 0.1, gain: 0.5 })],
+  spinning: [0.42, 2, (r) => swish(swish(silence(0.5), r, { length: 0.26, from: 300, to: 1500, narrow: 1.4 }), r, { at: 0.21, length: 0.27, from: 260, to: 1200, narrow: 1.4, gain: 0.8 })],
+  whistle: [0.16, 1, () => { const out = silence(0.6); let p = 0; for (let i = 0; i < 0.52 * RATE; i++) { const t = i / RATE; p += (TAU * (1500 + 900 * swell(t, 0.52, 0.72) + 14 * Math.sin(t * 70))) / RATE; out[i] = Math.sin(p) * swell(t, 0.52, 0.4) ** 0.5; } return out; }],
+  swingFist: [0.24, 3, (r) => swish(silence(0.17), r, { length: 0.15, from: 240, to: 950, narrow: 0.9 })],
+  hitFist: [0.5, 3, (r) => hiss(thud(silence(0.2), 105 + r() * 15, 0.11, 1), r, { length: 0.07, pitch: 950, narrow: 0.6, gain: (t) => 0.7 * strike(t, 0.06) })],
+  hitIce: [0.5, 3, (r) => grains(ring(silence(0.4), chime(note(33), 0.25), { gain: 0.25 }), r, { count: 18, length: 0.14, when: (u) => u * u, pitch: [1800, 5200], ring: 0.025, gain: 0.5, fall: 0.5 })],
+  ping: [0.34, 1, () => ring(ring(silence(1.1), chime(note(31), 0.7), { gain: 0.6 }), chime(note(36), 0.9), { at: 0.11, gain: 0.6 })],
+  // Anyone who is not made of stone
+  grunt: [0.34, 4, (r) => { const low = 120 + r() * 40, rough = (t) => (0.45 + 0.55 * Math.max(0, Math.sin(TAU * low * 0.5 * t))) * swell(t, 0.28, 0.25), out = hiss(silence(0.32), r, { length: 0.28, pitch: (t) => 330 - t * 420, narrow: 3, gain: rough }); return hiss(out, r, { length: 0.26, pitch: (t) => 860 - t * 700, narrow: 3, gain: (t) => 0.5 * rough(t) }); }],
+  fall: [0.5, 3, (r) => hiss(thud(thud(silence(0.7), 88, 0.16, 0.7), 62, 0.22, 1, 0.14), r, { at: 0.1, length: 0.5, kind: 'low', pitch: 700, gain: (t) => 0.5 * swell(t, 0.5, 0.15) })],
+
   // Rock monsters
   growl: [0.5, 3, (r) => {
     const low = 21 + r() * 6;
@@ -194,7 +228,7 @@ const RECIPES = {
     hiss(out, r, { length: 0.8, pitch: (t) => 480 + 160 * swell(t, 0.8, 0.4), narrow: 2.5, gain: (t) => 0.5 * rough(t) });
     return grains(out, r, { count: 10, length: 0.5, pitch: [240, 700], ring: 0.03, gain: 0.12 });
   }],
-  slam: [0.95, 2, (r) => grains(hiss(thud(silence(1.2), 44, 0.6, 1), r, { length: 0.5, kind: 'low', pitch: 420, gain: (t) => strike(t, 0.4, 0.003) }), r, { count: 26, length: 0.8, at: 0.03, when: (u) => u * u, pitch: [280, 1300], ring: 0.03, gain: 0.22, fall: 0.8 })],
+  slam: [0.8, 2, (r) => grains(hiss(thud(silence(1.2), 44, 0.6, 1), r, { length: 0.5, kind: 'low', pitch: 420, gain: (t) => strike(t, 0.4, 0.003) }), r, { count: 26, length: 0.8, at: 0.03, when: (u) => u * u, pitch: [280, 1300], ring: 0.03, gain: 0.22, fall: 0.8 })],
   crumble: [0.75, 2, (r) => thud(grains(hiss(silence(1.9), r, { length: 1.5, kind: 'low', pitch: 240, gain: (t) => 0.7 * swell(t, 1.5, 0.15) }), r, { count: 70, length: 1.5, when: (u) => u ** 1.7, pitch: [180, 1100], ring: 0.045, gain: 0.36, fall: 0.7 }), 58, 0.4, 0.8, 0.25)],
   rise: [0.55, 1, (r) => grains(hiss(silence(1.4), r, { length: 1.3, kind: 'low', pitch: 260, gain: (t) => 0.7 * swell(t, 1.3, 0.8) }), r, { count: 40, length: 1.2, when: (u) => 1 - u ** 1.6, pitch: [200, 900], ring: 0.04, gain: 0.3 })],
 
@@ -206,7 +240,7 @@ const RECIPES = {
 
   // Village
   talk: [0.3, 4, (r) => [0, 1, 2].reduce((out, i) => ring(out, wood(note(9 + Math.floor(r() * 6) * 2)), { at: i * (0.1 + r() * 0.03), gain: 0.8 - i * 0.12 }), silence(0.45))],
-  hoot: [0.4, 3, (r) => [[0, 0.16], [0.24, 0.3]].reduce((out, [at, length]) => ring(out, [[330 + r() * 24, 1, length], [660, 0.12, length * 0.6]], { at, attack: 0.05, gain: 0.7 }), silence(0.9))],
+  hoot: [0.24, 3, (r) => [[0, 0.16], [0.24, 0.3]].reduce((out, [at, length]) => ring(out, [[330 + r() * 24, 1, length], [660, 0.12, length * 0.6]], { at, attack: 0.05, gain: 0.7 }), silence(0.9))],
   accept: [0.5, 1, (r) => [0, 7, 12, 16, 19].reduce((out, n, i) => pluck(out, r, { at: i * 0.035, pitch: note(n), gain: 0.35, length: 1.9, soft: 0.4 }), silence(2.1))],
   pickup: [0.42, 1, (r) => [[12, 0], [19, 0.07]].reduce((out, [n, at]) => pluck(out, r, { at, pitch: note(n), gain: 0.4, length: 0.8 }), silence(1))],
   ready: [0.48, 1, (r) => [[12, 0], [16, 0.12], [19, 0.24], [24, 0.4]].reduce((out, [n, at]) => ring(pluck(out, r, { at, pitch: note(n), gain: 0.35, length: 1.4 }), chime(note(n + 12), 0.9), { at, gain: 0.12 }), silence(2))],

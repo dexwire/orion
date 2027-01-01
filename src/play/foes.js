@@ -1,5 +1,6 @@
 // Foes and the helpers that fight for the hero. For every foe, the computer of one player near it does the thinking (its keeper). The others see where it is and what it winds up to do, and each one works out whether their own hero gets hit.
 import { createCharacter, loadLook, plainLook } from '../art/character.js';
+import { foeAct, hitSound, swingOfArm, voiceOf } from '../art/manner.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
 import { foeById, foeLevel, lookOf, membersOf, nameOf } from '../rules/foes.js';
@@ -9,7 +10,7 @@ import { likeOf, stoneOf } from '../world/biomes.js';
 
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), round = (v) => Math.round(v * 100) / 100;
 const SEEN = 62, WAKE = 46, SIGHT = 13, HEARS = [1.2, 6, 7], LEASH = 34, STEER = 0.12;
-const SPOTS = ['pool', 'cone', 'line'], CAST = ['pool', 'call', 'ring', 'cone', 'line', 'boon', 'mend'];
+const SPOTS = ['pool', 'cone', 'line'];
 const DUST = { snow: 'ice', icecave: 'ice', volcano: 'fire', magma: 'fire', crypt: 'shadow', gloom: 'shadow', crystal: 'shadow', shard: 'shadow', swamp: 'poison', fungal: 'poison', shrooms: 'poison' }; // what is left of a foe, by where it lived
 
 /** What the figure of anyone needs to be posed. */
@@ -51,7 +52,7 @@ export function createFoes(w) {
     else { const look = plainLook(lookOf(f.type, f.seed, zone.clan)); f.weapon = look.weapon ?? 0; loadLook(look).then(() => put(createCharacter(look))).catch((e) => console.error(e)); }
   }
   function retire(f) { if (f.model) { scene.remove(f.model.root); f.model.dispose?.(); } f.attack?.marks?.forEach((m) => m.end()); foes.delete(f.id); }
-  function fall(f) { f.gone = 0.01; f.hp = 0; f.hearts = 0; f.down = f.stats.downTime; f.attack?.marks?.forEach((m) => m.end()); f.attack = null; const big = f.kindOf.boss ? 2.4 : f.kindOf.big ? 1.8 : 1; effects.crumble(f, DUST[f.biome] ?? DUST[likeOf(f.biome)] ?? 'gold', big); w.sound('crumble', f, { pitch: 1.2 / big ** 0.5 }); w.fallen(f); }
+  function fall(f) { f.gone = 0.01; f.hp = 0; f.hearts = 0; f.down = f.stats.downTime; f.attack?.marks?.forEach((m) => m.end()); f.attack = null; const big = f.kindOf.boss ? 2.4 : f.kindOf.big ? 1.8 : 1; effects.crumble(f, DUST[f.biome] ?? DUST[likeOf(f.biome)] ?? 'gold', big); w.sound(f.kindOf.rock || f.kindOf.boss ? 'crumble' : 'fall', f, { pitch: 1.2 / big ** 0.5 }); w.fallen(f); }
   /** Whether anything in a cave, or without one on the hills, can matter here: not through the rock. */
   function open(den) { const me = w.me, mine = zone.under(me); if (mine === den) return true; const by = (c) => !c || Math.hypot(c.mouth.x - me.x, c.mouth.z - me.z) < WAKE; return by(mine) && by(den); }
   const where = (r) => { try { const s = JSON.parse(r.state); return { x: s[0], z: s[2] }; } catch { return null; } };
@@ -100,7 +101,7 @@ export function createFoes(w) {
     if (f.look <= 0) {
       f.look = 0.3 + Math.random() * 0.2; let best = null, near = 1e9; const back = (t, d) => d > 0.1 && -(t.x - f.x) * Math.sin(f.yaw) - (t.z - f.z) * Math.cos(f.yaw) < (t.sneak ? 0.4 : 0.1) * d, sight = (t, d) => (f.angry ? 30 : f.kindOf.boss ? (t.sneak ? (back(t, d) ? 3 : 10) : 24) : t.sneak ? (back(t, d) ? HEARS[0] : HEARS[1]) : back(t, d) ? HEARS[2] : SIGHT * bold); // behind their backs they only hear
       for (const t of all) { let d = Math.hypot(t.x - f.x, t.z - f.z); const sees = sight(t, d); if (Math.abs(t.y - f.y) > 9 || zone.apart(t, f) || Math.hypot(t.x - f.home.x, t.z - f.home.z) > leash + 6) continue; if (t === w.me && w.me.has('timid') && weak && f.angry !== w.id()) continue; if (f.taunt?.who === (t.id ?? w.id())) d = 0; else if (t.bait) d *= 0.3; else if (f.angry && f.angry === (t.id ?? w.id())) d *= 0.6; if (d < near && d < sees && (f.angry || (d < 5 && !t.sneak) || zone.sight({ x: f.x, y: f.y + 1.2, z: f.z }, { x: t.x, y: t.y + 1, z: t.z }, 0.1) > 0.95)) { near = d; best = t; } }
-      if (best && !f.target) { w.sound('growl', f, { pitch: 1.1 / (f.kindOf.scale ?? 1) ** 0.5 }); f.shown = 4; for (const o of foes.values()) if (o !== f && o.pack === f.pack && !o.angry) o.angry = f.angry ?? 'pack'; }
+      if (best && !f.target) { cry(f); f.shown = 4; for (const o of foes.values()) if (o !== f && o.pack === f.pack && !o.angry) o.angry = f.angry ?? 'pack'; }
       if (from > leash) best = null; f.target = best;
       if (!best) { f.calm = (f.calm ?? 0) + 0.35; if (f.calm > 3) f.angry = null; if (f.calm > 6 && f.hp < f.most && from < 6) { f.full = true; f.hp = f.most; f.calm = 0; } } else f.calm = 0;
     }
@@ -144,6 +145,12 @@ export function createFoes(w) {
     if (move === 'leap') { const l = Math.hypot(to[0] - f.x, to[1] - f.z), k = Math.min(1, reach / l); d.to = [round(f.x + (to[0] - f.x) * k), round(f.z + (to[1] - f.z) * k)]; }
     wind(d); w.cast(d);
   }
+  /** What a foe lets out. Stone and the very big growl, everyone else grunts. Never a whole pack at once, and never the same one over and over. */
+  let lastCry = -9;
+  function cry(f, gain = 1) {
+    const now = w.time(), big = f.kindOf.boss || f.kindOf.big; if (now - (f.cried ?? -9) < (big ? 2.5 : 1.6) || (!big && now - lastCry < 0.3)) return; f.cried = lastCry = now; const size = (f.kindOf.scale ?? 1) ** 0.5;
+    if (big || f.kindOf.rock) w.sound('growl', f, { gain: gain * (big ? 1.5 : 1), pitch: (big ? 0.75 : 1.1) / size }); else w.sound('grunt', f, { gain, pitch: (0.85 + ((f.seed ?? f.id.length * 7) % 5) * 0.09) / size });
+  }
   /** A foe winds up: from its keeper, or from here. */
   function wind(d) {
     const f = foes.get(d.id); if (!f || f.hp <= 0 || !f.moves[d.i]) return;
@@ -151,9 +158,9 @@ export function createFoes(w) {
     f.attack?.marks?.forEach((m) => m.end()); f.yaw = d.yaw; const a = f.attack = { move, dmg: dmg * hurtsOf(f.type, f.level, f.way) * (1 + (f.boon?.might ?? 0)), wait, rest, reach, more, t: 0, to: d.to, spots: [d.to, ...(d.spots ?? [])], from: { x: f.x, z: f.z }, marks: [] }, warn = (x, z, r) => a.marks.push(effects.circles.add(x, z, zone.floor(x, z, f.y + 1.5), r, colors));
     if (move === 'slam') warn(f.x - Math.sin(f.yaw) * f.r * 0.6, f.z - Math.cos(f.yaw) * f.r * 0.6, reach); if (move === 'leap') warn(d.to[0], d.to[1], more.r); a.rs = a.spots.map((_, n) => (move === 'cone' ? reach * [0.16, 0.24, 0.34][n] : move === 'line' ? 1.15 : more.r)); if (SPOTS.includes(move)) a.spots.forEach(([x, z], n) => warn(x, z, a.rs[n])); if (more.id) { if (Math.hypot(f.x - w.me.x, f.z - w.me.z) < 26) w.text({ x: f.x, y: f.y + f.tall + 0.5, z: f.z, tall: 0 }, MOVES.get(more.id).name, colors[1]); f.shown = Math.max(f.shown ?? 0, 3); } if (move === 'charge') { a.marks.push(effects.circles.add(f.x - Math.sin(f.yaw) * 1.6, f.z - Math.cos(f.yaw) * 1.6, f.y, 1.1 + f.r * 0.5, colors)); } if (move === 'ring') warn(f.x, f.z, f.r + 1.2);
     f.combo = move === 'slam' || move === 'leap' || move === 'ring' ? 2 : f.combo === 0 ? 1 : 0; f.stats = { downTime: 1.6, windup: wait, active: 0.18, recover: 0.4 }; f.rest = rest;
-    if (move === 'shoot') { f.act = 'throw'; f.actOut = -1; } else if (CAST.includes(move)) { f.act = 'call'; f.actOut = -1; } if (!f.act || f.kindOf.rock) f.attackTime = 0;
+    f.act = foeAct(move, more, f.weapon ?? 0); f.actOut = -1; if (!f.act || f.kindOf.rock) f.attackTime = 0;
     if (f.figure) Object.assign(f.figure, { move: move === 'ring' || move === 'leap' ? 'ring' : 'slam', left: wait + 0.25, total: wait });
-    if (f.kindOf.boss || f.kindOf.big) w.sound('growl', f, { gain: 1.4, pitch: 0.65 }); else w.sound('growl', f, { gain: 0.4, pitch: 1.3 });
+    cry(f, 0.55);
   }
   const harm = (f, a, o) => !(f.fx.charm > 0) && w.me.hurt(a.dmg * (f.fx.soft > 0 ? 0.5 : 1) * (0.9 + Math.random() * 0.2), o.at ?? f, { el: a.more.el, foe: f, ...o, ...(a.more.fx && { fx: a.more.fx, ...(a.more.fx.push && { shove: a.more.fx.push }) }) }) && (a.more.drain && f.mine && mend(f, 0.05), true);
   /** It gets some of its health back. */
@@ -167,14 +174,14 @@ export function createFoes(w) {
     if (a.t >= a.wait && !a.done && a.move !== 'charge') {
       a.done = true; const d = Math.hypot(me.x - f.x, me.z - f.z);
       if (f.fx.charm > 0 && f.mine && a.dmg) for (const o of near(a.to[0], a.to[1], a.more.r ?? 1.6, f)) if (o !== f) w.powers.strike(o, a.dmg * 2.2, 'pet', { el: a.more.el ?? 'mind', from: f }); if (a.move !== 'ring') a.marks.forEach((m) => m.end());
-      if (a.move === 'bite') { w.sound(f.kindOf.rock ? 'slam' : 'swingSword', f, { pitch: 0.9, gain: 0.8 }); const ahead = (-(me.x - f.x) * Math.sin(f.yaw) - (me.z - f.z) * Math.cos(f.yaw)) / (d || 1); if (!blind && d < f.r + a.reach && (ahead > 0.25 || d < f.r + 0.6) && Math.abs(me.y - f.y) < 1.7) harm(f, a, {}); bitePets(f, a, f.x - Math.sin(f.yaw), f.z - Math.cos(f.yaw), a.reach * 0.7); }
+      if (a.move === 'bite') { const [swish, tone = 1] = f.kindOf.rock ? ['swingHammer', 0.8] : swingOfArm(f.weapon ?? 4); w.sound(swish, f, { pitch: tone * 0.9, gain: 0.8 }); const ahead = (-(me.x - f.x) * Math.sin(f.yaw) - (me.z - f.z) * Math.cos(f.yaw)) / (d || 1); if (!blind && d < f.r + a.reach && (ahead > 0.25 || d < f.r + 0.6) && Math.abs(me.y - f.y) < 1.7) harm(f, a, {}); bitePets(f, a, f.x - Math.sin(f.yaw), f.z - Math.cos(f.yaw), a.reach * 0.7); }
       if (a.move === 'slam' || a.move === 'leap') { const at = a.move === 'leap' ? { x: a.to[0], z: a.to[1], y: f.y } : { x: f.x - Math.sin(f.yaw) * f.r * 0.6, z: f.z - Math.cos(f.yaw) * f.r * 0.6, y: f.y }, r = a.move === 'leap' ? a.more.r : a.reach; f.hop = 0; effects.slam(at, r); w.sound('slam', at, { gain: f.kindOf.boss ? 1.3 : 0.8 }); if (Math.hypot(me.x - at.x, me.z - at.z) < 18) w.shake(f.kindOf.boss ? 0.8 : 0.35); if (!blind && Math.hypot(me.x - at.x, me.z - at.z) < r + 0.2 && me.y - f.y < 1.3) harm(f, a, { at, shove: 9 }); bitePets(f, a, at.x, at.z, r); }
-      if (SPOTS.includes(a.move)) a.spots.forEach(([x, z], n) => { const r = a.rs[n], y = zone.floor(x, z, f.y + 1.5), at = { x, y, z }; effects.ring(at, r, a.more.el ?? 'force', 0.7); if (!n || a.move === 'pool') w.sound('boom', at, { gain: 0.5, pitch: 1.2 }); if (!a.hit && Math.hypot(me.x - x, me.z - z) < r && me.y - y < 1.6) { const was = harm(f, a, { at: a.move === 'pool' ? at : { x: f.x, y: f.y, z: f.z }, kind: 'ground' }); if (a.move !== 'pool') a.hit = was; } bitePets(f, a, x, z, r); if (a.more.time) stains.push({ f, a, x, y, z, r, left: a.more.time, beat: 0.9 }); });
-      if (a.move === 'boon') { w.sound('dome', f, { pitch: 0.8 }); for (const o of a.more.all ? [f, ...near(f.x, f.z, 9, f).filter((q) => q !== f)] : [f]) { const { guard, might, speed, quick, time: left } = a.more; o.boon = { guard, might, speed, quick, left, el: a.more.el }; effects.dome(o, 1.5 * (o.kindOf.scale ?? 1)); } }
+      if (SPOTS.includes(a.move)) a.spots.forEach(([x, z], n) => { const r = a.rs[n], y = zone.floor(x, z, f.y + 1.5), at = { x, y, z }; effects.ring(at, r, a.more.el ?? 'force', 0.7); if (!n) { w.sound(a.more.el ? voiceOf(a.more.el) : 'thump', at, { gain: 0.8, pitch: 0.9 }); w.sound('boom', at, { gain: 0.25, pitch: 1.4 }); } if (!a.hit && Math.hypot(me.x - x, me.z - z) < r && me.y - y < 1.6) { const was = harm(f, a, { at: a.move === 'pool' ? at : { x: f.x, y: f.y, z: f.z }, kind: 'ground' }); if (a.move !== 'pool') a.hit = was; } bitePets(f, a, x, z, r); if (a.more.time) stains.push({ f, a, x, y, z, r, left: a.more.time, beat: 0.9 }); });
+      if (a.move === 'boon') { w.sound(a.more.el ? voiceOf(a.more.el) : 'dome', f, { pitch: 0.85, gain: 0.8 }); for (const o of a.more.all ? [f, ...near(f.x, f.z, 9, f).filter((q) => q !== f)] : [f]) { const { guard, might, speed, quick, time: left } = a.more; o.boon = { guard, might, speed, quick, left, el: a.more.el }; effects.boon(o, (guard ?? 0) >= (might ?? 0) + (quick ?? 0) + (speed ?? 0) ? 'ward' : 'flex', a.more.el ?? 'gold'); } }
       if (a.move === 'mend') { w.sound('heal', f, { pitch: 0.8 }); for (const o of a.more.all ? [f, ...near(f.x, f.z, 9, f).filter((q) => q !== f)] : [f]) { effects.lift(o, a.more.el); if (o.mine) mend(o, a.more.share * (o.kindOf.boss || o.kindOf.big ? 0.4 : 1)); } }
-      if (a.move === 'shoot') { w.sound('magic', f, { pitch: 0.8 }); const n = a.more.n ?? 1, yaw = Math.atan2(f.x - a.to[0], f.z - a.to[1]); for (let i = 0; i < n; i++) { const b = a.more.all ? yaw + (i / n) * TAU : yaw + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(1.5, n * 0.17) : 0) + (blind ? 0.6 : 0); darts.push({ x: f.x - Math.sin(b) * f.r, y: f.y + Math.min(1.3, f.tall * 0.6), z: f.z - Math.cos(b) * f.r, a: b, v: f.kindOf.boss ? 11 : 13, left: a.reach + 5, foe: f, attack: a, model: effects.flying.make(a.more.el === 'force' ? 'stone' : 'orb', a.more.el ?? 'force', f.kindOf.boss ? 1.6 : 1.1), el: a.more.el ?? 'force' }); } }
+      if (a.move === 'shoot') { w.sound(a.more.el === 'force' || !a.more.el ? 'sling' : a.more.el === 'steel' ? 'swingSword' : voiceOf(a.more.el), f, { pitch: 0.9, gain: 0.7 }); const n = a.more.n ?? 1, yaw = Math.atan2(f.x - a.to[0], f.z - a.to[1]); for (let i = 0; i < n; i++) { const b = a.more.all ? yaw + (i / n) * TAU : yaw + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(1.5, n * 0.17) : 0) + (blind ? 0.6 : 0); darts.push({ x: f.x - Math.sin(b) * f.r, y: f.y + Math.min(1.3, f.tall * 0.6), z: f.z - Math.cos(b) * f.r, a: b, v: f.kindOf.boss ? 11 : 13, left: a.reach + 5, foe: f, attack: a, model: effects.flying.make(a.more.el === 'force' ? 'stone' : 'orb', a.more.el ?? 'force', f.kindOf.boss ? 1.6 : 1.1), el: a.more.el ?? 'force' }); } }
       if (a.move === 'ring') { a.ring = 0; w.sound('boom', f, { pitch: 0.7 }); effects.slam(f, 3.5); }
-      if (a.move === 'call' && f.mine) { f.called = (f.called ?? 0) + 1; w.sound('growl', f, { gain: 2, pitch: 0.55 }); w.ask('claim', { list: Array.from({ length: a.more.n }, (_, i) => { const b = Math.random() * TAU; return { id: `${f.id}+${f.called}${i}`, kind: a.more.kind, level: Math.max(1, f.level - 1), state: JSON.stringify([round(f.x + Math.cos(b) * 4), round(f.y), round(f.z + Math.sin(b) * 4), 0, 0]) }; }) }); }
+      if (a.move === 'call' && f.mine) { f.called = (f.called ?? 0) + 1; f.cried = -9; cry(f, 1.6); w.ask('claim', { list: Array.from({ length: a.more.n }, (_, i) => { const b = Math.random() * TAU; return { id: `${f.id}+${f.called}${i}`, kind: a.more.kind, level: Math.max(1, f.level - 1), state: JSON.stringify([round(f.x + Math.cos(b) * 4), round(f.y), round(f.z + Math.sin(b) * 4), 0, 0]) }; }) }); }
     }
     if (a.ring !== undefined) { const was = a.ring; a.ring += dt * 8.5; if (Math.random() < dt * 60) for (let i = 0; i < 5; i++) { const b = Math.random() * TAU, p = { x: f.x + Math.cos(b) * a.ring, z: f.z + Math.sin(b) * a.ring }; p.y = zone.floor(p.x, p.z, f.y + 1) + 0.2; effects.trail(p, a.more.el ?? 'force', 3); effects.trail({ ...p, y: p.y + 0.3 }, a.more.el ?? 'force', 2); } const d = Math.hypot(me.x - f.x, me.z - f.z); if (!a.hit && d > was - 0.5 && d < a.ring + 0.3 && me.y - zone.height(me.x, me.z, me.y + 0.3) < 0.7 && a.ring < a.reach) a.hit = harm(f, a, { shove: 8, kind: 'ground' }); a.marks[0]?.end(); if (a.ring > a.reach) { f.attack = null; } }
     else if (a.t > a.wait + 0.45) f.attack = null;
@@ -200,7 +207,7 @@ export function createFoes(w) {
       s.model.position.set(s.x, s.y, s.z); s.model.rotation.y = s.a; effects.trail(s, s.el, 1.1); let over = s.left <= 0 || zone.solid(s.x, s.y, s.z, 0.12) || w.powers.stops(s.x, s.z, s.y);
       if (!over && Math.hypot(me.x - s.x, me.z - s.z) < 0.62 && s.y > me.y - 0.2 && s.y < me.y + 1.8 && me.dash <= 0) { s.attack.dmg && harm(s.foe, s.attack, { at: { x: s.x + Math.sin(s.a), z: s.z + Math.cos(s.a) }, kind: 'shot', shove: 3 }); over = true; }
       for (const p of pets.list) if (!over && Math.hypot(p.x - s.x, p.z - s.z) < 0.7) { p.hp -= s.attack.dmg; over = true; }
-      if (over) { effects.hit(s, s.el, 0.8); effects.flying.drop(s.model); darts.splice(i, 1); }
+      if (over) { w.sound(hitSound(s.el), s, { gain: 0.45 }); effects.hit(s, s.el, 0.8); effects.flying.drop(s.model); darts.splice(i, 1); }
     }
   }
 
@@ -209,14 +216,14 @@ export function createFoes(w) {
     list: [],
     call(m, dmg) {
       const me = w.me, [, , , speed, more] = PETS[m.pet], look = petLook(m.pet, me.hero.look), n = m.n ?? 1; for (const p of pets.list) if (p.from === m.id) p.left = 0;
-      for (let i = 0; i < n; i++) { const a = me.yaw + (i / n) * TAU, p = Object.assign(still(), { pet: true, sort: m.pet, from: m.id, look, speed0: speed, x: me.x + Math.sin(a) * 1.6, y: me.y, z: me.z + Math.cos(a) * 1.6, yaw: me.yaw, r: 0.4, left: m.time, dmg: dmg * (1 + me.stat('petmight')), most: (60 + me.stat('hp') * 0.4) * (m.big ? 2.5 : 1) * (1 + me.stat('pethp')), still: m.still || more?.bait, bait: more?.bait, el: m.el, far: m.far ?? (look.weapon >= 2 && !m.big ? 11 : 0), wait: 0.4 + i * 0.15, weapon: look.weapon, big: m.big, slot: i }); p.hp = p.most; pets.list.push(p); figure(p); }
+      for (let i = 0; i < n; i++) { const a = me.yaw + (i / n) * TAU, p = Object.assign(still(), { pet: true, sort: m.pet, from: m.id, look, speed0: speed, x: me.x + Math.sin(a) * 1.6, y: me.y, z: me.z + Math.cos(a) * 1.6, yaw: me.yaw, r: 0.4, left: m.time, dmg: dmg * (1 + me.stat('petmight')), most: (60 + me.stat('hp') * 0.4) * (m.big ? 2.5 : 1) * (1 + me.stat('pethp')), still: m.still || more?.bait, bait: more?.bait, el: m.el, far: m.far ?? (look.weapon >= 2 && !m.big ? 11 : 0), wait: 0.4 + i * 0.15, weapon: look.weapon, big: m.big, slot: i }); p.hp = p.most; pets.list.push(p); figure(p); effects.lift(p, m.el); effects.puff({ x: p.x, y: p.y + 0.4, z: p.z }, 8, 1.8, 0.3); }
     },
     update(dt) {
       const me = w.me;
       for (const p of pets.list) {
         p.left -= dt; p.wait -= dt; p.freeze = 0; if (p.attackTime >= 0) { p.attackTime += dt; if (p.attackTime > 0.8) p.attackTime = -1; }
         const aim = w.aim(), t = !p.dmg ? null : aim && Math.hypot(aim.x - p.x, aim.z - p.z) < 18 ? aim : closest(p.x, p.z, p.far || 13), reach = p.far || 1.5 * (p.big ? 1.7 : 1); let go = null;
-        if (t) { const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d > reach) go = t; else if (p.wait <= 0) { p.wait = p.far ? 0.75 : p.big ? 1.5 : 1; p.attackTime = 0; p.combo = (p.combo + 1) % 2; p.stats = { downTime: 1, windup: 0.2, active: 0.15, recover: 0.3 }; if (p.far) { effects.arc({ x: p.x, y: p.y + 0.7, z: p.z }, { x: t.x, y: t.y + t.tall * 0.5, z: t.z }, p.el ?? 'gold'); w.sound('sling', p, { gain: 0.6 }); } else if (p.big) effects.slam(t, 2.2); w.powers.strike(t, p.dmg, 'pet', { fx: me.base.petfx, el: p.el ?? 'steel', from: p }); if (p.big) for (const o of near(t.x, t.z, 2.4)) if (o !== t) w.powers.strike(o, p.dmg * 0.6, 'pet', { el: 'steel', from: p }); } p.yaw = wrap(p.yaw + wrap(Math.atan2(p.x - t.x, p.z - t.z) - p.yaw) * (1 - Math.exp(-10 * dt))); }
+        if (t) { const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r; if (d > reach) go = t; else if (p.wait <= 0) { p.wait = p.far ? 0.75 : p.big ? 1.5 : 1; p.attackTime = 0; p.combo = (p.combo + 1) % 2; p.stats = { downTime: 1, windup: 0.2, active: 0.15, recover: 0.3 }; if (p.far) { effects.arc({ x: p.x, y: p.y + 0.7, z: p.z }, { x: t.x, y: t.y + t.tall * 0.5, z: t.z }, p.el ?? 'gold'); w.sound(p.weapon === 3 || !p.weapon ? voiceOf(p.el) : 'sling', p, { gain: 0.4 }); } else if (p.big) { effects.slam(t, 2.2); w.sound('slam', t, { gain: 0.5 }); } else w.sound(...((s) => [s[0], p, { pitch: s[1] ?? 1, gain: 0.45 }])(swingOfArm(p.weapon ?? 4))); w.powers.strike(t, p.dmg, 'pet', { fx: me.base.petfx, el: p.el ?? 'steel', from: p }); if (p.big) for (const o of near(t.x, t.z, 2.4)) if (o !== t) w.powers.strike(o, p.dmg * 0.6, 'pet', { el: 'steel', from: p }); } p.yaw = wrap(p.yaw + wrap(Math.atan2(p.x - t.x, p.z - t.z) - p.yaw) * (1 - Math.exp(-10 * dt))); }
         else { const a = me.yaw + Math.PI * 0.75 + p.slot * 0.7, x = me.x - Math.sin(a) * 2, z = me.z - Math.cos(a) * 2; if (Math.hypot(x - p.x, z - p.z) > 1.4) go = { x, z }; }
         if (p.still) go = null; if (Math.hypot(me.x - p.x, me.z - p.z) > 26 && !p.still) { p.x = me.x + 1; p.z = me.z + 1; p.y = me.y; }
         if (go) { const dx = go.x - p.x, dz = go.z - p.z, l = Math.hypot(dx, dz) || 1; p.speed = damp(p.speed, p.speed0, 8, dt); p.x += (dx / l) * p.speed * dt; p.z += (dz / l) * p.speed * dt; if (!t) p.yaw = wrap(p.yaw + wrap(Math.atan2(-dx, -dz) - p.yaw) * (1 - Math.exp(-10 * dt))); for (const o of pets.list) if (o !== p) { const ox = p.x - o.x, oz = p.z - o.z, d = Math.hypot(ox, oz) || 0.1; if (d < 0.9) { p.x += (ox / d) * dt * 2; p.z += (oz / d) * dt * 2; } } zone.push(p, 0.38, 1.4); } else p.speed = damp(p.speed, 0, 10, dt);

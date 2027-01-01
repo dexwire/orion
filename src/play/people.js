@@ -1,5 +1,7 @@
 // Everyone who is neither the hero nor a foe: the heroes of other players, and the folk of towns and villages.
+import { ACT_NAMES, swingOfArm } from '../art/manner.js';
 import { SADDLE, createMount } from '../art/mount.js';
+import { ARMS } from '../rules/arms.js';
 import { growthOf } from '../rules/hero.js';
 import { formLook, petLook } from '../rules/moves.js';
 import { MASTERS } from '../rules/quests.js';
@@ -12,7 +14,7 @@ const round = (v) => Math.round(v * 100) / 100;
 /** What a hero has turned into, for a while: a row like those of helpers. */
 const changed = (me, ping) => { const f = me.buffs.find((b) => b.form)?.form, g = me.buffs.find((b) => b.grow)?.grow ?? 1, m = me.buffs.find((b) => b.mount)?.mount ?? 0; return f || g !== 1 || m || ping ? [['@', f ? [f.kind, f.size, f.skin] : 0, g, m, ping ?? 0]] : []; };
 /** How a hero is told to others, a few times a second. */
-export const packState = (me, pets, blows, ping) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0) | (me.sneak ? 1024 : 0), blows, me.combo, ...changed(me, ping), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
+export const packState = (me, pets, blows, ping) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | ((ACT_NAMES.indexOf(me.act) + 1) << 11) | (me.held ? 512 : 0) | (me.sneak ? 1024 : 0), blows, me.combo, ...changed(me, ping), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
 
 /** The heroes of friends in this place. rows: what the server says of them. */
 export function createOthers(scene, w) {
@@ -27,13 +29,13 @@ export function createOthers(scene, w) {
       const now = s?.find((q) => q?.[0] === '@'), { level, bulk, ...base } = JSON.parse(r.look), look = now?.[1] ? JSON.stringify(formLook(base, { kind: now[1][0], size: now[1][1], skin: now[1][2] ?? undefined })) : JSON.stringify(formLook(base, null)); o.grow = (now?.[2] ?? 1) * (now?.[1] && now[1][1] !== undefined && now[1][1] !== null ? 1 : growthOf(r.most, bulk)); o.mount = now?.[3] ?? 0; if (s) o.ping = now?.[4] || null; o.own = base;
       o.level = level ?? 1; if (look !== o.lookText) { o.lookText = look; o.weapon = base.weapon ?? 0; dress(o); }
       if (!s) return; o.to = { x: s[0], y: s[1], z: s[2], yaw: s[3], speed: s[4] }; const b = s[5] ?? 1; o.bits = b; if (o.fresh) { Object.assign(o, o.to); o.fresh = false; } o.vx = -Math.sin(s[3]) * s[4]; o.vz = -Math.cos(s[3]) * s[4];
-      if (o.blows !== null && s[6] !== o.blows) { o.attackTime = 0; } o.blows = s[6]; o.combo = s[7] ?? 0; o.petRows = s.slice(8).filter((q) => q[0] !== '@');
+      if (o.blows !== null && s[6] !== o.blows) { o.attackTime = 0; if (!ARMS[o.weapon]?.far) { const [name, pitch = 1] = swingOfArm(o.weapon); w.sound(name, o, { pitch, gain: 0.7 }); } } o.blows = s[6]; o.combo = s[7] ?? 0; o.petRows = s.slice(8).filter((q) => q[0] !== '@');
     },
     gone(id) { const o = all.get(id); if (o) { all.delete(id); drop(o); } },
     update(dt, time) {
       for (const o of all.values()) {
         if (!o.to) continue; const d = Math.hypot(o.to.x - o.x, o.to.z - o.z), k = d > 8 ? 1 : 1 - Math.exp(-11 * dt), b = o.bits;
-        o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.sneak = !!(b & 1024); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? (b & 256 ? 'call' : 'throw') : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
+        o.x += (o.to.x - o.x) * k; o.y += (o.to.y - o.y) * k; o.z += (o.to.z - o.z) * k; o.yaw = wrap(o.yaw + wrap(o.to.yaw - o.yaw) * (1 - Math.exp(-12 * dt))); o.speed = damp(o.speed, o.to.speed, 10, dt); o.grounded = !!(b & 1); o.gliding = !!(b & 2); o.dash = b & 4 ? 0.2 : 0; o.dashKind = b & 32 ? 'hop' : 'dash'; o.blocking = !!(b & 8); o.sneak = !!(b & 1024); o.down = b & 16 ? 1.6 : Math.max(0, o.down - dt); o.act = b & 128 ? ACT_NAMES[(b >> 11) - 1] ?? 'cast' : null; o.actOut = b & 512 ? -1 : o.act ? Math.max(0, o.actOut) + dt : -1; o.actTime += dt; o.vy = o.grounded ? 0 : (o.to.y - o.y) * 5;
         if (o.attackTime >= 0 && (o.attackTime += dt) > 0.75) o.attackTime = -1;
         if (o.model) { o.model.root.visible = !(b & 64) || Math.sin(time * 9) > 0.4; const was = o.model.grown ?? 1, size = was + ((o.grow ?? 1) - was) * Math.min(1, dt * 5); if (Math.abs(size - was) > 1e-4) { o.model.root.scale.multiplyScalar(size / was); o.model.grown = size; o.tall = o.model.tall * size; } const horse = o.hp > 0 && !o.gliding ? o.mount || null : null; if (o.horse && o.horse.color !== horse) { scene.remove(o.horse.root); o.horse.dispose(); o.horse = null; } if (horse && !o.horse) { o.horse = Object.assign(createMount(horse), { color: horse }); scene.add(o.horse.root); }
           let up = 0; if (o.horse) { const size = o.model.grown ?? 1; up = (o.horse.pose(o.speed, dt, o.grounded) + SADDLE) * size; o.horse.root.scale.setScalar(size); o.horse.root.position.set(o.x, o.y, o.z); o.horse.root.rotation.y = o.yaw; o.hooves = o.horse.hooves; } o.model.pose(up ? Object.assign(Object.create(o), { speed: 0, grounded: true, riding: true }) : o, dt, time); o.model.root.position.set(o.x, o.y + up, o.z); o.model.root.rotation.y = o.yaw; }

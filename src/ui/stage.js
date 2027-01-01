@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createPost } from '../art/post.js';
 import { createCharacter, loadLook, plainLook } from '../art/character.js';
+import { foeAct } from '../art/manner.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { foeById, lookOf } from '../rules/foes.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
@@ -51,7 +52,7 @@ export function createStage(renderer) {
       foe = k; move = null; turn = Math.PI + 0.35; f = { ...blank(), kind: k.rock ? 'rock' : 'foe', type: id, kindOf: k, weapon, boss: k.boss }; if (k.boss && k.rock) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; put(next, k.scale ?? 1); tall = heightOf(); veil(hidden);
     },
     /** Shows one of its attacks. */
-    act([name, , before], id) { if (!foe || dark || f.type !== id) return; move = { name, wait: before, t: 0 }; Object.assign(f, { attackTime: -1, act: null, actTime: 0, actOut: -1, stats: { downTime: 1.6, windup: before, active: 0.18, recover: 0.4 }, combo: ['slam', 'leap', 'ring'].includes(name) ? 2 : f.combo === 0 ? 1 : 0 }); if (name === 'shoot') f.act = 'throw'; else if (['pool', 'call', 'ring', 'cone', 'line', 'boon', 'mend'].includes(name)) f.act = 'call'; if (!f.act || foe.rock) f.attackTime = 0; if (f.figure) Object.assign(f.figure, { move: name === 'ring' || name === 'leap' ? 'ring' : 'slam', left: before + 0.25, total: before }); },
+    act([name, , before, , , more], id) { if (!foe || dark || f.type !== id) return; move = { name, wait: before, t: 0 }; Object.assign(f, { attackTime: -1, act: null, actTime: 0, actOut: -1, stats: { downTime: 1.6, windup: before, active: 0.18, recover: 0.4 }, combo: ['slam', 'leap', 'ring'].includes(name) ? 2 : f.combo === 0 ? 1 : 0 }); f.act = foeAct(name, more, f.weapon); if (!f.act || foe.rock) f.attackTime = 0; if (f.figure) Object.assign(f.figure, { move: name === 'ring' || name === 'leap' ? 'ring' : 'slam', left: before + 0.25, total: before }); },
     land(name) { if (!LANDS[name]) name = 'meadow'; if (name === land && around.has(name === 'forest' ? 'meadow' : name)) return; land = name; const key = name === 'forest' ? 'meadow' : name; if (!around.has(key)) { const g = wild(LANDS[key][1], key); around.set(key, g); scene.add(g); } for (const [k, g] of around) g.visible = k === key; ground.material.color.set(LANDS[name][0]); },
     turn(by) { turn += by; }, get on() { return on; },
     start(x, y) { stage.fit(x, y); if (on) return; on = true; last = performance.now(); requestAnimationFrame(tick); }, stop() { on = false; }, hide() { if (figure) { scene.remove(figure.root); veil(false); figure.dispose?.(); } figure = null; shown = ''; foe = move = null; },
