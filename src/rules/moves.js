@@ -17,7 +17,9 @@
 // lock: true lets you keep a target in sight.
 import { ABILITIES, PATHS } from './traits.js';
 import { BODY } from './paths/body.js';
+import { CRAFT } from './paths/craft.js';
 import { MAGIC } from './paths/magic.js';
+import { MIND } from './paths/mind.js';
 import { WEAPONS } from './paths/weapons.js';
 
 export const ELEMENTS = {
@@ -34,7 +36,7 @@ export const STATS = {
   shots: ['more shot with every attack', 0, 1], pierce: ['more foe that every shot goes through', 0, 1], leech: ['health whenever a sword or hammer hits'], killheal: ['health when a foe falls'], hurtheal: ['health back after every hit you take'], thorns: ['damage to whoever hits you up close'],
   petmight: ['damage by your helpers', 1], pethp: ['longer lives for your helpers', 1], healing: ['stronger healing', 1], potion: ['stronger potions', 1], potions: ['more potions in your belt', 0, 1], gold: ['gold found', 1], airjump: ['more jump in the air', 0, 1], thrift: ['mana back after every spell'],
   eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
-  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['chance that foes drop something', 1], haggle: ['better prices in shops', 1],
+  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], haggle: ['better prices in shops', 1],
 };
 export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home'];
 
@@ -329,7 +331,7 @@ const DATA = {
 
 /** What each ability does, by its id. Ones that are missing do not work yet. */
 export const MOVES = new Map();
-for (const [id, list] of Object.entries({ ...DATA, ...BODY, ...MAGIC, ...WEAPONS })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
+for (const [id, list] of Object.entries({ ...DATA, ...BODY, ...CRAFT, ...MAGIC, ...MIND, ...WEAPONS })) PATHS.get(id).abilities.forEach((a, i) => MOVES.set(a.id, { ...list[i], id: a.id, name: a.name }));
 export const works = (id) => MOVES.has(id);
 
 const pct = (v) => `${Math.round(Math.abs(v) * 100)}%`, num = (v) => String(Math.round(v * 10) / 10), secs = (v) => `${num(v)} second${v === 1 ? '' : 's'}`;
@@ -357,6 +359,7 @@ export const PETS = {
   tree: ['A walking tree', 'walking trees', { kind: 'mushroom', weapon: 1, size: 4, skin: '#6a4a2c', hairColor: '#3f8a3a', cloth: '#4a6a2a' }, 4.6], sprout: ['A walking sapling', 'walking trees', { kind: 'mushroom', weapon: 0, size: 2, skin: '#7a5a34', hairColor: '#5aa83c', cloth: '#4a6a2a' }, 6], ghost: ['An old warrior', 'old warriors', { kind: 'human', weapon: 0, size: 2, skin: '#a8c8f0', cloth: '#6a8ad0', hair: 'long', hairColor: '#e8f0ff', beard: 'long' }, 6.4],
   raised: ['A raised warrior', 'raised warriors', { kind: 'human', weapon: 0, size: 2, skin: '#9ab8b0', eye: '#7affd8', cloth: '#2f3a44', hair: 'none' }, 5.4], shade: ['Your shadow', 'shadows', { kind: 'human', weapon: 0, size: 2, skin: '#1e1628', cloth: '#2a1a3a', hairColor: '#120c1a' }, 7, { mine: true }], image: ['An image of you', 'images of you', { kind: 'human', weapon: 0, size: 2 }, 0, { mine: true, bait: true }],
   beast: ['A huge beast', 'huge beasts', { kind: 'bull', weapon: 1, size: 4, skin: '#5a4ab0', cloth: '#3a2a7a' }, 6], ancient: ['Something ancient', 'ancient things', { kind: 'dragonkin', weapon: 1, size: 4, skin: '#4a2a7a', cloth: '#2a1a4a', wings: 'bat' }, 5.6], deep: ['Something from the deep', 'things from the deep', { kind: 'frog', weapon: 1, size: 4, skin: '#2f6a9a', cloth: '#1f3a5a' }, 5], owl: ['A small companion', 'small companions', { kind: 'owl', weapon: 3, size: 0, cloth: '#7a4ab0' }, 7.5], nightmare: ['A nightmare', 'nightmares', { kind: 'devilkin', weapon: 0, size: 3, skin: '#3a2050', cloth: '#1a1024' }, 6.6], soldier: ['A soldier of light', 'soldiers that are not there', { kind: 'human', weapon: 0, size: 2, skin: '#d0b0ff', cloth: '#a06af0', hair: 'none' }, 6],
+  hand: ['A hired hand', 'hired hands', { kind: 'orc', weapon: 1, size: 3, cloth: '#6a4630' }, 5.8], fan: ['A fan of yours', 'fans', { kind: 'goblin', weapon: 0, size: 1, cloth: '#e8b83c', hat: 'flowers' }, 7], critter: ['A painted cat', 'painted cats', { kind: 'cat', weapon: 0, size: 1, skin: '#ff7ac8', cloth: '#3fd0e0' }, 7.4], daub: ['A painted monster', 'painted monsters', { kind: 'troll', weapon: 1, size: 4, skin: '#3fc8e0', cloth: '#ff5ca8', hairColor: '#ffe03c', hair: 'long' }, 5.2],
 };
 /** What somebody looks like who has turned into something else. */
 export const formLook = (look, form) => (form ? { kind: form.kind, size: form.size ?? look.size, skin: form.skin, cloth: look.cloth, weapon: look.weapon, wings: look.wings, wingColor: look.wingColor } : look);

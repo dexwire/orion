@@ -5,8 +5,8 @@ import { canLearn } from '../rules/hero.js';
 import { stick } from '../play/input.js';
 import { iconPath, moveLines } from './icons.js';
 
-const TAU = Math.PI * 2, RING = [0, 700, 1420, 2250, 3150], FAR = 4150, CLOSE = { root: 0.15, body: 0.17, disc: 0.22, group: 0.34, path: 0.55, ability: 0.95 }, WIDE = 600, THIN = 0.3;
-const SIZE = { root: 250, body: 200, disc: 140, group: 105, path: 84, ability: 31 };
+const TAU = Math.PI * 2, RING = [0, 1250, 2550, 4000, 5560], FAR = 6500, CLOSE = { root: 0.1, body: 0.12, disc: 0.16, group: 0.3, path: 0.55, ability: 0.95 }, WIDE = 600, THIN = 0.3;
+const SIZE = { root: 380, body: 310, disc: 220, group: 155, path: 100, ability: 31 };
 
 /** Where everything stands: the paths share the circle evenly, and what leads to them is in the middle of what it opens. */
 function layout() {
@@ -37,7 +37,7 @@ export function createWeb({ input, onPick, onUse }) {
   let nodes = null, byId = null, hero = null, pick = null, over = null, found = null, dirty = true, w = 0, h = 0, dpr = 1, time = 0; const cam = { x: 0, y: 0, z: 0.13 }, to = { x: 0, y: 0, z: 0.13 }, shown = new Map(), flash = new Map(), colors = new Map(), fingers = new Map(); let pinch = 0, moved = 0, steered = false;
   const g = el.getContext('2d'), ready = () => { if (!nodes) { nodes = layout(); byId = new Map(nodes.map((n) => [n.id, n])); for (const n of nodes) n.lines = wrap(n.name); } };
   const tint = (hue) => { let c = colors.get(hue); if (!c) colors.set(hue, (c = { fill: `oklch(0.76 0.15 ${hue})`, ink: `oklch(0.88 0.09 ${hue})`, soft: `oklch(0.42 0.07 ${hue})`, dark: `oklch(0.29 0.035 ${hue})`, line: `oklch(0.52 0.08 ${hue})` })); return c; };
-  const state = (n) => (hero.owned.includes(n.id) ? 3 : n.open && canLearn(hero, n.ref) ? 2 : n.open ? 1 : 0), most = (x, y) => { const d = Math.hypot(x, y), at = [[0, 0.24], [700, 0.26], [1420, 0.36], [2250, 0.58], [2900, 1.1], [3200, 1.6]]; for (let i = 1; i < at.length; i++) if (d < at[i][0]) { const k = (d - at[i - 1][0]) / (at[i][0] - at[i - 1][0]); return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k; } return 1.6; };
+  const state = (n) => (hero.owned.includes(n.id) ? 3 : n.open && canLearn(hero, n.ref) ? 2 : n.open ? 1 : 0), most = (x, y) => { const d = Math.hypot(x, y), at = [[0, 0.17], [1250, 0.2], [2550, 0.28], [4000, 0.5], [5200, 1.1], [5600, 1.6]]; for (let i = 1; i < at.length; i++) if (d < at[i][0]) { const k = (d - at[i - 1][0]) / (at[i][0] - at[i - 1][0]); return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * k; } return 1.6; };
   /** Never so close, or so far out, that there is nothing to see. */
   const keep = () => { const l = Math.hypot(to.x, to.y); if (l > FAR) { to.x *= FAR / l; to.y *= FAR / l; } to.z = Math.max(fit(), Math.min(most(to.x, to.y), to.z)); dirty = true; };
   const lit = (n) => (n.kind === 'ability' ? shown.get(n.id) === 3 : n.lit);
@@ -45,7 +45,7 @@ export function createWeb({ input, onPick, onUse }) {
     el, get pick() { return pick; },
     /** The hero whose tree it is. */
     of(who) { ready(); hero = who; for (const n of nodes) if (n.kind === 'ability') { const s = state(n), was = shown.get(n.id); if (was !== undefined && was < 3 && s === 3) flash.set(n, 1); shown.set(n.id, s); } for (const n of nodes) n.lit = false; for (const n of nodes) if (n.kind === 'ability' && shown.get(n.id) === 3) for (let u = n.up; u; u = u.up) u.lit = true; dirty = true; },
-    look(id, fly = true, quiet = false) { ready(); const n = byId.get(id); if (!n) return; pick = n; dirty = true; if (fly) { Object.assign(to, { x: n.x, y: n.y, z: Math.max(CLOSE[n.kind] * scale(), n.kind === 'ability' ? Math.min(to.z, 1.3) : 0) * (n.kind === 'ability' && n.in.small < 1 ? 1.35 : 1) }); if (n.kind !== 'ability' && n.kind !== 'root') { const out = { body: 520, disc: 560, group: 520, path: 480 }[n.kind]; to.x += Math.cos(n.a) * out; to.y += Math.sin(n.a) * out; } keep(); } if (!quiet) onPick(n); },
+    look(id, fly = true, quiet = false) { ready(); const n = byId.get(id); if (!n) return; pick = n; dirty = true; if (fly) { Object.assign(to, { x: n.x, y: n.y, z: Math.max(CLOSE[n.kind] * scale(), n.kind === 'ability' ? Math.min(to.z, 1.3) : 0) * (n.kind === 'ability' && n.in.small < 1 ? 1.35 : 1) }); if (n.kind !== 'ability' && n.kind !== 'root') { const out = { body: 900, disc: 950, group: 800, path: 480 }[n.kind]; to.x += Math.cos(n.a) * out; to.y += Math.sin(n.a) * out; } keep(); } if (!quiet) onPick(n); },
     /** Everything at once, or back to it. */
     whole() { Object.assign(to, { x: 0, y: 0, z: fit() }); dirty = true; }, get far() { return to.z > fit() * 1.25; },
     zoom(by) { to.z *= by; keep(); }, snap() { Object.assign(cam, to); },
@@ -65,10 +65,10 @@ export function createWeb({ input, onPick, onUse }) {
       time += dt; for (const [n, t] of flash) { dirty = true; if (t - dt * 1.2 <= 0) flash.delete(n); else flash.set(n, t - dt * 1.2); } if (dirty) { dirty = false; draw(); }
     },
   };
-  const fit = () => Math.min(w || 700, h || 500) / 8300, scale = () => Math.max(0.55, Math.min(1.1, Math.min(w || 700, h || 500) / 560));
+  const fit = () => Math.min(w || 700, h || 500) / 13000, scale = () => Math.max(0.55, Math.min(1.1, Math.min(w || 700, h || 500) / 560));
   function nearest(x, y, reach) { let best = null, much = reach / cam.z; for (const n of nodes) { const d = Math.hypot(n.x - x, n.y - y) - n.r; if (d < much) { much = d; best = n; } } return best; }
   const world = (e) => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left - w / 2) / cam.z + cam.x, (e.clientY - r.top - h / 2) / cam.z + cam.y]; };
-  const taken = [], LOOK = { root: 0, body: 0, disc: 0, group: 0.085, path: 0.13, ability: 0.5 };
+  const taken = [], LOOK = { root: 0, body: 0, disc: 0, group: 0.058, path: 0.095, ability: 0.5 };
   function draw() {
     const z = cam.z, X = w / 2 - cam.x * z, Y = h / 2 - cam.y * z, inside = (n, more = 60) => { const x = n.x * z + X, y = n.y * z + Y, r = n.r * z + more; return x > -r && y > -r && x < w + r && y < h + r; }; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = 'round';
     const pale = (n) => found && !found.all.has(n);
@@ -76,7 +76,7 @@ export function createWeb({ input, onPick, onUse }) {
     for (const pass of [0, 1]) for (const n of nodes) {
       if (!n.up || +!!(lit(n) && (n.up.kind !== 'ability' || lit(n.up))) !== pass || (!inside(n, 400) && !inside(n.up, 400))) continue; const u = n.up, c = tint(n.hue), x0 = u.x * z + X, y0 = u.y * z + Y, x1 = n.x * z + X, y1 = n.y * z + Y; g.beginPath(); g.moveTo(x0, y0);
       if (n.far) continue; if (n.kind === 'ability') g.lineTo(x1, y1); else { const m = (Math.hypot(u.x, u.y) + Math.hypot(n.x, n.y)) / 2, a = u.kind === 'root' ? n.a : u.a; g.bezierCurveTo(Math.cos(a) * m * z + X, Math.sin(a) * m * z + Y, Math.cos(n.a) * m * z + X, Math.sin(n.a) * m * z + Y, x1, y1); }
-      g.strokeStyle = pass ? c.fill : n.open ? c.line : '#2f3d36'; g.globalAlpha = found ? 0.25 : 1; g.lineWidth = Math.max(pass ? 1.6 : 0.7, Math.min(7, { body: 26, disc: 18, group: 13, path: 9, ability: 5 }[n.kind] * z * (pass ? 1.5 : 1))); g.stroke();
+      g.strokeStyle = pass ? c.fill : n.open ? c.line : '#2f3d36'; g.globalAlpha = found ? 0.25 : 1; g.lineWidth = Math.max(pass ? 1.6 : 0.7, Math.min(7, { body: 40, disc: 28, group: 20, path: 12, ability: 5 }[n.kind] * z * (pass ? 1.5 : 1))); g.stroke();
     }
     for (const n of nodes) if (n.far && inside(n)) { const u = n.up, k = lit(n); g.beginPath(); g.setLineDash([3, 7]); g.moveTo(u.x * z + X, u.y * z + Y); g.globalAlpha = found ? 0.15 : 0.45; g.strokeStyle = k ? tint(n.hue).fill : '#3c4d44'; g.lineWidth = 1.5; if (z > 0.4) { const a0 = n.a, b = n.in.small < 1 ? 0.3 : 1, q = [RING[4] + 660 * (b < 1 ? 0.62 : 1), RING[4] + 780 * (b < 1 ? 0.62 : 1)]; g.beginPath(); g.moveTo(Math.cos(a0) * q[0] * z + X, Math.sin(a0) * q[0] * z + Y); g.lineTo(n.x * z + X, n.y * z + Y); g.stroke(); } g.setLineDash([]); g.globalAlpha = 1; }
     for (const n of nodes) if (inside(n)) dot(n, n.x * z + X, n.y * z + Y, z, pale(n)); g.globalAlpha = 1;
