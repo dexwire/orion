@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DASH, HOP, NOVA, SPIN, ROLL, swingOf } from './shape.js';
 import { DRESSED, SKIN } from './sculpt.js';
 import { itemById } from './cosmetics.js';
+import { amplitude, armAt, bobAt, cadence, legAt, runShare } from './gait.js';
 import { KEYS } from './poses.js';
 import { WRIST, createBands, createDome, createLightning, createRibbon, createStreak } from './gear.js';
 
@@ -46,7 +47,7 @@ function createReach(bones, names, clay, bendAtRest) {
   const q = new THREE.Quaternion(), inverse = new THREE.Quaternion();
   const offset2 = second.position.clone(), offset3 = last.position.clone();
   return {
-    length: l1 + l2,
+    length: l1 + l2, l1, l2,
     /** from: the shoulder or hip. parent: how the bone above is turned. bend: where the elbow or knee goes. end: gets the turn of the lower bone. */
     solve(from, target, parent, bend, end) {
       d.copy(target).sub(from);
@@ -95,7 +96,7 @@ const LOOSE = [
   [['hat1', 'hat2', 'hat3'], { pull: (m, i, t) => ({ x: -clamp(m.ahead * 0.035, -0.1, 0.25) - m.bob * 0.1, z: clamp(m.up * 0.05, -0.4, 0.4) + m.turn * 0.07 - m.swing * 0.04 + Math.sin(t * 1.4 - i) * 0.03 }), stiff: 80, damp: 5 }],
 ];
 
-const BLINK_TIME = 0.11;
+const BLINK_TIME = 0.11, UP = new THREE.Vector3(0, 1, 0);
 
 export function createRig(index, color, model) {
   const { clay, geometry, rigid, size } = model;
@@ -190,7 +191,6 @@ export function createRig(index, color, model) {
   const arms = ['R', 'L'].map((s) => createReach(bones, [`arm${s}`, `fore${s}`, `hand${s}`], clay, new THREE.Vector3(0, -0.2, 1)));
   const legs = ['R', 'L'].map((s) => createReach(bones, [`leg${s}`, `shin${s}`, `foot${s}`], clay, new THREE.Vector3(0, 0, -1)));
   const loose = LOOSE.filter(([names]) => names.every((name) => bones[name])).map(([names, options]) => createLoose(bones, names, options));
-  const legLength = clay.bones.legR.at[1] - clay.bones.footR.at[1];
 
   const poses = {};
   for (const [name, pose] of Object.entries(model.poses)) {
@@ -220,12 +220,15 @@ export function createRig(index, color, model) {
   const shoulders = [local('armR'), local('armL')], hipJoints = [local('legR'), local('legL')];
   const ankles = [clay.bones.footR.at, clay.bones.footL.at];
 
-  let walk = 0, gait = 0, stride = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
+  // Arms and legs that swing: see gait.js
+  const TURN = Math.PI * 2, moves = { ahead: 0, down: 0, toe: 0, load: 0, arm: 0, elbow: 0 }, upperArm = V(), lowerArm = V(), elbows = V(), legSize = legs[0].length;
+  const splay = ['x', 'lx'].map((k, i) => clamp((Math.abs(poses.idle[N[k]]) - Math.abs(clay.bones[i ? 'armL' : 'armR'].at[0])) / arms[i].length, 0.06, 0.34));
+  let walk = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, dash = 0, charge = 0;
   let talk = 0, low = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
   let last = null; // { x, y, z, yaw } in the frame before
-  const motion = { ahead: 0, up: 0, turn: 0, swing: 0, bob: 0, walk: 0, stride: 0, sad: 0 };
+  const motion = { ahead: 0, aside: 0, up: 0, turn: 0, swing: 0, bob: 0, walk: 0, stride: 0, sad: 0 };
 
   /** Moves the springs. strength: how tightly they follow. bounce: 1 stops dead, lower overshoots. */
   function spring(dt, strength, bounce) {
@@ -237,6 +240,16 @@ export function createRig(index, color, model) {
         at[i] += speed[i] * h;
       }
     }
+  }
+
+  /** Lets an arm swing from the shoulder, which is at from. to: where the hand would be without it. Sets elbows, where the elbow goes. */
+  function swingArm(i, to, share, phase, run, reach, sway) {
+    elbows.copy(i ? bend.armL : bend.armR); if (share < 0.01) return;
+    const busy = i === 0 && holds, k = i ? -1 : 1, { l1, l2 } = arms[i]; armAt(moves, phase, run, (busy ? 0.55 : 1) * mix(0.75, 1, reach));
+    const a = moves.arm - (busy ? 0.1 : 0), e = a + moves.elbow * (busy ? mix(1, 0.6, run) : 1), out = splay[i], inward = mix(0.0, 0.3, run) * (busy ? 0 : 1);
+    upperArm.set(k * out, -Math.cos(a), -Math.sin(a)).normalize(); lowerArm.set(k * (out * 0.5 - inward), -Math.cos(e), -Math.sin(e)).normalize();
+    upperArm.applyAxisAngle(UP, sway * 0.5); lowerArm.applyAxisAngle(UP, sway * 0.5);
+    grip.copy(from).addScaledVector(upperArm, l1).addScaledVector(lowerArm, l2); to.lerp(grip, share); elbows.normalize().lerp(upperArm.sub(lowerArm).normalize(), share);
   }
 
   return {
@@ -300,6 +313,8 @@ export function createRig(index, color, model) {
       if (dt > 0 && !frozen) {
         const dx = f.x - last.x, dz = f.z - last.z;
         const ahead = Math.hypot(dx, dz) < 3 ? (-dx * Math.sin(f.yaw) - dz * Math.cos(f.yaw)) / dt : 0;
+        const aside = Math.hypot(dx, dz) < 3 ? (dx * Math.cos(f.yaw) - dz * Math.sin(f.yaw)) / dt : 0;
+        motion.aside = ease(motion.aside, clamp(aside, -12, 12), dt, 16);
         let turned = f.yaw - last.yaw;
         turned = Math.atan2(Math.sin(turned), Math.cos(turned)) / dt;
         motion.ahead = ease(motion.ahead, clamp(ahead, -8, 16), dt, 16);
@@ -308,14 +323,20 @@ export function createRig(index, color, model) {
         last = { x: f.x, y: f.y, z: f.z, yaw: f.yaw };
       }
       gait = ease(gait, f.speed, dt, 9); // the legs take a moment to follow
+      // Whoever moves aside or backwards steps that way.
+      const moving = Math.hypot(motion.ahead, motion.aside) > 0.6, backwards = f.speed < 0 || (moving && motion.ahead < -0.25 * Math.abs(motion.aside) - 0.2);
+      heading = ease(heading, moving ? clamp(Math.atan2(motion.aside * (backwards ? -1 : 1), Math.abs(motion.ahead)), -1.2, 1.2) : 0, dt, 9);
       const pace = clamp(Math.abs(gait) / 7, 0, 1);
       const shuffle = clamp(Math.abs(motion.turn) / 2.8, 0, 1) * (1 - pace) * 0.45; // small steps while turning on the spot
-      walk += (gait * (mix(1.5, 1.08, pace) / (size * legLength + 0.18)) + shuffle * 13) * dt; // longer steps, not quicker ones, when running
-      stride = ease(stride, f.grounded && f.dash === 0 ? Math.max(smooth(pace * 1.6), shuffle) : 0, dt, 10);
+      const quick = Math.abs(gait), run = runShare(quick / Math.max(1, (size * legSize) / 0.6) ** 0.5), reach = Math.max(amplitude(quick, size * legSize, run), 0);
+      walk += ((backwards ? -1 : 1) * cadence(quick, size * legSize) + shuffle * 1.7) * TURN * dt;
+      walk %= TURN * 2;
+      stride = ease(stride, f.grounded && f.dash === 0 ? Math.max(smooth(quick / 1.1), shuffle) : 0, dt, 10);
       guard = ease(guard, f.blocking ? 1 : 0, dt, 20);
       air = ease(air, f.grounded ? 0 : 1, dt, 14);
       const breathe = Math.sin(time * 2.2 + index * 1.7);
-      const step = Math.sin(walk);
+      const cycle = walk / TURN, swingLow = Math.cos(walk + 0.2), over = Math.sin(walk); // of the right leg: ahead and back, and when the body is over it
+      const step = swingLow * mix(0.6, 1, run) * reach;
 
       // ---- Which pose to go for
       const rolling = f.dash > 0 && f.dashKind === 'roll', hopping = f.dash > 0 && f.dashKind === 'hop', dashing = f.dash > 0 && f.dashKind === 'dash';
@@ -323,6 +344,8 @@ export function createRig(index, color, model) {
       goal.set(poses.idle);
       blend(poses.ready, onGuard);
       blend(poses.run, stride * (1 - onGuard * 0.45) * (f.speed < 0 ? 0.5 : 1));
+      for (const key of ['hp', 'cp', 'np']) goal[N[key]] *= mix(1, 0.3, stride * (1 - run) * (1 - onGuard)); // upright while walking
+      goal[N.dip] *= mix(1, 0.1, stride * (1 - onGuard)); // the legs say how low the body is
       if (!f.grounded) blend(poses.air, air);
       low = ease(low, f.sneak || f.bent ? 1 : 0, dt, 9); if (low > 0.01) { goal[N.dip] += (f.bent ? 0.2 : 0.13) * low; goal[N.cp] -= (f.bent ? 0.6 : 0.34) * low; goal[N.hp] -= 0.16 * low; goal[N.np] += 0.3 * low; goal[N.lz] -= 0.1 * low; }
       if (f.blocking && poses.block) blend(poses.block, 1);
@@ -403,7 +426,7 @@ export function createRig(index, color, model) {
       spring(dt, strength, bounce);
       const v = (key) => at[N[key]];
       motion.swing = speed[N.cy];
-      motion.bob = clamp(speed[N.dip] * 0.5 + Math.cos(walk * 2) * stride, -1.5, 1.5);
+      motion.bob = clamp(speed[N.dip] * 0.5 + Math.sin(walk * 2) * stride * mix(0.5, 1, run), -1.5, 1.5);
       motion.walk = walk * 0.5;
       motion.stride = stride;
       motion.sad = f.down > 0 || f.stun > 0 ? 1 : 0;
@@ -442,15 +465,15 @@ export function createRig(index, color, model) {
 
       // ---- Hips and chest
       const tuck = (flip > 0 && !wings ? 0.24 : 0) + curl * 0.2;
-      const bounceUp = (0.5 + 0.5 * Math.cos(walk * 2)) * mix(0.03, 0.075, pace) * stride - 0.03 * stride;
+      const bounceUp = bobAt(cycle, run) * legSize * stride * (shuffle > 0.1 ? 0.5 : 1);
       const hipsY = clay.bones.hips.at[1] - v('dip') + bounceUp;
       const lean = clamp(motion.turn * pace * 0.05, -0.2, 0.2);
-      hipsAt.set(v('sx') + step * 0.015 * stride, hipsY, clay.bones.hips.at[2] + v('sz'));
-      hipsTurn.setFromEuler(euler.set(v('hp') - curl * 0.7, v('hy') - step * 0.16 * stride, v('hr') + lean + step * 0.05 * stride));
+      hipsAt.set(v('sx') + over * mix(0.022, 0.01, run) * stride, hipsY, clay.bones.hips.at[2] + v('sz'));
+      hipsTurn.setFromEuler(euler.set(v('hp') - curl * 0.7, v('hy') + step * 0.15 * stride, v('hr') + lean + over * 0.045 * stride));
       bones.hips.position.copy(hipsAt);
       bones.hips.quaternion.copy(hipsTurn);
-      const sway = step * 0.3 * stride; // shoulders go against the hips
-      flat.setFromEuler(euler.set(v('cp') + breathe * 0.012 - curl * 0.8, v('cy') + sway + shiver * 2, v('cr') + lean * 0.6));
+      const sway = -step * 0.32 * stride; // shoulders go against the hips
+      flat.setFromEuler(euler.set(v('cp') + breathe * 0.012 - curl * 0.8, v('cy') + sway + shiver * 2, v('cr') + lean * 0.6 - over * 0.05 * stride));
       bones.chest.quaternion.copy(flat);
       bones.chest.scale.setScalar(1 + breathe * 0.008);
       chestAt.copy(chestOffset).applyQuaternion(hipsTurn).add(hipsAt);
@@ -460,17 +483,20 @@ export function createRig(index, color, model) {
       const calm = (1 - onGuard) * (1 - stride);
       bones.head.rotation.set(
         clamp(v('np') - (v('cp') + v('hp')) * 0.55 - (wings ? middle.rotation.x * 0.75 * fly : 0) - curl * 0.6, -0.8, 1),
-        clamp(v('ny') - sway * 0.8 + step * 0.13 * stride + clamp(motion.turn * 0.09, -0.3, 0.3) + Math.sin(time * 0.7 + index * 2) * Math.sin(time * 0.31) * 0.4 * calm, -1.1, 1.1),
+        clamp(v('ny') - sway - step * 0.15 * stride + clamp(motion.turn * 0.09, -0.3, 0.3) + Math.sin(time * 0.7 + index * 2) * Math.sin(time * 0.31) * 0.4 * calm, -1.1, 1.1),
         -(v('cr') + v('hr')) * 0.6 + Math.sin(time * 0.5 + index) * 0.06 * calm, 'YXZ');
 
       // ---- Hands and weapon
       const relaxed = attacking || whirling || f.blocking || f.dash > 0 ? 0 : 1;
       const cos = Math.cos(sway * relaxed), sin = Math.sin(sway * relaxed);
       const drop = hipsY - clay.bones.hips.at[1]; // the hands go up and down with the hips
-      hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8 + step * mix(0.08, 0.13, pace) * stride * relaxed);
+      hand.set(v('x') * cos + v('z') * sin + v('sx') * 0.7, v('y') + drop * 0.8 + breathe * 0.006, v('z') * cos - v('x') * sin + v('sz') * 0.8);
+      const loosely = stride * relaxed * (1 - onGuard * 0.55) * (1 - low * 0.4) * (1 - Math.max(talk, fly, air, f.riding || f.stun > 0 ? 1 : 0)) * (throwing || calling ? 0 : 1);
+      from.copy(shoulders[0]).applyQuaternion(chestTurn).add(chestAt);
+      swingArm(0, hand, loosely * (1 - clamp(v('two'), 0, 1)), cycle, run, reach, sway);
       if (curl) hand.lerp(grip.set(0.16, centre, -0.2), curl);
       // Neither end of the weapon goes into the ground.
-      let pitch = v('pitch') + step * 0.05 * stride * relaxed;
+      let pitch = v('pitch') - step * 0.07 * stride * relaxed;
       if (f.grounded && !curl) {
         const [front, back] = model.ends;
         hand.y += Math.max(0, 0.03 - (hand.y - Math.sin(pitch) * back));
@@ -482,7 +508,7 @@ export function createRig(index, color, model) {
       grip.copy(hand).sub(from);
       if (grip.length() > most) hand.copy(from).add(grip.setLength(most));
       weapon.rotation.set(pitch, v('yaw'), v('roll'));
-      arms[0].solve(from, hand, chestTurn, bend.armR, end);
+      arms[0].solve(from, hand, chestTurn, elbows, end);
       // The fist sits a little beyond the wrist.
       if (holds) hold(palms[0], end, 1); else grip.subVectors(hand, from).setLength(size * 0.05);
       weapon.position.copy(hand).add(grip);
@@ -495,12 +521,14 @@ export function createRig(index, color, model) {
         pouch.lerp(pouchGoal, 1 - Math.exp(-(pulling ? 24 : 70) * dt));
         bands.stretch(weapon, pouch);
       }
-      left.set(v('lx') * cos + v('lz') * sin + v('sx') * 0.7, v('ly') + drop * 0.8 - breathe * 0.006, v('lz') * cos - v('lx') * sin + v('sz') * 0.8 - step * mix(0.1, 0.19, pace) * stride * relaxed);
+      left.set(v('lx') * cos + v('lz') * sin + v('sx') * 0.7, v('ly') + drop * 0.8 - breathe * 0.006, v('lz') * cos - v('lx') * sin + v('sz') * 0.8);
+      from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
+      swingArm(1, left, loosely * (model.map && map.visible ? 0.3 : 1), cycle + 0.5, run, reach, sway);
       if (curl) left.lerp(grip.set(-0.16, centre, -0.2), curl);
       // The second hand slides onto the grip, behind the first.
       if (v('two') > 0.01) left.lerp(grip.set(0, 0, 0.17).applyEuler(weapon.rotation).add(hand), clamp(v('two'), 0, 1));
       from.copy(shoulders[1]).applyQuaternion(chestTurn).add(chestAt);
-      arms[1].solve(from, left, chestTurn, bend.armL, end); if (holds) hold(palms[1], end, clamp(v('two'), 0, 1));
+      arms[1].solve(from, left, chestTurn, elbows, end); if (holds) hold(palms[1], end, clamp(v('two'), 0, 1));
       if (map) {
         map.visible = fight === 0 && f.down === 0 && f.dash === 0;
         map.position.copy(left).add(grip.set(-0.09, -0.03, -0.07));
@@ -508,32 +536,26 @@ export function createRig(index, color, model) {
       }
 
       // ---- Feet: planted while standing, lifted and set down while moving
-      const wide = legLength * (0.7 + pace * 0.56) * (shuffle > 0.1 ? 0.45 : 1);
+      const small = shuffle > 0.1 ? 0.45 : reach, sole = legSize * 0.3, [sideways, onward] = [Math.sin(heading), Math.cos(heading)];
       legs.forEach((leg, i) => {
-        const s = i ? 'f' : 'r';
-        const phase = (((walk + (i ? Math.PI : 0)) / (Math.PI * 2)) % 1 + 1) % 1;
-        const ground = mix(0.5, 0.36, pace); // share of a step with the foot on the ground
-        const t = phase < ground ? phase / ground : (phase - ground) / (1 - ground);
-        const swinging = phase >= ground;
-        // It leaves the ground and comes down as fast as the ground goes by, so nothing jerks.
-        const flow = Math.min(1.5, (1 - ground) / ground), back = 1 - t, reach = swinging ? (1 + 2 * t) * back * back * 0.5 - t * t * (3 - 2 * t) * 0.5 + t * back * back * flow - t * t * back * flow : t - 0.5;
-        const lift = swinging ? Math.sin(Math.PI * t ** 0.85) ** 1.5 * legLength * (0.26 + pace * 0.3) : 0;
-        const [x, y, z] = ankles[i];
-        const run = stride;
-        foot.set(
-          x * (1 - run * 0.35) + v(`${s}x`),
-          y + v(`${s}y`) + lift * run + tuck + air * (1 - fly) * 0.03,
-          z + v(`${s}z`) + reach * wide * run - tuck * 0.5);
-        foot.x += v('sx') * 0.3 * (1 - run);
+        const s = i ? 'f' : 'r', [x, y, z] = ankles[i], k = Math.sign(x);
+        legAt(moves, cycle + (i ? 0.5 : 0), run, small, leg.l1 / leg.length);
+        from.copy(hipJoints[i]).applyQuaternion(hipsTurn).add(hipsAt);
+        // Where the swinging leg puts the foot, close to the middle line, and never into the ground. The heel comes up as it rolls over the toes.
+        const long = leg.length * 0.985, rise = y + Math.max(0, Math.sin(-moves.toe)) * sole * 0.8 + Math.max(0, Math.sin(moves.toe)) * sole * 0.25, hang = from.y - moves.down * long, ahead = moves.ahead * long;
+        const inAir = Math.max(hang, rise), stepY = mix(inAir, rise, moves.load);
+        foot.set(x + v(`${s}x`), y + v(`${s}y`), z + v(`${s}z`));
+        foot.lerp(grip.set(x * mix(0.62, 0.5, run) + ahead * sideways * 0.65, stepY, from.z * 0.5 + z * 0.5 - ahead * onward), stride);
+        foot.y += tuck + air * (1 - fly) * 0.03; foot.z -= tuck * 0.5;
+        foot.x += v('sx') * 0.3 * (1 - stride);
         // Feet follow the hips up when he leaves the ground.
         foot.y += Math.max(0, -v('dip')) * 0.75;
         if (f.riding) foot.set(Math.sign(x) * 0.34, 0.13, -0.1); // in the stirrups
-        from.copy(hipJoints[i]).applyQuaternion(hipsTurn).add(hipsAt);
         knees.copy(i ? bend.legL : bend.legR).applyQuaternion(hipsTurn);
         legs[i].solve(from, foot, hipsTurn, knees, end);
         // Toes point down while the foot is in the air behind, and up before it lands.
-        const toes = run * (swinging ? (t < 0.25 ? mix(-0.5, -0.95, smooth(t * 4)) : mix(-0.95, 0.25, smooth((t - 0.25) / 0.75))) : t < 0.35 ? mix(0.25, 0, smooth(t / 0.35)) : mix(0, -0.5, smooth((t - 0.35) / 0.65))) - Math.min(0.9, (v(`${s}y`) + tuck) * 2.6) - (v(`${s}z`) > 0.1 ? (v(`${s}z`) - 0.1) * 1.8 : 0) - air * 0.35;
-        flat.setFromEuler(euler.set(toes, v('hy') * 0.4 * (1 - run) + (i ? 0.12 : -0.12), 0));
+        const toes = stride * moves.toe - Math.min(0.9, (v(`${s}y`) + tuck) * 2.6) - (v(`${s}z`) > 0.1 ? (v(`${s}z`) - 0.1) * 1.8 : 0) - air * 0.35;
+        flat.setFromEuler(euler.set(toes, (v('hy') * 0.4 - k * 0.12) * (1 - stride) - k * 0.03 * stride, 0));
         bones[i ? 'footL' : 'footR'].quaternion.copy(end.invert()).multiply(flat);
       });
 

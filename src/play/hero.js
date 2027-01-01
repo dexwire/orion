@@ -130,7 +130,7 @@ export class Me {
     if (this.attackTime >= 0) { const s = c[this.combo]; if (this.attackTime > s.windup) this.next = true; return; }
     this.combo = this.since < TUNE.combo ? (this.combo + 1) % 3 : 0; this.swing();
   }
-  swing() { this.attackTime = 0; this.next = false; this.struck = new Set(); this.shot = false; this.power1 = 0; this.act = null; const t = this.world.target(this, 7); if (t) this.yaw = Math.atan2(this.x - t.x, this.z - t.z); this.foeT = Math.min(this.foeT, 3); }
+  swing() { this.attackTime = 0; this.next = false; this.struck = new Set(); this.shot = false; this.power1 = 0; this.act = null; const t = ARMS[this.weapon].far && this.world.target(this, 7); if (t) this.yaw = Math.atan2(this.x - t.x, this.z - t.z); this.foeT = Math.min(this.foeT, 3); }
   /** An ability goes on its way, or starts to charge. */
   use(slot, input) {
     const id = this.hero.slots[slot], m = MOVES.get(id);
@@ -194,7 +194,7 @@ export class Me {
     // Which way
     const slow = (this.ails.ice && !this.guarded() && !this.has('steady') ? 0.6 : 1) * (this.held?.power > 0 && !this.has('chargemove') ? 0.45 : 1) * ((this.attackTime >= 0 || this.act) && this.grounded && !this.has('runhit') && !(this.charging() && this.has('chargemove')) ? 0.7 : 1), locked = w.aim();
     const facing = this.attackTime >= 0 || this.act, rate = this.gliding ? 3 : 13; let want = null;
-    if (facing && locked) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (facing) want = this.wantYaw ?? null; else if (locked && this.dash <= 0 && !this.gliding && mag < 0.05) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (mag > 0.05) want = Math.atan2(-dir.x, -dir.z);
+    if (facing && locked) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (facing && (this.act || ARMS[this.weapon].far)) want = this.wantYaw ?? null; else if (facing) want = mag > 0.05 ? Math.atan2(-dir.x, -dir.z) : w.camYaw(); else if (locked && this.dash <= 0 && !this.gliding && mag < 0.05) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (mag > 0.05) want = Math.atan2(-dir.x, -dir.z);
     if (want !== null && this.dash <= 0) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * (1 - Math.exp(-rate * dt)));
     // Wings
     if (!this.grounded && !this.busy() && this.dash <= 0) {
@@ -259,7 +259,9 @@ export class Me {
     const r = this.ride, k = Math.min(1, (r.t += dt) / r.time); this.x = r.from.x + (r.to.x - r.from.x) * k; this.z = r.from.z + (r.to.z - r.from.z) * k; this.y = r.from.y + (r.to.y - r.from.y) * k + r.arc * 4 * k * (1 - k); this.grounded = false; this.vx = this.vz = this.vy = 0; this.speed = 0; this.safe = 0.3;
     if (k < 1) return; this.ride = null; this.y = r.to.y; this.grounded = true; this.world.sound('land', this); this.world.effects.step(this);
   }
-  aimAt() { if (this.attackTime < 0 && !this.act) { this.wantYaw = null; return; } const t = this.world.target(this, ARMS[this.weapon].far || this.held ? 20 : 6); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
+  /** Whether what the hero is doing flies to where it is aimed. */
+  aims() { const m = this.held?.m; return !!(ARMS[this.weapon].far || (m && (m.far || m.do === 'bolt'))); }
+  aimAt() { if ((this.attackTime < 0 && !this.act) || (this.attackTime >= 0 && !ARMS[this.weapon].far)) { this.wantYaw = null; return; } const t = this.world.target(this, ARMS[this.weapon].far || this.held ? 20 : 6); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
 
   /** The swing under way. Held back at the top of it, it charges, for someone who has learned that. */
   strike(dt, input) {

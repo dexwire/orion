@@ -218,7 +218,7 @@ export const MIND = {
     { haggle: 0.1, study: 0.05 },
     { loot: 0.15, chests: true },
     { do: 'pet', pet: 'fan', time: 50, dmg: 8, cool: 20, el: 'gold' },
-    { do: 'strike', dmg: 54, cool: 12, el: 'gold', lock: true, fx: { stun: 1 } },
+    { do: 'strike', dmg: 54, cool: 12, el: 'gold', fx: { stun: 1 } },
     { ward: 14 },
     { do: 'nova', dmg: 0, r: 9, cool: 16, el: 'gold', fx: { fear: 3 } },
     { auraMight: 0.06 },

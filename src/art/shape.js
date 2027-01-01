@@ -66,7 +66,8 @@ const swipe = { windup: 0.12, active: 0.16, recover: 0.18, reach: 1.7, arc: 0.2,
 const heavy = { ...swipe, windup: 0.2, active: 0.18, recover: 0.2, reach: 1.9 };
 const sling = { shot: 'stone', windup: 0.14, active: 0.1, recover: 0.12, hurts: 1, lunge: 0 };
 const cast = { shot: 'magic', windup: 0.14, active: 0.12, recover: 0.16, hurts: 1, lunge: 0 };
-const jab = { ...swipe, windup: 0.08, active: 0.08, recover: 0.1, reach: 1.35, arc: 0.3, lunge: 4.5, push: 0.7 };
+const jab = { ...swipe, windup: 0.16, active: 0.1, recover: 0.3, // slow at first: speed is learned
+  reach: 1.35, arc: 0.3, lunge: 4.5, push: 0.7 };
 const bash = { ...swipe, windup: 0.13, recover: 0.2, reach: 1.55, lunge: 5, push: 2.6 };
 const knife = { shot: 'blade', windup: 0.09, active: 0.08, recover: 0.09, hurts: 1, lunge: 0 };
 const thrust = { ...swipe, windup: 0.14, active: 0.12, recover: 0.2, reach: 2.75, arc: 0.82, lunge: 3, push: 1.4 };
@@ -81,7 +82,7 @@ export const COMBOS = [
   // Muddletop's magic balls. The third one is the big one.
   [cast, cast, { ...cast, windup: 0.28, recover: 0.3 }],
   // Fists: left, right, and up under the chin.
-  [jab, jab, { ...jab, windup: 0.16, active: 0.1, recover: 0.22, reach: 1.7, hurts: 3, lunge: 5, push: 3 }],
+  [jab, jab, { ...jab, windup: 0.28, active: 0.12, recover: 0.4, reach: 1.7, hurts: 3, lunge: 5, push: 3 }],
   // Shield: a bash, a backhand, and the rim comes down.
   [bash, { ...bash, arc: 0 }, { ...bash, windup: 0.28, recover: 0.3, reach: 2.2, arc: -0.3, hurts: 3, push: 4.5 }],
   // Knives: two quick ones, and one with a run-up.

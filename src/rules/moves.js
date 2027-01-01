@@ -132,7 +132,7 @@ const DATA = {
     { do: 'strike', dmg: 18, cool: 10, el: 'shadow', fx: { silence: 5 } },
     { crit: 0.05 },
     { gold: 0.3, hitgold: 0.04, say: 'One hit in 25 also shakes a coin loose.' },
-    { do: 'strike', dmg: 130, cool: S, el: 'steel', lock: true }],
+    { do: 'strike', dmg: 130, cool: S, el: 'steel' }],
   'con.mitigation': [
     { armor: 1 },
     { hp: 8, armor: 0.5 },
@@ -311,7 +311,7 @@ const DATA = {
     { do: 'buff', time: 3, cool: 12, el: 'steel', self: { guard: 0.7, thorns: 12 } },
     { do: 'bolt', dmg: 26, far: 16, back: true, cool: 6, el: 'steel', look: 'blade' },
     { reach: 0.25 },
-    { lock: true, guard: 0.05, melee: 0.05 },
+    { guard: 0.06, melee: 0.08 },
     { do: 'buff', time: 12, cool: S, el: 'steel', self: { quick: 0.4, reach: 0.6, melee: 0.35 } }],
   'wpn.ranged': [
     { ranged: 0.1 },
@@ -434,7 +434,7 @@ export function describe(id) {
     if (m.say) out.push(m.say);
     for (const k in FLAGS) if (m[k] && !m.says?.includes(k) && !(m.say && Object.keys(m).filter((q) => FLAGS[q]).length === 1)) out.push(FLAGS[k](m[k], m));
   }
-  if (m.lock) out.push('Lets you lock on to a target.');
+  if (m.lock) out.push('Lets you lock on to a target with shots and spells.');
   return out.join(' ');
 }
 /** What it costs to use, in a few words. */
