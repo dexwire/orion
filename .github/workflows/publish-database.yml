@@ -54,7 +54,7 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -sSfL --retry 3 -o spacetime.tar.gz "https://github.com/clockworklabs/SpacetimeDB/releases/download/v$VERSION/spacetime-x86_64-unknown-linux-gnu.tar.gz"
           echo "$SUM  spacetime.tar.gz" | sha256sum --check
-          tar xzf spacetime.tar.gz spacetimedb-cli
+          tar xzf spacetime.tar.gz # both programs: publishing starts spacetimedb-standalone to read the tables
       - name: Publish
         env:
           SPACETIME_TOKEN: ${{ secrets.SPACETIME_TOKEN }}
