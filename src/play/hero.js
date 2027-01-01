@@ -3,7 +3,7 @@ import { COMBOS, HOP } from '../art/shape.js';
 import { MOVES } from '../rules/moves.js';
 import { ARMS } from '../rules/arms.js';
 import { ITEMS, itemById } from '../rules/goods.js';
-import { derive } from '../rules/hero.js';
+import { SLOTS, derive } from '../rules/hero.js';
 
 export const TUNE = {
   run: 6.2, walk: 2.2, gravity: 17, jump: 7.4, airSpeed: 6.4, step: 0.45, early: 0.14, coyote: 0.1,
@@ -183,7 +183,7 @@ export class Me {
       if (input.pressed('sneak') && !this.has('sneak')) w.say('You have not learned to sneak. Sneaker in Stealth and Light Touch in Thieving teach it.'); else if (input.pressed('sneak')) { this.sneak = !this.sneak && this.grounded && !this.buffs.some((b) => b.mount); w.sound('pickup', this, { pitch: 0.6, gain: 0.25 }); }
       if (input.pressed('dash')) this.startDash(dir);
       if (input.pressed('attack')) { this.attack(); this.attackHeld = 0; } else if (input.held('attack') && this.attackTime < 0 && !this.act && this.since > 0.05 && ARMS[this.weapon].far) this.attack();
-      for (let i = 0; i < 5; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
+      for (let i = 0; i < SLOTS; i++) if (input.pressed(`s${i}`)) { if (i === 4 && !this.grounded && this.has('dive') && zone.kind !== 'none' && (this.gliding || this.flying || !this.hero.slots[4] || this.y - zone.floor(this.x, this.z, this.y) > 2.5)) this.startDive(); else this.use(i, input); }
       if (input.pressed('potion')) this.itemHeld = 0;
       if (input.pressed('swap')) this.nextItem();
       if (this.itemHeld !== undefined) { if (input.held('potion')) { this.itemHeld += dt; if (this.itemHeld > 0.4) { this.nextItem(); this.itemHeld = -0.15; this.itemTurned = true; } } else { if (!this.itemTurned) this.useItem(); this.itemHeld = undefined; this.itemTurned = false; } }

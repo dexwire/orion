@@ -31,6 +31,10 @@ function server(...names) {
 const heroOf = (db, p) => JSON.parse(db.heroes.get(p.hero).data);
 const makeWorld = (db, p) => { p.go('newWorld', { name: 'Home', seed: 'abc' }); return db.worlds.where('owner', p.account)[0].id; };
 
+test('a hero from before the sixth button gets it empty', () => {
+  const old = { ...newHero('x', { kind: 'fox' }), slots: ['a', null, null, null, 'b'] }; assert.deepEqual(readHero(JSON.stringify(old)).slots, ['a', null, null, null, 'b', null]);
+});
+
 test('sha256 agrees with node', () => { for (const s of ['', 'abc', 'héllo 🌍', 'x'.repeat(200)]) assert.equal(sha256(s), createHash('sha256').update(s).digest('hex')); });
 
 test('a new hero starts with no moves, no wings and nothing for its kind', () => {

@@ -10,9 +10,9 @@ const still = () => ({ kind: 'player', weapon: 0, combo: 0, x: 0, y: 0, z: 0, ya
 const round = (v) => Math.round(v * 100) / 100;
 
 /** What a hero has turned into, for a while: a row like those of helpers. */
-const changed = (me) => { const f = me.buffs.find((b) => b.form)?.form, g = me.buffs.find((b) => b.grow)?.grow ?? 1, m = me.buffs.find((b) => b.mount)?.mount ?? 0; return f || g !== 1 || m ? [['@', f ? [f.kind, f.size, f.skin] : 0, g, m]] : []; };
+const changed = (me, ping) => { const f = me.buffs.find((b) => b.form)?.form, g = me.buffs.find((b) => b.grow)?.grow ?? 1, m = me.buffs.find((b) => b.mount)?.mount ?? 0; return f || g !== 1 || m || ping ? [['@', f ? [f.kind, f.size, f.skin] : 0, g, m, ping ?? 0]] : []; };
 /** How a hero is told to others, a few times a second. */
-export const packState = (me, pets, blows) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0) | (me.sneak ? 1024 : 0), blows, me.combo, ...changed(me), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
+export const packState = (me, pets, blows, ping) => JSON.stringify([round(me.x), round(me.y), round(me.z), round(me.yaw), round(me.speed), (me.grounded ? 1 : 0) | (me.gliding ? 2 : 0) | (me.dash > 0 ? 4 : 0) | (me.blocking ? 8 : 0) | (me.hp <= 0 ? 16 : 0) | (me.dashKind === 'hop' ? 32 : 0) | (me.hidden() ? 64 : 0) | (me.act ? 128 : 0) | (me.act === 'call' ? 256 : 0) | (me.held ? 512 : 0) | (me.sneak ? 1024 : 0), blows, me.combo, ...changed(me, ping), ...pets.slice(0, 7).map((p) => [p.sort, round(p.x), round(p.y), round(p.z), round(p.yaw)])]);
 
 /** The heroes of friends in this place. rows: what the server says of them. */
 export function createOthers(scene, w) {
@@ -24,7 +24,7 @@ export function createOthers(scene, w) {
     row(r) {
       let o = all.get(r.id); if (!o) { o = Object.assign(still(), { id: r.id, blows: null, pets: [], fresh: true }); all.set(r.id, o); }
       let s; try { s = JSON.parse(r.state); } catch { s = null; } o.name = r.name; o.hp = r.hp; o.most = r.most; o.at = Date.now();
-      const now = s?.find((q) => q?.[0] === '@'), { level, bulk, ...base } = JSON.parse(r.look), look = now?.[1] ? JSON.stringify(formLook(base, { kind: now[1][0], size: now[1][1], skin: now[1][2] ?? undefined })) : JSON.stringify(formLook(base, null)); o.grow = (now?.[2] ?? 1) * (now?.[1] && now[1][1] !== undefined && now[1][1] !== null ? 1 : growthOf(r.most, bulk)); o.mount = now?.[3] ?? 0; o.own = base;
+      const now = s?.find((q) => q?.[0] === '@'), { level, bulk, ...base } = JSON.parse(r.look), look = now?.[1] ? JSON.stringify(formLook(base, { kind: now[1][0], size: now[1][1], skin: now[1][2] ?? undefined })) : JSON.stringify(formLook(base, null)); o.grow = (now?.[2] ?? 1) * (now?.[1] && now[1][1] !== undefined && now[1][1] !== null ? 1 : growthOf(r.most, bulk)); o.mount = now?.[3] ?? 0; if (s) o.ping = now?.[4] || null; o.own = base;
       o.level = level ?? 1; if (look !== o.lookText) { o.lookText = look; o.weapon = base.weapon ?? 0; dress(o); }
       if (!s) return; o.to = { x: s[0], y: s[1], z: s[2], yaw: s[3], speed: s[4] }; const b = s[5] ?? 1; o.bits = b; if (o.fresh) { Object.assign(o, o.to); o.fresh = false; } o.vx = -Math.sin(s[3]) * s[4]; o.vz = -Math.cos(s[3]) * s[4];
       if (o.blows !== null && s[6] !== o.blows) { o.attackTime = 0; } o.blows = s[6]; o.combo = s[7] ?? 0; o.petRows = s.slice(8).filter((q) => q[0] !== '@');

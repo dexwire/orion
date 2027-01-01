@@ -35,15 +35,15 @@ It puts four older games together: the looks of [Perimeter](https://github.com/d
 | Move, look | Sticks | W A S D, mouse |
 | Jump, hold for wings | A | Space |
 | Attack, hold to charge | RT | Left click |
-| Abilities 1 to 5 | LT, LB, RB, LB+RB, B | Right click, Q, E, R, C |
+| Abilities 1 to 6 | LT, LB, RB, LB+RB, B, D-pad left | Right click, Q, E, R, C, V |
 | Dash | X | Shift |
 | Use the chosen potion or bomb | D-pad down | H |
 | Choose another one | Hold D-pad down | G |
 | Lock on, change target | R3, flick the right stick | T, X |
 | Talk, open, enter | Y | F |
-| Learn, bag, map, menu | Up, right, left, Start | Tab, I, M, Esc |
+| Learn, bag, map, menu | Up, right, Back, Start | Tab, I, M, Esc |
 
-Nothing stops while a menu is open, also for someone alone: foes keep coming, a line along the top shows your health, and a warning appears when you are hurt. With the map open you can walk on. W A S D and Space work as always, dragging the map looks round and the wheel comes closer. On a controller the left stick walks, the right one looks, Y jumps, LT and RT come closer or go farther, and the pad picks a place. Touch screens get a pad and a jump button on the map.
+Nothing stops while a menu is open, also for someone alone: foes keep coming, a line along the top shows your health, and a warning appears when you are hurt. With the map open you can walk on. W A S D and Space work as always, dragging the map looks round and the wheel comes closer. On a controller the left stick walks, the right one looks, Y jumps, LT and RT come closer or go farther, and the pad picks a place. A click on the map, a tap, or X and then A, pings a spot. Everyone has one ping at a time. It stands in the world as a beam with the distance, friends in the same world see it in a colour of its own with your name, and it goes away when you get there or pick it again. Touch screens get a pad and a jump button on the map.
 
 In other menus, the stick or the pad moves, A picks, B goes back and LB and RB change the page. Text fields open a keyboard on the screen. Touch screens get their own buttons.
 
