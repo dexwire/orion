@@ -7,7 +7,7 @@ import { OPEN } from './open.js';
 import { MOVES, statLine, works } from './moves.js';
 import { LOOKS, UNDYED, wornAs } from './goods.js';
 
-export const START_XP = 6, NODE_COST = 1, HEAD = 4, SLOTS = 6, BAG = 30, NEW_PATH = 10;
+export const START_XP = 6, NODE_COST = 1, HEAD = 4, SLOTS = 6, BAG = 30;
 // START_XP: enough for the longest way to a first ability. NODE_COST: what each choice on the way costs. HEAD: what a usual way costs, which does not count for the level.
 
 /** Moves that could be bought apart from the tree once, and the abilities that bring them now. */
@@ -24,7 +24,7 @@ function toButton(hero, id) { if (sameMove(hero, id) >= 0) return; const old = M
 /** Abilities that gave way to another one: whoever had bought the old one has the new one. */
 const RENAMED = { 'dex.webs.long-silk': 'dex.webs.web-trampoline' };
 export function modern(hero) {
-  hero.owned = hero.owned.map((id) => RENAMED[id] ?? id);
+  hero.owned = hero.owned.map((id) => RENAMED[id] ?? id).filter((id) => ABILITIES.has(id)); hero.slots = hero.slots.map((id) => (ABILITIES.has(id) ? id : null)); if (hero.nodes) hero.nodes = hero.nodes.filter((id) => NODES.has(id)); // some are not in the tree any more
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
@@ -47,17 +47,20 @@ const led = (hero, id) => !hero.nodes || id === 'start' || hero.nodes.includes(i
 const gap = (hero, a) => { let first = null; for (let n = isNode(a) ? a.parent : NODES.get(a.path.id); n && !led(hero, n.id); n = n.parent) first = n; return first; };
 const known = (hero, path) => path.abilities.filter((a) => !a.mastery && hero.owned.includes(a.id)).length;
 const workable = (path) => works(path.abilities[0].id);
-const begun = (hero) => hero.owned.filter((id) => ABILITIES.get(id)?.tier === 1).length, entry = (n) => Math.min(NEW_PATH, n);
-/** What an ability costs this hero. The first path costs 1 XP to begin, the second 2, and so on up to NEW_PATH. For something known, what it was worth. */
-export const costOf = (hero, a) => (isNode(a) ? NODE_COST : a.tier > 1 ? a.cost : entry(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
+/** How many branches, which are the paths of the tree, a hero has begun. */
+export const begun = (hero) => hero.owned.filter((id) => ABILITIES.get(id)?.tier === 1).length;
+/** What it costs to begin one's n-th branch: 1, 5, 10, 16, 23, 31 and so on. Each is a bigger step than the one before, so going deep is worth it. */
+export const branchCost = (n) => ((n + 2) * (n + 3)) / 2 - 5;
+/** What an ability costs this hero. For something known, what it was worth. */
+export const costOf = (hero, a) => (isNode(a) ? NODE_COST : a.tier > 1 ? a.cost : branchCost(begun(hero) + (hero.owned.includes(a.id) ? 0 : 1)));
 /** What everything a hero knows costs, with the choices that lead there. It does not matter in which order it was learned. */
 export function spentOn(hero) {
   let n = nodesOf(hero).length * NODE_COST, paths = 0;
-  for (const id of hero.owned) { const a = ABILITIES.get(id); if (a) n += a.tier > 1 ? a.cost : entry(++paths); }
+  for (const id of hero.owned) { const a = ABILITIES.get(id); if (a) n += a.tier > 1 ? a.cost : branchCost(++paths); }
   return n;
 }
 /** The same as spentOn for somebody without bought choices who learns one thing after another: call it with each, and it says what all of them cost. */
-export function spender() { const way = new Set(); let n = 0, paths = 0; return (a) => { for (const k of wayTo([a.id])) if (!way.has(k)) { way.add(k); n += NODE_COST; } return (n += a.tier > 1 ? a.cost : entry(++paths)); }; }
+export function spender() { const way = new Set(); let n = 0, paths = 0; return (a) => { for (const k of wayTo([a.id])) if (!way.has(k)) { way.add(k); n += NODE_COST; } return (n += a.tier > 1 ? a.cost : branchCost(++paths)); }; }
 /** What unlearning gives back: never more than the hero has paid, because some learned at older, lower prices. */
 export const backFor = (hero, a) => Math.min(costOf(hero, a), Math.max(0, (hero.earned ?? 0) - hero.xp - spentOn({ ...hero, nodes: nodesOf(hero).filter((id) => id !== a.id), owned: hero.owned.filter((id) => id !== a.id) })));
 export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(Math.max(0, spentOn(hero) - HEAD) / 6));
@@ -101,7 +104,7 @@ export function derive(hero) {
   for (const id of hero.owned) {
     const m = MOVES.get(id);
     if (!m) continue;
-    if (m.lock) s.lock = true;
+    if (m.lock) s.lock = true; if (m.begs) s.begs = true;
     if (m.body) add(m.body); // a big body stays big
     if (m.do && !m.move) continue;
     const { id: _, name, say, cool, body, ...rest } = m, stats = m.move ? rest : { ...rest, ...(cool && { cool }) };

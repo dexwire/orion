@@ -184,7 +184,7 @@ button.main:disabled, .card button:disabled { background: var(--line); }
 .limbs.short { height: 1.1rem; }
 .limbs path { fill: none; stroke: var(--line); stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .limbs path.on { stroke: var(--fill); stroke-width: 6; }
-.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.three { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 0.6rem; }
 .wrap3 { row-gap: 0.7rem; margin-top: 0.8rem !important; }
 .prompt { text-align: center; font: 600 1.75rem/1.1 var(--display); margin-block: 0.2rem 0.7rem !important; text-wrap: balance; }
 .choice, .node { position: relative; display: grid; justify-items: center; align-content: start; gap: 0.3rem; padding: 0.55rem 0.35rem; border: 2px solid transparent; border-radius: 1rem; background: var(--press); color: var(--text); text-align: center; line-height: 1.15; min-width: 0; }

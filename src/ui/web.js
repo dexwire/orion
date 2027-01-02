@@ -25,9 +25,9 @@ export function layout() {
   }
   /** One path: its first ability, the three that it opens, and a small fan of three after each. No line crosses another. */
   function grow(own, p) {
-    const A = p.abilities, a = own.a, k = own.small, side = (r, off) => { const c = Math.cos(a), s = Math.sin(a); r = RING[4] + r * (k < 1 ? 0.62 : 1); off *= (k < 1 ? THIN : 1) * Math.min(1.15, full); return { x: c * r - s * off, y: s * r + c * off, a }; };
+    const A = p.spots, a = own.a, k = own.small, side = (r, off) => { const c = Math.cos(a), s = Math.sin(a); r = RING[4] + r * (k < 1 ? 0.62 : 1); off *= (k < 1 ? THIN : 1) * Math.min(1.15, full); return { x: c * r - s * off, y: s * r + c * off, a }; };
     const put = (n, r, off, up) => add({ id: A[n].id, ref: A[n], kind: 'ability', name: A[n].name, hue: p.hue, up, r: SIZE.ability * k * (A[n].mastery ? 1.5 : n ? 1 : 1.25), open: MOVES.has(A[n].id), in: own, ...side(r, off) });
-    const root = put(0, 200, 0, own); p.branches.forEach((b, i) => { const off = (i - 1) * 200, first = put(b.first, 350, off, root); put(b.rest[0], 500, off - 52, first); put(b.rest[1], 620, off, first); put(b.rest[2], 500, off + 52, first); });
+    const root = put(0, 200, 0, own); p.branches.forEach((b, i) => { const off = (i - 1) * 200, first = put(b.first, 350, off, root); const fan = [[], [[510, 0]], [[500, -46], [500, 46]], [[500, -52], [620, 0], [500, 52]]][b.rest.length]; b.rest.forEach((n, j) => put(n, fan[j][0], off + fan[j][1], first)); });
     put(A.length - 1, 780, 0, root).far = true;
   }
   place(ROOT, 0, null, 85); for (const n of all) { n.path2d = null; } return all;
