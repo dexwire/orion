@@ -5,7 +5,7 @@ export const HITS = {
   blade: ['Blades', 'wpn.melee', 'a blade'], blunt: ['Blunt force', 'str.might', 'blunt force'], shot: ['Arrows and stones', 'wpn.ranged', 'a shot'], fire: ['Fire', 'mag.fire', 'fire'], ice: ['Ice and water', 'mag.ice', 'ice and water'],
   storm: ['Lightning and sound', 'mag.storm', 'lightning and sound'], shadow: ['Shadow and mind', 'mag.shadow', 'shadow and mind'], light: ['Light and gold', 'mag.light', 'light and gold'], nature: ['Poison and growth', 'mag.growth', 'poison and growth'],
 };
-const OF = { steel: 'blade', force: 'blunt', stone: 'blunt', rage: 'blunt', fire: 'fire', ice: 'ice', water: 'ice', storm: 'storm', sound: 'storm', shadow: 'shadow', mind: 'shadow', time: 'shadow', light: 'light', moon: 'light', gold: 'light', life: 'nature', poison: 'nature', blood: 'nature' };
+const OF = { steel: 'blade', force: 'blunt', stone: 'blunt', rage: 'blunt', fire: 'fire', ice: 'ice', water: 'ice', storm: 'storm', sound: 'storm', shadow: 'shadow', mind: 'shadow', time: 'shadow', light: 'light', moon: 'light', gold: 'light', life: 'nature', poison: 'nature', blood: 'nature', web: 'nature', gravity: 'blunt' };
 /** What kind an attack is, by its element and by how it is made: melee, ranged, spell or pet. */
 export const hitOf = (el, sort) => { const kind = OF[el] ?? 'blunt'; return sort === 'ranged' && (kind === 'blade' || kind === 'blunt') ? 'shot' : kind; };
 /** The same for blows with a weapon, by its number in arms.js. A staff strikes with the magic of its owner. */

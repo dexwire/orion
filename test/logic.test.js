@@ -1,4 +1,5 @@
 import { GROUPS, TOTAL, pageOf } from '../src/ui/codex.js';
+import { isBack } from '../src/rules/finds.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Refusal, act } from '../src/net/logic.js';
@@ -93,8 +94,8 @@ test('XP buys moves and abilities in order, and can be taken back', () => {
   assert.throws(() => a.go('unlearn', { id: 'mag.fire.spark' }), /builds/); a.go('unlearn', { id: 'mag.fire.fire-tornado' }); assert.equal(heroOf(db, a).xp, 19);
   const old = { ...newHero('x', { weapon: 0 }), xp: 0, earned: 18, nodes: trailTo('mag.fire'), owned: ABILITIES.get('mag.fire.spark').path.abilities.slice(0, 3).map((q) => q.id) }; // bought at other prices
   assert.equal(spentOn(old), 13); old.earned = 9; for (const id of [...old.owned].reverse()) assert.ok(unlearn(old, ABILITIES.get(id))); assert.equal(old.xp, 5);
-  const wide = { ...newHero('x', { weapon: 0 }), nodes: EVERY() }, firsts = [...ABILITIES.values()].filter((q) => q.tier === 1).slice(0, 12); wide.xp = 100; wide.earned = 205;
-  assert.ok(firsts.every((q) => learn(wide, q))); assert.equal(wide.xp, 100 - 55 - 20); assert.equal(spentOn(wide), 75 + 105); for (const q of firsts) assert.ok(unlearn(wide, q)); assert.equal(wide.xp, 100);
+  const wide = { ...newHero('x', { weapon: 0 }), nodes: EVERY() }, firsts = [...ABILITIES.values()].filter((q) => q.tier === 1).slice(0, 12); wide.xp = 100; wide.earned = 208;
+  assert.ok(firsts.every((q) => learn(wide, q))); assert.equal(wide.xp, 100 - 55 - 20); assert.equal(spentOn(wide), 75 + 108); for (const q of firsts) assert.ok(unlearn(wide, q)); assert.equal(wide.xp, 100);
   for (const p of new Set([...ABILITIES.values()].map((q) => q.path))) for (const q of p.abilities) assert.ok(!q.needs || q.cost >= q.needs.cost * 2.5, q.id);
   a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, null); a.go('learn', { id: 'dex.wings.fledgling' }); assert.equal(heroOf(db, a).look.wings, 'usual'); a.go('look', { look: { wings: 'bat' } }); assert.equal(heroOf(db, a).look.wings, 'bat');
 });
@@ -123,10 +124,10 @@ test('chests, bounties and town projects', (t) => {
 test('every ability of the open paths can be learned, says what it does, and a few bring target lock', () => {
   const hero = { ...newHero('x', { weapon: 0 }), nodes: EVERY() }; hero.xp = 99999; let left = [...MOVES.keys()];
   for (let i = 0; i < 20 && left.length; i++) left = left.filter((id) => !(canLearn(hero, ABILITIES.get(id)) && learn(hero, ABILITIES.get(id))));
-  assert.deepEqual(left, []); assert.equal(MOVES.size, 994); assert.ok(derive(hero).lock);
+  assert.deepEqual(left, []); assert.equal(MOVES.size, 1036); assert.ok(derive(hero).lock);
   for (const [id, m] of MOVES) { const text = describe(id); assert.ok(text.length > 12 && !/undefined|NaN/.test(text), `${id}: ${text}`); if (m.do) assert.ok(m.cool > 0, id); }
   const locks = [...MOVES.values()].filter((m) => m.lock).length; assert.ok(locks >= 10 && locks <= MOVES.size / 10);
-  assert.equal(new Set([...MOVES.keys()].map((id) => id.split('.')[0])).size, 9); assert.equal(PATHS.size, 71);
+  assert.equal(new Set([...MOVES.keys()].map((id) => id.split('.')[0])).size, 9); assert.equal(PATHS.size, 74);
 });
 
 test('every open path is whole, and every ability in it says what it does', () => {
@@ -243,4 +244,11 @@ test('every choice on the way gives something by itself, to heroes and to foes',
   const none = newHero('x', { kind: 'fox' }), all = { ...none, nodes: EVERY() }, a = derive(none), b = derive({ ...none, nodes: ['body'] }), c = derive({ ...none, nodes: ['power'] }), d = derive({ ...none, nodes: ['wits'] }), e = derive(all);
   assert.equal(b.hp, a.hp + GIFTS.body.hp); assert.ok((c.might ?? 0) > (a.might ?? 0)); assert.ok((d.cool ?? 0) > (a.cool ?? 0)); // the three first ones
   assert.ok(e.hp < a.hp * 1.6 && e.might < 0.1 && e.cool < 0.15 && e.guard < 0.08, 'all of them together stay slight');
+});
+
+test('whoever knows Foraging brings home more, learns more from it, and finds it grown back sooner', () => {
+  const { db, people: [a] } = server('Ann'), world = makeWorld(db, a), know = (...names) => { const row = db.heroes.get(a.hero), h = JSON.parse(row.data); h.owned = names.map((n) => `wis.foraging.${n}`); db.heroes.put({ ...row, data: JSON.stringify(h) }); };
+  a.go('enter', { world, zone: 'land', hero: a.hero }); let n = 0; const pick = () => { db.heroes.put({ ...db.heroes.get(a.hero), data: JSON.stringify({ ...heroOf(db, a), pickedAt: 0 }) }); a.go('gather', { id: `g${n++}`, kind: 'apple' }); return heroOf(db, a).stock.apple; };
+  for (let i = 0; i < 10; i++) pick(); assert.equal(heroOf(db, a).stock.apple, 10); know('green-thumb', 'both-hands', 'harvest-moon'); for (let i = 0; i < 10; i++) pick(); assert.equal(heroOf(db, a).stock.apple, 30);
+  assert.equal(isBack({ g1: 100 }, 'g1', 105 * 60e3), false); assert.equal(isBack({ g1: 100 }, 'g1', 105 * 60e3, true), true); assert.equal(isBack({ l1: 100 }, 'l1', 105 * 60e3, true), false);
 });

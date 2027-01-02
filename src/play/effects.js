@@ -136,6 +136,13 @@ function createPictures(scene, land) {
     for (let i = 0; i < 11; i++) branch(0, 0, (i / 11) * Math.PI * 2 + rand() * 0.4, s * (0.26 + rand() * 0.2), 10);
   });
 
+  const web = picture(512, (c, s) => {
+    const rand = random(5), n = 15, turns = Array.from({ length: n }, (_, i) => ((i + (rand() - 0.5) * 0.5) / n) * Math.PI * 2), long = turns.map(() => s * (0.4 + rand() * 0.09));
+    c.translate(s / 2, s / 2); c.strokeStyle = '#ffffff'; c.lineCap = 'round'; c.shadowColor = '#ffffff'; c.shadowBlur = 2; c.lineWidth = 2.2;
+    turns.forEach((a, i) => { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * long[i], Math.sin(a) * long[i]); c.stroke(); });
+    c.lineWidth = 1.5; for (let k = 1; k < 10; k++) turns.forEach((a, i) => { const j = (i + 1) % n, b = turns[j] + (j ? 0 : Math.PI * 2), r1 = long[i] * (k / 10) ** 0.85, r2 = long[j] * (k / 10) ** 0.85, m = (a + b) / 2, r = ((r1 + r2) / 2) * 0.84; if (rand() < 0.07) return; c.beginPath(); c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); c.quadraticCurveTo(Math.cos(m) * r, Math.sin(m) * r, Math.cos(b) * r2, Math.sin(b) * r2); c.stroke(); });
+  });
+
   const live = [];
   const pool = (count, make, order = 0) => { const items = Array.from({ length: count }, () => { const o = make(); o.visible = false; o.renderOrder = order; scene.add(o); return o; }); let next = 0; return () => items[next = (next + 1) % count]; };
   const basic = (map, options) => ({ map, transparent: true, depthWrite: false, ...options });
@@ -144,6 +151,7 @@ function createPictures(scene, land) {
   const ground = { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 };
   const waves = pool(18, () => new THREE.Mesh(plane, flat(new THREE.MeshBasicMaterial(basic(wave, { ...ground, blending: THREE.AdditiveBlending })), 1.5)));
   const cracks = pool(10, () => new THREE.Mesh(plane.clone(), flat(new THREE.MeshBasicMaterial(basic(crack, ground)), 1.5)));
+  const webs = pool(12, () => new THREE.Mesh(plane.clone(), new THREE.MeshBasicMaterial(basic(web, { ...ground, color: '#e6edf6' }))));
   const shapes = createThunderbolts().map((group) => group.children[0]);
   let shape = 0;
   const bolts = pool(36, () => { const { geometry, material } = shapes[shape++ % shapes.length]; const o = new THREE.Mesh(geometry, material.clone()); o.frustumCulled = false; return o; }, 8);
@@ -163,6 +171,22 @@ function createPictures(scene, land) {
     normal.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
     object.position.set(x, Math.max(floor, y - 0.6 > floor ? y : floor) + 0.05, z);
     object.quaternion.setFromUnitVectors(up, normal);
+  };
+  /** Lays something flat over the bumps in the ground. */
+  const cling = (object, at, size) => {
+      lay(object, at);
+      object.quaternion.multiply(turn.setFromAxisAngle(up, Math.random() * 6));
+      // Follows bumps in the ground
+      object.scale.set(size, 1, size);
+      object.updateMatrixWorld();
+      const p = object.geometry.attributes.position;
+      const below = 0;
+      for (let i = 0; i < p.count; i++) {
+        p.setY(i, 0);
+        normal.fromBufferAttribute(p, i).applyMatrix4(object.matrixWorld);
+        p.setY(i, Math.max(-0.4, Math.min(0.4, land.height(normal.x, normal.z, normal.y + 0.4) + 0.04 - normal.y)));
+      }
+      p.needsUpdate = true;
   };
   return {
     star(at, size, color) {
@@ -213,23 +237,9 @@ function createPictures(scene, land) {
         uFlash.value = 0.4 * (1 - t) ** 3;
       } });
     },
-    crack(at, size) {
-      const object = cracks();
-      lay(object, at);
-      object.quaternion.multiply(turn.setFromAxisAngle(up, Math.random() * 6));
-      // Follows bumps in the ground
-      object.scale.set(size, 1, size);
-      object.updateMatrixWorld();
-      const p = object.geometry.attributes.position;
-      const below = 0;
-      for (let i = 0; i < p.count; i++) {
-        p.setY(i, 0);
-        normal.fromBufferAttribute(p, i).applyMatrix4(object.matrixWorld);
-        p.setY(i, Math.max(-0.4, Math.min(0.4, land.height(normal.x, normal.z, normal.y + 0.4) + 0.04 - normal.y)));
-      }
-      p.needsUpdate = true;
-      start(object, { life: 4, show: (o, t) => { o.material.opacity = Math.min(1, (1 - t) * 2.2) * 0.85; } });
-    },
+    /** A spider's web on the ground. life: seconds. */
+    web(at, size, life) { const object = webs(); cling(object, at, size); start(object, { life, show: (o, t) => { const s = size * Math.min(1, 0.3 + t * life * 5); o.scale.set(s, 1, s); o.material.opacity = Math.min(1, (1 - t) * life * 1.5) * 0.9; } }); },
+    crack(at, size) { const object = cracks(); cling(object, at, size); start(object, { life: 4, show: (o, t) => { o.material.opacity = Math.min(1, (1 - t) * 2.2) * 0.85; } }); },
     update(dt) {
       for (let i = live.length - 1; i >= 0; i--) {
         const item = live[i];
@@ -298,7 +308,7 @@ function createFlying(scene) {
     blade: () => new Kit().add(limb([[0, 0, 0.4], [0, 0, 0], [0, 0, -0.75]], [0.03, 0.075, 0.004], 6), '#dfe8f4', { finish: 'metal' }).add(rod(0.035, 0.035, 0.24, 8), '#6b4329', { at: [0, 0, 0.5], rot: [Math.PI / 2, 0, 0] }),
     arrow: () => new Kit().include(arrowKit(), { at: [0, 0, 0.4] }), bolt: () => new Kit().add(rod(0.014, 0.014, 0.42, 6), '#a87848', { rot: [Math.PI / 2, 0, 0] }).add(cone(0.032, 0.14, 6), '#dfe8f4', { at: [0, 0, -0.27], rot: [-Math.PI / 2, 0, 0], finish: 'metal' }).add(new THREE.BoxGeometry(0.1, 0.006, 0.12), '#c8402c', { at: [0, 0, 0.18], finish: 'cloth' }),
     rang: () => new Kit().add(limb([[-0.34, 0, 0.16], [-0.18, 0, -0.06], [0, 0, -0.16], [0.18, 0, -0.06], [0.34, 0, 0.16]], [0.02, 0.05, 0.062, 0.05, 0.02], 9), '#c88a3c', { scale: [1, 0.36, 1], finish: 'gloss' }),
-    flask: () => new Kit().add(ball(14, 10), '#6af0c0', { scale: 0.17, finish: 'glow' }).add(rod(0.05, 0.06, 0.16, 8), '#c8b48a', { at: [0, 0.2, 0] }), net: () => new Kit().add(ball(7, 5), '#c8b48a', { scale: 0.28, finish: 'cloth' }),
+    flask: () => new Kit().add(ball(14, 10), '#6af0c0', { scale: 0.17, finish: 'glow' }).add(rod(0.05, 0.06, 0.16, 8), '#c8b48a', { at: [0, 0.2, 0] }), web: () => { const k = new Kit().add(ball(9, 7), '#eef3fa', { scale: 0.15 }); for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28; k.add(limb([[0, 0, 0], [Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0.16], [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.5]], [0.03, 0.02, 0.003], 5), '#dfe8f4'); } return k; }, net: () => new Kit().add(ball(7, 5), '#c8b48a', { scale: 0.28, finish: 'cloth' }),
   }, spare = {};
   return {
     make(look, el, size = 1) {
@@ -327,8 +337,25 @@ function createWalls(scene) {
   };
 }
 
+/** What a spider makes: lines pulled tight, and wraps round whoever is caught. */
+function createSilk(scene) {
+  const thread = new THREE.CylinderGeometry(0.02, 0.02, 1, 5, 1, true).translate(0, 0.5, 0), white = flat(new THREE.MeshBasicMaterial({ color: '#f2f6fc' }), 1.3), wrap = new THREE.MeshLambertMaterial({ color: '#eef3fa', emissive: '#56606c' }), up = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3();
+  const band = new THREE.TorusGeometry(1, 0.055, 5, 22).rotateX(Math.PI / 2), lines = [], bound = new Map(), spare = { line: [], wrap: [] };
+  const make = { line: () => new THREE.Mesh(thread, white), wrap: () => { const g = new THREE.Group(); for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(band, wrap), y = 0.12 + i * 0.095; m.position.y = y; m.rotation.set(Math.sin(i * 2.4) * 0.3, i, Math.cos(i * 1.7) * 0.3); const s = 0.82 + Math.sin(y * 3) * 0.2; m.scale.set(s, 1.3, s); g.add(m); } return g; } };
+  const take = (sort) => { const o = spare[sort].pop() ?? make[sort](); o.visible = true; o.frustumCulled = false; scene.add(o); return o; }, give = (sort, o) => { scene.remove(o); spare[sort].push(o); };
+  return {
+    /** from, to: where its ends are now, as functions. */
+    line(from, to, time) { lines.push({ o: take('line'), from, to, time, age: 0 }); },
+    bind(f, time) { const b = bound.get(f); if (b) { b.left = Math.max(b.left, time); return; } bound.set(f, { o: take('wrap'), left: time, age: 0 }); },
+    update(dt) {
+      for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i], a = l.from(), b = l.to(); l.age += dt; if (l.age > l.time) { give('line', l.o); lines.splice(i, 1); continue; } way.set(b.x - a.x, b.y - a.y, b.z - a.z); const d = way.length() || 0.01, thin = Math.min(1, (l.time - l.age) * 8); l.o.position.set(a.x, a.y, a.z); l.o.quaternion.setFromUnitVectors(up, way.divideScalar(d)); l.o.scale.set(thin, d * Math.min(1, l.age * 14), thin); }
+      for (const [f, b] of bound) { b.left -= dt; b.age += dt; if (b.left <= 0 || !(f.hp > 0)) { give('wrap', b.o); bound.delete(f); continue; } const s = Math.min(1, 0.4 + b.age * 6) * Math.min(1, b.left * 5), r = f.r * 1.12 * s; b.o.position.set(f.x, f.y + (f.hop ?? 0), f.z); b.o.rotation.y = f.yaw; b.o.scale.set(r, f.tall * 0.95, r); }
+    },
+  };
+}
+
 export function createEffects(scene, zone) {
-  const pictures = createPictures(scene, zone), circles = createCircles(scene, zone), flying = createFlying(scene);
+  const pictures = createPictures(scene, zone), circles = createCircles(scene, zone), flying = createFlying(scene), silk = createSilk(scene);
   const chips = new Pool(scene, boulder(3, 0, 0.5), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), 160);
   const dust = new Pool(scene, new THREE.IcosahedronGeometry(1, 2), softEdge(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.7, depthWrite: false })), 140);
   const sparks = new Pool(scene, new THREE.OctahedronGeometry(1), flat(new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 2), 520);
@@ -344,9 +371,13 @@ export function createEffects(scene, zone) {
   };
   const puff = (at, count, speed, size) => burst(dust, count, at, { speed, up: 0.8, size, life: 0.7, gravity: 0, drag: 3.5, grow: 1.2, colors: DUST });
   const of = (el) => ELEMENTS[el] ?? ELEMENTS.force, over = (at, up) => ({ x: at.x, y: at.y + up, z: at.z });
+  const here = new THREE.Sprite(flat(new THREE.SpriteMaterial({ map: picture(64, (c) => { c.translate(32, 32); c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 20, 0, 7); c.stroke(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill(); }), transparent: true, opacity: 0, depthTest: false, depthWrite: false, sizeAttenuation: false }), 1.2)); here.scale.setScalar(0.034); here.renderOrder = 9; here.visible = false; scene.add(here);
   let glare = 0;
   const api = {
-    circles, flying, puff, wall: createWalls(scene),
+    circles, flying, puff, silk: silk.line, bind: silk.bind, web: (at, r, time) => pictures.web(at, r * 2.05, time),
+    /** A small mark where a line would hold, or nothing. */
+    mark(at, dt) { const m = here.material, k = 1 - Math.exp(-12 * dt); m.opacity += ((at ? 0.75 : 0) - m.opacity) * k; here.visible = m.opacity > 0.02; if (at) here.position.lerp(at, here.position.distanceTo(at) > 6 || m.opacity < 0.1 ? 1 : k); },
+    wall: createWalls(scene),
     step: (at) => puff(at, 6, 1.8, 0.13),
     // What moves somebody is told by dust alone: where they push off, behind them as they go, and where they come down. Nothing of it shines.
     dash: (at) => puff(over(at, 0.06), 7, 2, 0.14),
@@ -367,10 +398,11 @@ export function createEffects(scene, zone) {
       burst(sparks, Math.round(18 + r * 6 * much), low, { speed: r * 1.7, up: 4, size: 0.075, life: 0.5, gravity: 8, stretch: 3, colors: [a, b, a] });
       if (el === 'fire') { pictures.fire(at, r, 1.4, 0); pictures.fire(at, r * 0.65, 1.1, 0.05); burst(dust, 10, low, { speed: r * 1.4, up: 2, size: 0.35, life: 0.9, gravity: 0, drag: 2.5, grow: 1.3, colors: ['#5c5148', '#6e5a4c'] }); }
       if (el === 'storm') for (let i = 0; i < 5; i++) { const t = Math.random() * 6.3, d = r * 0.75 * Math.random(); pictures.bolt({ x: at.x + Math.cos(t) * d, y: at.y, z: at.z + Math.sin(t) * d }, 11, 0.8, i * 0.03); }
-      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison' || el === 'light' || el === 'moon' || el === 'mind' || el === 'time' || el === 'sound') pictures.dome(at, r, 0.5, 0, a);
+      if (el === 'ice' || el === 'life' || el === 'shadow' || el === 'gold' || el === 'poison' || el === 'light' || el === 'moon' || el === 'mind' || el === 'time' || el === 'sound' || el === 'gravity') pictures.dome(at, r, 0.5, 0, a);
       if (el === 'water') burst(drops, 34, low, { speed: r * 1.5, up: 6, size: 0.07, life: 0.9, spread: r * 0.4, gravity: 13, stretch: 2, colors: ['#bfe8f4', '#5ca8e0', '#ffffff'] });
+      if (el === 'web') pictures.web(at, r * 2.05, 3.5);
       if (el === 'sound') { pictures.wave(at, r * 1.9, b, 0.6); pictures.wave(at, r * 2.5, a, 0.8); }
-      if (el === 'force' || el === 'rage' || el === 'fire' || el === 'stone') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
+      if (el === 'force' || el === 'rage' || el === 'fire' || el === 'stone' || el === 'gravity') { pictures.crack(at, Math.min(9, r * 1.5)); burst(chips, 10, low, { speed: r, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); puff(low, 12, r * 1.4, 0.28); }
     },
     slam(at, r) { pictures.wave(at, r * 2.4, '#ffcf8a', 0.42); pictures.crack(at, r * 1.4); puff(over(at, 0.15), 18, r * 2, 0.3); burst(chips, 12, over(at, 0.2), { speed: 3.5, up: 5, size: 0.1, life: 0.9, gravity: 16, colors: STONE }); },
     bolt(at, wide = 1, el = 'storm') { pictures.bolt(at, 14, wide, 0); pictures.wave(at, 3.4 * wide, of(el)[0], 0.35); burst(sparks, 12, at, { speed: 4, up: 5, size: 0.06, life: 0.4, gravity: 9, stretch: 4, colors: of(el) }); },
@@ -402,7 +434,7 @@ export function createEffects(scene, zone) {
     },
     /** It reaches everyone this far around. */
     wide(at, r, el) { const c = of(el); pictures.wave(at, r * 2.2, c[0], 0.7); pictures.wave(at, r * 1.5, c[1], 0.9); },
-    update(dt, time) { glare = Math.max(0, glare - dt * 30); pictures.update(dt); circles.update(time); for (const p of [chips, dust, sparks, drops, flashes, coins]) p.update(dt); },
+    update(dt, time) { glare = Math.max(0, glare - dt * 30); pictures.update(dt); silk.update(dt); circles.update(time); for (const p of [chips, dust, sparks, drops, flashes, coins]) p.update(dt); },
   };
   return api;
 }

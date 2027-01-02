@@ -30,11 +30,11 @@ export const GROWS = {
 };
 /** How many points gathering one gives. Every POINTS of them are worth one XP. */
 export const POINTS = 3;
-/** Minutes until something grows back, and until somebody has something worth stealing again. */
+/** Minutes until something grows back, and until somebody has something worth stealing again. Found things are back in half the time for who knows how (soon). */
 export const AGAIN = { find: 8, loot: 20, pocket: 10 };
 /** What has been stolen from people, and where it is now: in camps, and in the side rooms of dungeons. */
 export const LOOT = ['the miller’s purse', 'a borrowed lute', 'the baker’s secret recipe', 'a silver cup', 'the plans of the bridge', 'a box of love letters', 'the elder’s ring', 'a map with marks on it', 'the good cheese', 'a music box', 'the town seal', 'somebody’s wooden leg', 'a jar of old coins', 'the brass bell', 'a painted portrait', 'the captain’s spyglass', 'a wedding dress', 'the last bottle of plum wine'];
 /** How many of something a job asks for, and how many one can carry. */
 export const NEED = [0, 8, 6, 4], CARRY = 99;
 /** Whether something that was taken is there again. picked: what a hero took in this world and when, in minutes. */
-export const isBack = (picked, id, now) => !(picked?.[id] > now / 60e3 - AGAIN[/l\d+$/.test(id) ? 'loot' : 'find']);
+export const isBack = (picked, id, now, soon) => !(picked?.[id] > now / 60e3 - (/l\d+$/.test(id) ? AGAIN.loot : soon ? AGAIN.find / 2 : AGAIN.find));

@@ -218,6 +218,21 @@ Safety Line | When an ally falls or is dragged off, pull them back at once. | 3/
 Tripwire | String a line across a path. The first creatures through fall prone. | 3/rest, save:Dex
 Hammock | Make a safe bed or bridge out of rope anywhere, even over a pit. |
 Dancing Rope | Once a day, your ropes move by themselves for 1 minute and hold everyone you choose. | 1/day, save:Dex, dmg:6d6 bludgeoning
+# Webs | Stick them, reel them in, or reel yourself in | Acrobatics | Reeling In | Web Lines | Sticky Traps
+Web Shot | Spit a clump of silk that glues a creature to the spot. | atk:ranged, dmg:1d6 silk
+Sticky Floor | Cover a 20 ft circle in web. Whoever walks in it wades through glue. | 3/rest, save:Dex
+Reel In | Throw a line around a creature up to 60 ft away and haul it to your feet. | 3/rest, save:Str, dmg:2d6 silk
+Cocoon | Wrap a creature up until it cannot move, shout or strike. | 2/rest, save:Dex
+Web Line | Shoot a line at a wall, a cliff or a roof, and pull yourself to where it sticks. |
+Pounce | Pull yourself onto a creature and land on it with everything you have. | 3/rest, atk:melee, dmg:3d6 silk
+Trip Threads | Leave three threads on the ground that wrap up whoever touches them. | 2/rest, save:Dex
+Round Up | Throw a net of lines over a crowd and draw it into one heap. | 2/rest, save:Str, dmg:2d6 silk
+Swing Them Round | Catch a creature on a line, swing it once and let go. | 2/rest, save:Str, dmg:4d6 silk
+Wall Crawler | Walk up walls as a spider does, and fall on your feet. |
+Long Silk | Your silk is longer and there is always more of it. |
+Stuck Fast | Whatever is caught is easy to hit, and stays caught for longer. |
+Spider Bite | A bite that numbs and goes on hurting. | 3/rest, save:Con, dmg:2d8 poison
+The Great Web | Once a day, a web drops over everything near you. Nothing in it goes anywhere. | 1/day, save:Dex, dmg:8d6 silk
 # Thieving | If it is not nailed down | Sleight of Hand | Heist | Escape Artist | Pickpocketing
 Light Touch | Take something small from a pocket or a table without being noticed. |
 Palm It | Hide a small object on yourself so well that a search misses it. |
@@ -479,6 +494,21 @@ Shortcut | Arrive somewhere in half the time, once per journey. | 1/day
 Cover Tracks | Nobody can follow your group. |
 Scent | Track by smell, even across water or a day of rain. | adv:Survival
 Heart of the Wild | The land itself helps you: paths open, rivers slow and storms wait. | 1/day
+# Foraging | The land feeds whoever knows it | Survival | Harvest | On the Move | From the Hedge
+Green Thumb | You find more where others find one, and your hands are quick about it. |
+Trail Snack | Something from your pocket that puts you back on your feet. | 3/rest, heal:1d8
+Both Hands | You carry home far more of everything you gather. |
+Know Every Leaf | You learn twice as much from every plant and stone you pick. |
+Light Pack | However much you carry, it does not slow you down. | +speed5
+Long Reach | Pick things from several steps away. |
+Poultice | Chewed leaves on a wound. It looks bad and works well. | 2/rest, heal:2d8
+Sharp Eyes | You spot everything worth picking from far away. |
+Fair Price | You know what it is worth, and so does the trader. |
+Busy Hands | Being hit does not stop you from gathering, and you have learned to take a knock. |
+Bramble Seeds | Throw a handful of seeds that turn into thorns. | 2/rest, save:Dex, dmg:2d6 piercing
+Pepper Dust | A handful of ground peppers, right in the eyes. | 3/rest, save:Con, dmg:1d6 poison
+Good Roots | You eat better than kings do, and it shows. | +hp5
+Harvest Moon | Whatever you pick is back in half the time, and there is always plenty of it. | 
 # Beast Bond | Never travel alone | Animal Handling | Companion | Pack | Taming
 Beast Speech | Understand animals and be understood by them. |
 Animal Friend | Calm a hostile beast. | 2/rest, save:Wis
@@ -873,6 +903,21 @@ Arrows In, Arrows Out | A small door catches a shot and gives it back to whoever
 Whole Party | Teleport everyone holding hands with you up to 100 ft. | mp4
 Marked Coin | Always know where a marked object is, and call it back to you. |
 Here, There and Home | Once a day, take your whole party anywhere in the world. | mp6, 1/day
+# Gravity | Down is only a habit | Arcana | Falling Up | Light Feet | Heavy Air
+Lift | The ground lets go of everyone in a 10 ft circle for a moment. | mp1, save:Str, dmg:1d6 force
+Press Down | Everything in a 15 ft circle weighs five times as much. | mp3, save:Str, dmg:2d8 force
+Hurl | Pick a creature up without touching it, and throw it. | mp3, save:Str, dmg:3d8 force
+Ring of Stones | Stones leave the ground and circle you, and hit whoever comes near. | mp4, save:Dex, dmg:2d6 bludgeoning
+Feather Step | You weigh as much as you want to. Mostly very little. |
+Moon Walk | For a while you jump as if the ground had forgotten you. | mp3
+Crush | One creature suddenly weighs as much as a house. | mp4, save:Con, dmg:6d8 force
+Upside Down | For everyone around you the sky is now below. | mp5, save:Str, dmg:4d6 force
+Falling Rocks | Three boulders fall, but sideways. | mp4, save:Dex, dmg:4d8 bludgeoning
+Fall Forward | For a moment, ahead is down. You fall through whoever stands there. | mp3, save:Str, dmg:3d6 force
+Second Step | Push off from nothing and jump again. |
+Heavy Hand | Whoever is already held or slowed feels the full weight of your magic. | +hp2
+Gravity Well | A point that everything falls towards, for 1 minute. | mp5, save:Str, dmg:3d6 force
+Collapse | Once a day, fold a whole place into a single point, and let go. | mp6, 1/day, save:Str, dmg:12d8 force
 # Time | A moment is longer than it looks | Arcana | Fast Forward | Slow Down | Looking Back
 Spare Second | Take a moment nobody else has to look, think or step aside. | +init2
 Rewind | Undo the last six seconds for one small object, and mend it. |
@@ -1114,7 +1159,7 @@ export const TIER_COSTS = [1, 4, 10, 25];
 export const MASTERY_NEEDS = 6;
 
 // Kinds of magic look like what they are, not like each other.
-const HUES = { fire: 42, ice: 215, storm: 262, stone: 70, growth: 140, moon: 240, light: 92, shadow: 320, summoning: 185, shapeshifting: 115, mind: 345, water: 230, sound: 290, teleporting: 305, time: 78 };
+const HUES = { fire: 42, ice: 215, storm: 262, stone: 70, growth: 140, moon: 240, light: 92, shadow: 320, summoning: 185, shapeshifting: 115, mind: 345, water: 230, sound: 290, teleporting: 305, time: 78, gravity: 278 };
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Kinds of spells that other abilities build on: what to call one, and which count.

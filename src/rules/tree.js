@@ -1,4 +1,4 @@
-// How a player finds a path: every choice opens exactly three more, until a
+// How a player finds a path: every choice opens three or four more, until a
 // choice is a path. Groups only help people browse. Each of them is
 // bought once, and has to be before anything behind it (hero.js).
 import { PATHS, DISCIPLINES } from './traits.js';
@@ -18,7 +18,7 @@ export const ROOT = group('start', 'Start here', '',
     disc('dex', 'Move, sneak and dodge',
       group('moving', 'Moves', 'Dash, fly and charge', path('dex.mobility'), path('dex.wings'), path('dex.power-moves')),
       group('quick', 'Quickness', 'React, ride and hide', path('dex.reaction'), path('dex.riding'), path('dex.stealth')),
-      group('hands', 'Clever Hands', 'Strike, steal and tie', path('dex.precision'), path('dex.thieving'), path('dex.rope-work'))),
+      group('hands', 'Clever Hands', 'Strike, steal, tie and swing', path('dex.precision'), path('dex.thieving'), path('dex.rope-work'), path('dex.webs'))),
     disc('con', 'Take hits and heal',
       group('tough', 'Toughness', 'Get hurt less', path('con.mitigation'), path('con.armor'), path('con.endurance')),
       path('con.regeneration'),
@@ -29,7 +29,7 @@ export const ROOT = group('start', 'Start here', '',
       path('int.tactics'),
       group('design', 'Design', 'Plans, buildings and spells', path('int.planning'), path('int.engineering'), path('int.spellshaping'))),
     disc('wis', 'Notice, track and care',
-      group('wilds', 'The Wild', 'Senses, trails and beasts', path('wis.perception'), path('wis.survival'), path('wis.beast-bond')),
+      group('wilds', 'The Wild', 'Senses, trails, beasts and herbs', path('wis.perception'), path('wis.survival'), path('wis.beast-bond'), path('wis.foraging')),
       path('wis.medicine'),
       group('inner', 'Inner Eye', 'People, luck and the past', path('wis.insight'), path('wis.omens'), path('wis.ancestors'))),
     disc('cha', 'Talk, perform and lead',
@@ -42,7 +42,7 @@ export const ROOT = group('start', 'Start here', '',
         group('waves', 'Waves', 'Storm, water and sound', path('mag.storm'), path('mag.water'), path('mag.sound'))),
       group('nature', 'Nature', 'Stone, plants and beasts', path('mag.stone'), path('mag.growth'), path('mag.shapeshifting')),
       group('mystic', 'Mystic', 'Spirits, light and minds', path('mag.mind'),
-        group('beyond', 'Beyond', 'Spirits, space and time', path('mag.summoning'), path('mag.teleporting'), path('mag.time')),
+        group('beyond', 'Beyond', 'Spirits, space, time and weight', path('mag.summoning'), path('mag.teleporting'), path('mag.time'), path('mag.gravity')),
         group('heavens', 'Light and Dark', 'Sun, moon and shadow', path('mag.light'), path('mag.moon'), path('mag.shadow')))),
     disc('wpn', 'Fight with skill',
       group('close', 'Up Close', 'Blades, fists and shields', path('wpn.melee'), path('wpn.unarmed'), path('wpn.shields')),
