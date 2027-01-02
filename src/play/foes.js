@@ -5,6 +5,7 @@ import { createRockMonster } from '../art/rockmonster.js';
 import { SPIRIT, veil } from '../art/veil.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
 import { foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
+import { ALOOF, EARLY, backOf, missing } from '../rules/hunts.js';
 import { hasteOf, hurtsOf, loadoutOf, playersFor, wayOf } from '../rules/loadout.js';
 import { biteOf, hitOf } from '../rules/hits.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
@@ -67,11 +68,12 @@ export function createFoes(w) {
   const where = (r) => { try { const s = JSON.parse(r.state); return { x: s[0], z: s[2] }; } catch { return null; } };
   /** Asks for the foes that nobody close by thinks for yet. */
   function wake() {
-    const list = [], me = w.me, now = Date.now();
+    const list = [], me = w.me, now = Date.now(), jobs = w.jobs?.() ?? [], fallen = (id) => w.row(id)?.dead > now, due = jobs.length ? missing(jobs, packs, fallen, (s) => zone.sections.open(s)) : null;
+    const early = (m, r) => !!due?.has(m.id) && r.dead - backOf(r.kind, m.id) < now - EARLY - 1000 && ![me, ...w.others()].some((o) => Math.hypot(o.x - m.x, o.z - m.z) < ALOOF); // back before its time, because a job would run short
     for (const p of packs) {
       if (!zone.sections.open(p.section) || Math.hypot(p.x - me.x, p.z - me.z) > WAKE || !open(p.cave ? caves.get(p.cave) : null)) continue;
       const level = foeLevel(Math.min(zone.span[1] + 2, zone.levelAt(p.x, p.z, p.y === undefined ? p.y : p.y + 1) + (p.boss || p.giant ? 1 : 0))), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && (r.level !== level || r.kind !== m.kind) && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
-      for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
+      for (const m of p.members) { const r = w.row(m.id); const soon = r?.dead > now && early(m, r); if (r && !soon && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, ...(soon && { early: true }), state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
     }
     for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper, where(r)) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
     if (list.length) w.ask('claim', { list: list.slice(0, 12) });
