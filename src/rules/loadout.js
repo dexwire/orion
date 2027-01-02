@@ -128,9 +128,11 @@ const GROWS = [[1, 0.85, 0.75], [2, 1.5, 1.4], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5
 const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
 /** How much more a foe can take for every further hero near it. From level 4 on it takes about as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.12 * clamp(level - 1, 0, 3);
+/** Heroes reach the end of a world with two levels less than they once did, and fewer abilities. The boss there has come down with them, in health and in how hard it hits. */
+const SMALLER = 0.87;
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */
-export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (foeById(kind).world ? crowdOf(players) : 1 + shared(level) * (players - 1)));
-export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) ** (foeById(kind).big || foeById(kind).boss ? 0.85 : 1) * (foeById(kind).world ? 1 : 1 + 0.12 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
+export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (foeById(kind).world ? SMALLER * crowdOf(players) : 1 + shared(level) * (players - 1)));
+export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) ** (foeById(kind).big || foeById(kind).boss ? 0.85 : 1) * (foeById(kind).world ? SMALLER : 1 + 0.12 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
 /** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
 export const hasteOf = (level, players = 1) => clamp((level - 1) * 0.1, 0, 0.9) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
 /** How many players a foe was made for, from how much it can take. */
@@ -143,7 +145,7 @@ const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1.3, 1.6, 2]; // four or more below, 
 /** How much of that somebody learns from it: the full amount at their own level or one above, more above that, and nothing from those far below. */
 export const learnsFrom = (hero, foe, top = 20) => TEACHES[clamp(foe - Math.min(hero, top), -4, 4) + 4];
 /** How much of all XP, from foes and from work, a hero of such a level gets. The first level goes by quickly, and from then on each takes longer. */
-const PACE = [1, 0.68, 0.5, 0.41, 0.38, 0.38, 0.38, 0.38, 0.38, 0.38];
+const PACE = [1, 0.55, 0.38, 0.33, 0.31, 0.31, 0.31, 0.31, 0.31, 0.31];
 export const paceAt = (level) => PACE[clamp(level, 1, PACE.length) - 1];
 /** The same for a hero. XP that is not spent yet counts, so that nobody learns faster by saving it up. */
 export const paceOf = (hero) => paceAt(levelFor(spentOn(hero) + hero.xp));

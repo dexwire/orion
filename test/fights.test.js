@@ -33,7 +33,7 @@ test('friends have to work for it too', () => {
 });
 test('every level takes longer than the one before', () => {
   const need = (level) => 6 * level ** 2 + HEAD - (level > 1 ? 6 * (level - 1) ** 2 + HEAD : 6), jobs = (level) => need(level) / ((6 * xpOf('raider', level) + 5) * paceAt(level)); // jobs of six foes until the next one
-  for (let level = 2; level <= 19; level++) assert.ok(jobs(level) > jobs(level - 1), `${level}`); assert.ok(jobs(1) < 1 && jobs(2) < 2.5 && jobs(5) > 6 && jobs(10) > 10, [1, 2, 5, 10].map(jobs).join());
+  for (let level = 2; level <= 19; level++) assert.ok(jobs(level) > jobs(level - 1), `${level}`); assert.ok(jobs(1) < 1 && jobs(2) < 3 && jobs(5) > 6 && jobs(10) > 10, [1, 2, 5, 10].map(jobs).join());
   const hero = newHero('x', { kind: 'fox' }); assert.equal(paceOf(hero), 1); hero.xp = 400; assert.ok(paceOf(hero) < 0.5, 'saving XP up does not make it come faster');
 });
 test('a plain player wins ordinary fights in the game itself, near and far', async () => {
