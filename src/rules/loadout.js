@@ -5,6 +5,7 @@ import { HEAD, canLearn, levelFor, levelOf, spender, spentOn } from './hero.js';
 import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
 import { wayTo } from './tree.js';
+import { CROWD, crowdOf } from './worldboss.js';
 
 /** The paths that suit each of them, the most fitting first. The first is where all of its kind begin, the others come in another order for each. */
 const TAUGHT = {
@@ -103,7 +104,10 @@ export const slotsAt = (level, boss) => (level < 2 ? 0 : clamp(1 + Math.floor((l
  * What a foe knows at a level: { owned: ids, spent: XP, level, moves: abilities it uses, as in foes.js, tough, might, pace, quick: what the others bring }.
  * It buys until it has spent what a hero of that level has.
  */
+/** What one that learns nothing knows: the boss at the end of a world has only what it was born with. */
+const UNTAUGHT = (level) => ({ owned: [], spent: 0, level, moves: [], others: [], tough: 0, might: 0, pace: 0, quick: 0 });
 export const loadoutOf = cached((kind, level, way) => {
+  if (!TAUGHT[kind]) return UNTAUGHT(level);
   const f = foeById(kind), list = course(kind, way), need = level > 1 ? 6 * (level - 1) ** 2 + HEAD : 0, n = need ? list.findIndex(([, spent]) => spent >= need) + 1 || list.length : 0, known = list.slice(0, n).map(([a]) => a), owned = known.map((a) => a.id), sum = [0, 0, 0, 0];
   const usual = f.moves.filter((m) => m[1] > 0), base = usual.reduce((s, m) => s + m[1], 0) / usual.length, moves = [], kinds = {}, slots = slotsAt(level, f.boss || f.big), own = TAUGHT[kind].split(' '), rank = (a) => a.tier + (own.includes(a.path.id) ? 1.5 : 0);
   for (const a of [...known].sort((p, q) => rank(q) - rank(p))) { // the best of what it knows, of its own paths first, but not five of one sort
@@ -125,16 +129,16 @@ const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1
 /** How much more a foe can take for every further hero near it. From level 4 on it takes nearly as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.1 * clamp(level - 1, 0, 3);
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */
-export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (1 + shared(level) * (players - 1)));
-export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) * (1 + 0.07 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
+export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (foeById(kind).world ? crowdOf(players) : 1 + shared(level) * (players - 1)));
+export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) * (foeById(kind).world ? 1 : 1 + 0.07 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
 /** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
 export const hasteOf = (level, players = 1) => clamp((level - 2) * 0.06, 0, 0.6) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
 /** How many players a foe was made for, from how much it can take. */
-export const playersFor = (kind, level, most, id) => clamp(Math.round(1 + (most / healthOf(kind, level, 1, id) - 1) / shared(level)), 1, 5);
+export const playersFor = (kind, level, most, id) => (foeById(kind).world ? 1 + CROWD.reduce((best, c, i) => { const off = (k) => Math.abs(most / healthOf(kind, level, 1, id) - CROWD[k]); return off(i) < off(best) ? i : best; }, 0) : clamp(Math.round(1 + (most / healthOf(kind, level, 1, id) - 1) / shared(level)), 1, 5));
 
 // ---------------------------------------------------------------- What beating one is worth
 /** XP for a fight against one of the own level: about 1 for a beginner, 4 for the strongest, and more for the big ones. */
-export const xpOf = (kind, level) => { const f = foeById(kind), one = Math.min(3.8, 0.85 + 0.24 * (level - 1)); return f.boss ? 7 + one * 3 : f.big ? 3 + one : one; };
+export const xpOf = (kind, level) => { const f = foeById(kind), one = Math.min(3.8, 0.85 + 0.24 * (level - 1)); return f.world ? 20 + one * 8 : f.boss ? 7 + one * 3 : f.big ? 3 + one : one; };
 const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1.3, 1.6, 2]; // four or more below, three, two, one below, the same, one above, two, three, four or more above
 /** How much of that somebody learns from it: the full amount at their own level or one above, more above that, and nothing from those far below. */
 export const learnsFrom = (hero, foe, top = 20) => TEACHES[clamp(foe - Math.min(hero, top), -4, 4) + 4];

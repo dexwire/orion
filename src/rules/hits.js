@@ -17,14 +17,14 @@ const STUFF = {
   fur: ['fire nature', 'ice'], icefur: ['fire blunt', 'ice'], quick: ['shot light', 'blunt'], feather: ['storm shot', 'shadow'], scale: ['ice nature', 'fire blade'], croc: ['ice shadow', 'blade nature'], shell: ['blunt storm', 'blade shot'], frog: ['storm blade', 'ice nature'],
   slime: ['ice light', 'blade blunt'], cap: ['fire blade', 'nature shadow'], plant: ['fire blade', 'storm ice'], straw: ['fire blade', 'shot blunt'], flower: ['ice shadow', 'nature light'],
   bone: ['blunt light', 'shot storm'], dead: ['light fire', 'shadow nature'], wraps: ['fire light', 'shot storm'], spirit: ['shadow light', 'blade blunt'], flame: ['ice shot', 'fire'],
-  metal: ['storm blunt', 'blade fire'], stone: ['blunt nature', 'blade fire shot'], crystal: ['blunt storm', 'light shadow'], gold: ['storm shadow', 'light blade'], ice: ['fire blunt', 'ice shot'], ember: ['ice shadow', 'fire light'],
+  sun: ['ice shadow', 'fire light'], metal: ['storm blunt', 'blade fire'], stone: ['blunt nature', 'blade fire shot'], crystal: ['blunt storm', 'light shadow'], gold: ['storm shadow', 'light blade'], ice: ['fire blunt', 'ice shot'], ember: ['ice shadow', 'fire light'],
 };
 const MADE = {
   raider: 'folk', slinger: 'archer', brute: 'big', hexer: 'mage', wolfkin: 'fur', bearkin: 'fur', ratling: 'quick', croaker: 'frog', sporeling: 'cap', sandscale: 'scale', frosthorn: 'icefur', cinderling: 'flame', restless: 'dead', mourner: 'feather', gloomhoot: 'feather',
   strawman: 'straw', antlered: 'quick', thornbark: 'plant', snapjaw: 'croc', ooze: 'slime', shellback: 'shell', icefur: 'icefur', snowhunter: 'icefur', wrapped: 'wraps', djinn: 'spirit', rustguard: 'metal', digger: 'folk', perched: 'stone', ashscale: 'flame', boneguard: 'bone',
   hareblade: 'quick', petalwitch: 'flower', leafblade: 'quick', tusker: 'big', stalker: 'fur', mossback: 'plant', capbrute: 'cap', shardguard: 'crystal', nightfang: 'dead', gravecaller: 'dead', rocky: 'stone', rockgiant: 'stone',
   oldpetal: 'flower', oldreaper: 'straw', oldivory: 'big', oldcap: 'cap', oldbarrow: 'bone', oldhorn: 'icefur', olddune: 'scale', oldember: 'ember', oldstraw: 'straw', oldbark: 'plant', oldjaw: 'croc',
-  shroomlair: 'cap', rotlair: 'plant', denlair: 'fur', grottolair: 'frog', drownedlair: 'croc', icelair: 'ice', rimelair: 'ice', crystallair: 'crystal', oraclelair: 'spirit', goldlair: 'gold', foremanlair: 'metal', firelair: 'ember', drakelair: 'ember', cryptlair: 'bone', ravenlair: 'feather', tomblair: 'wraps', jackallair: 'gold',
+  shroomlair: 'cap', rotlair: 'plant', denlair: 'fur', grottolair: 'frog', drownedlair: 'croc', icelair: 'ice', rimelair: 'ice', crystallair: 'crystal', oraclelair: 'spirit', goldlair: 'gold', foremanlair: 'metal', firelair: 'ember', drakelair: 'ember', cryptlair: 'bone', ravenlair: 'feather', tomblair: 'wraps', jackallair: 'gold', worldend: 'sun',
 };
 const split = (s) => s.split(' ');
 /** { weak, strong }: the kinds of attack that hurt a foe more, and those that hurt it less. */

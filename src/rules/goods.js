@@ -14,12 +14,12 @@ export const OUTFITS = [
 export const UNDYED = '#8a6a48';
 /** Colours for clothes. The first one is how cloth comes. */
 export const DYES = [[UNDYED, 'Undyed'], ['#d8c8a4', 'Cream'], ['#6a4630', 'Oak'], ['#8a8f98', 'Ash'], ['#8aa83c', 'Moss'], ['#3f8a4a', 'Forest'], ['#e07a2c', 'Pumpkin'], ['#c8402c', 'Poppy'], ['#3f7fc4', 'Sky'], ['#2f8a8a', 'Teal'], ['#4a55b0', 'Dusk'], ['#b84a8a', 'Berry'], ['#e88aa8', 'Blossom'], ['#e8b83c', 'Sun'], ['#7a4ab0', 'Royal purple'], ['#f0ece4', 'Snow'], ['#33313a', 'Midnight']].map(([color, name], i) => ({ id: `dye-${color.slice(1)}`, color, name: i ? `${name} dye` : name, price: !i ? 0 : i < 5 ? 25 : i < 13 ? 40 : 75 }));
-/** Hats, faces and things for the neck: [slot, name, price]. */
+/** Hats, faces and things for the neck: [slot, name, price]. And true for what nobody sells: it has to be won. */
 export const TRINKETS = Object.entries({
-  party: ['hat', 'Party hat', 40], flowers: ['hat', 'Flower crown', 50], bunny: ['hat', 'Bunny ears', 60], chef: ['hat', 'Chef hat', 70], cowboy: ['hat', 'Wide hat', 80], santa: ['hat', 'Winter hat', 90], pumpkin: ['hat', 'Pumpkin', 100], froghood: ['hat', 'Frog hood', 110], tophat: ['hat', 'Top hat', 120], miner: ['hat', 'Miner helm', 130], pirate: ['hat', 'Pirate hat', 140], viking: ['hat', 'Horned helm', 160], wizard: ['hat', 'Wizard hat', 180], crown: ['hat', 'Crown', 400],
+  party: ['hat', 'Party hat', 40], flowers: ['hat', 'Flower crown', 50], bunny: ['hat', 'Bunny ears', 60], chef: ['hat', 'Chef hat', 70], cowboy: ['hat', 'Wide hat', 80], santa: ['hat', 'Winter hat', 90], pumpkin: ['hat', 'Pumpkin', 100], froghood: ['hat', 'Frog hood', 110], tophat: ['hat', 'Top hat', 120], miner: ['hat', 'Miner helm', 130], pirate: ['hat', 'Pirate hat', 140], viking: ['hat', 'Horned helm', 160], wizard: ['hat', 'Wizard hat', 180], crown: ['hat', 'Crown', 400], halo: ['hat', 'Crown of the sun', 2000, true],
   glasses: ['face', 'Glasses', 40], patch: ['face', 'Eye patch', 50], monocle: ['face', 'Monocle', 60], shades: ['face', 'Shades', 70], snorkel: ['face', 'Snorkel', 80], heartglasses: ['face', 'Heart glasses', 90], goggles: ['face', 'Goggles', 100], starglasses: ['face', 'Star glasses', 110],
   bow: ['neck', 'Bow', 30], bell: ['neck', 'Bell', 40], tie: ['neck', 'Tie', 50], scarf: ['neck', 'Scarf', 60], lei: ['neck', 'Flower garland', 80], pearls: ['neck', 'Pearls', 100], medal: ['neck', 'Medal', 120], chain: ['neck', 'Gold chain', 150],
-}).map(([id, [slot, name, price]]) => ({ id, slot, name, price }));
+}).map(([id, [slot, name, price, prize]]) => ({ id, slot, name, price, ...(prize && { prize }) }));
 export const LOOKS = new Map([...OUTFITS.map((o) => ({ ...o, slot: 'outfit' })), ...DYES.map((d) => ({ ...d, slot: 'cloth' })), ...TRINKETS].map((g) => [g.id, g]));
 /** What a look holds for something that is worn. */
 export const wornAs = (g) => g.color ?? g.id;
