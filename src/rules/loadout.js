@@ -129,10 +129,10 @@ const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1
 /** How much more a foe can take for every further hero near it. From level 4 on it takes about as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.12 * clamp(level - 1, 0, 3);
 /** Heroes reach the end of a world with two levels less than they once did, and fewer abilities. The boss there has come down with them, in health and in how hard it hits. */
-const SMALLER = 0.87;
+const SMALLER = 0.87, SOFTER = 0.74; // its health and its blows. Played through with heroes of level 7, who have less to lose than those it was first made for
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */
 export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (foeById(kind).world ? SMALLER * crowdOf(players) : 1 + shared(level) * (players - 1)));
-export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) ** (foeById(kind).big || foeById(kind).boss ? 0.85 : 1) * (foeById(kind).world ? SMALLER : 1 + 0.12 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
+export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) ** (foeById(kind).big || foeById(kind).boss ? 0.85 : 1) * (foeById(kind).world ? SOFTER : 1 + 0.12 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
 /** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
 export const hasteOf = (level, players = 1) => clamp((level - 1) * 0.1, 0, 0.9) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
 /** How many players a foe was made for, from how much it can take. */
