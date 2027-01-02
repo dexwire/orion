@@ -405,13 +405,14 @@ function sledge({ color, coarse = 1, wear = null }) {
     // It is in two parts, so that it can bend at the wrist.
     const wing = new Kit().add(limb([[0, 0, 0], [0.17, 0.08, 0], [WRIST[0] + 0.02, WRIST[1], 0]], [0.07, 0.065, 0.05], 10), BROWN, { top: LIGHT });
     const wingTip = new Kit().add(limb([[-0.02, 0, 0], [0.12, 0.0, 0], [0.3, -0.03, 0]], [0.05, 0.045, 0.015], 10), BROWN, { top: LIGHT });
-    for (const [count, length, z, tones, tip] of [[11, 0.68, 0.03, [SLATE, '#454d58', DARK], '#8d6642'], [10, 0.44, 0.0, [DARK, BROWN], COPPER], [9, 0.27, -0.03, [COPPER, BROWN], LIGHT], [8, 0.15, -0.055, [LIGHT, '#8d6642'], '#d3aa7c']]) {
+    // Every feather is turned a little on its own shaft, so that each lies over the next and no two share a plane.
+    for (const [count, length, z, tones, tip] of [[11, 0.68, 0.035, [SLATE, '#454d58', DARK], '#8d6642'], [10, 0.44, 0.0, [DARK, BROWN], COPPER], [9, 0.27, -0.032, [COPPER, BROWN], LIGHT], [8, 0.15, -0.06, [LIGHT, '#8d6642'], '#d3aa7c']]) {
       for (let i = 0; i < count; i++) {
         const t = i / (count - 1);
         const l = length * (0.75 + t * 0.4);
         const x = t * 0.6, y = 0.06 + Math.sin(t * 2.6) * 0.06;
         const outer = x > WRIST[0];
-        (outer ? wingTip : wing).add(flatPlume, tones[i % tones.length], { at: outer ? [x - WRIST[0], y - WRIST[1], z] : [x, y, z], rot: [0, 0, t * 1.25], scale: [0.13, l, 0.15], finish: 'cloth', skin: 'vane', top: tip });
+        (outer ? wingTip : wing).add(flatPlume, tones[i % tones.length], { at: outer ? [x - WRIST[0], y - WRIST[1], z] : [x, y, z], rot: [0, 0.24, t * 1.25], order: 'ZYX', scale: [0.13, l, 0.05], finish: 'cloth', skin: 'vane', top: tip });
       }
     }
 
