@@ -48,13 +48,14 @@ export function actOf(m) {
       if (m.far) return m.dmg >= 15 ? 'cast' : 'point'; if (m.fx?.lift) return 'raise'; if (m.fx?.sleep || m.drain && m.share) return 'bless';
       if (el === 'rage' || (el === 'sound' && !/paint/.test(path)) || (!m.dmg && /^(cha|int)\./.test(m.id))) return 'roar';
       return ['force', 'stone', 'steel'].includes(el) && m.dmg > 12 ? 'slam' : 'burst';
-    case 'strike': return near(m) ? 'strike' : m.fx?.pull ? 'pull' : path === 'dex.rope-work' ? 'sweep' : m.late || m.dmg < 15 ? 'point' : 'cast';
+    case 'strike': return near(m) ? 'strike' : m.fx?.pull ? 'pull' : path === 'dex.rope-work' || el === 'web' ? 'sweep' : m.late || m.dmg < 15 ? 'point' : 'cast';
     case 'zone': return m.here || (m.stops && !m.far) ? 'plant' : m.follow ? 'burst' : 'cast';
     case 'rain': case 'wall': case 'home': return 'raise';
     case 'trap': return 'plant';
     case 'pet': return m.still ? 'plant' : 'raise';
     case 'heal': return m.all ? 'bless' : 'mend';
     case 'buff': { if (m.form) return 'burst'; if (m.mount) return 'raise'; const kind = boonOf(m); if (kind === 'hide') return 'hide'; if (m.all) return ['rage', 'sound', 'gold', 'force', 'steel'].includes(el) ? 'rally' : 'bless'; return path === 'cra.alchemy' && kind !== 'flex' ? 'mend' : kind === 'run' ? 'spring' : kind; }
+    case 'hook': return 'aim';
     case 'leap': case 'rush': case 'blink': return 'spring';
     default: return 'cast';
   }
@@ -68,9 +69,9 @@ export function foeAct(move, more = {}, weapon = 0) {
 
 // ---------------------------------------------------------------- Sounds: [name, pitch, loudness], see sounds.js
 /** What each thing that magic is made of sounds like. */
-const VOICES = { fire: 'flare', ice: 'frost', storm: 'zap', force: 'thump', steel: 'clash', life: 'bloom', shadow: 'dark', poison: 'hiss', rage: 'roar', gold: 'glint', water: 'surge', stone: 'quake', light: 'shine', moon: 'lull', sound: 'chord', time: 'warp', mind: 'hum', blood: 'heart' };
+const VOICES = { fire: 'flare', ice: 'frost', storm: 'zap', force: 'thump', steel: 'clash', life: 'bloom', shadow: 'dark', poison: 'hiss', rage: 'roar', gold: 'glint', water: 'surge', stone: 'quake', light: 'shine', moon: 'lull', sound: 'chord', time: 'warp', mind: 'hum', blood: 'heart', web: 'catch', gravity: 'warp' };
 /** The same when a lot of it goes off at once. */
-const BLASTS = { fire: ['blaze'], storm: ['storm'], ice: ['nova'], force: ['slam'], stone: ['slam', 0.9], rage: ['roar', 0.85], light: ['nova', 1.25], water: ['surge', 0.75], steel: ['clash', 0.8] };
+const BLASTS = { fire: ['blaze'], storm: ['storm'], ice: ['nova'], force: ['slam'], stone: ['slam', 0.9], rage: ['roar', 0.85], light: ['nova', 1.25], water: ['surge', 0.75], steel: ['clash', 0.8], gravity: ['slam', 0.7] };
 export const voiceOf = (el) => VOICES[el] ?? 'magic';
 export const blastOf = (el, gain = 0.8) => { const [name, pitch = 0.8] = BLASTS[el] ?? [voiceOf(el)]; return [name, pitch, gain]; };
 /** What it sounds like when it hits someone. */
@@ -84,11 +85,11 @@ export function soundOf(m, power = 0) {
   if (path === 'cha.performance' && ['buff', 'heal'].includes(m.do)) return el === 'rage' ? ['thump', 1.2, 1] : ['chord', m.do === 'heal' ? 0.84 : 1, 0.9]; // songs
   if (path === 'cra.alchemy' && m.do === 'buff' && !m.hide) return ['hiss', 1.2, 0.8]; // drunk, and it fizzes
   switch (m.do) {
-    case 'bolt': return actOf(m) === 'aim' ? [m.fast ? 'crossbow' : 'bow', 1, 1] : m.look === 'blade' ? ['swingSword', 1.15, 1] : m.lob || m.look === 'rock' ? ['throw', 1, 0.9] : m.look === 'stone' ? ['sling', 1, 1] : own(0.75, 1.1);
+    case 'bolt': return actOf(m) === 'aim' ? [m.fast ? 'crossbow' : 'bow', 1, 1] : m.look === 'blade' ? ['swingSword', 1.15, 1] : m.lob || m.look === 'rock' ? ['throw', 1, 0.9] : m.look === 'stone' || m.look === 'web' ? ['sling', m.look === 'web' ? 1.25 : 1, 1] : own(0.75, 1.1);
     case 'chain': return el === 'steel' ? ['swingSword', 1.1, 1] : own(1);
     case 'nova': return m.spin ? ['spinning', 1, 1] : m.late ? own(0.6, 0.8) : actOf(m) === 'toss' ? ['throw', 1, 0.8] : big ? blastOf(el) : own(0.8, 0.9);
     case 'cone': case 'line': return m.hits > 1 || actOf(m) === 'strike' ? ['swingSword', 1, 1] : big ? blastOf(el, 0.7) : own();
-    case 'strike': return near(m) ? null : path === 'dex.rope-work' ? ['swingSword', 1.25, 1] : own(0.7);
+    case 'strike': return near(m) ? null : path === 'dex.rope-work' || el === 'web' ? ['swingSword', 1.25, 1] : own(0.7);
     case 'wall': return m.stops && ['stone', 'gold', 'force'].includes(el) ? ['rise', 1.2, 0.9] : own(0.9, 0.85);
     case 'zone': case 'rain': return own(0.9, 0.85);
     case 'trap': return ['setup', 1, 0.9];
@@ -97,6 +98,7 @@ export function soundOf(m, power = 0) {
     case 'buff': { if (m.form) return ['change', 0.8, 1]; if (m.mount) return ['whistle', 1, 0.9]; const kind = boonOf(m); return kind === 'hide' ? ['vanish', 1, 0.9] : kind === 'ward' ? (el === 'steel' ? ['clash', 0.75, 0.8] : ['dome', el === 'stone' || el === 'force' ? 0.75 : 1, 0.8]) : kind === 'run' ? ['dash', 1.15, 0.5] : own(0.8); }
     case 'leap': return ['jump', 0.7, 1.4];
     case 'rush': return ['dash', 1, 0.8];
+    case 'hook': return ['swingSword', 1.45, 1];
     case 'blink': return ['blink', 1, 0.9];
     case 'home': return ['summon', 0.85, 0.8];
     default: return null;

@@ -62,7 +62,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       zone, view, scene, effects, me: null, talking: null, sound: audio.sound, time: () => time, id_: zoneId,
       say: (t) => ui.toast(t), text: (at, t, color, big) => ui.number(at, t, color, big), deny: (what, why) => { ui.deny(what); audio.ui('off'); if (why) ui.toast(why); return false; },
 
-      shake: (v) => { if (settings.shake) cam.shake = Math.min(1.2, Math.max(cam.shake, v)); }, rumble: (...a) => { if (settings.rumble) input.rumble(...a); }, camYaw: () => cam.yaw,
+      shake: (v) => { if (settings.shake) cam.shake = Math.min(1.2, Math.max(cam.shake, v)); }, rumble: (...a) => { if (settings.rumble) input.rumble(...a); }, camYaw: () => cam.yaw, camPitch: () => cam.pitch,
       cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper, at) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500 && !(at && Math.hypot(others.get(keeper).x - at.x, others.get(keeper).z - at.z) > LEND))); },
       others: () => others.list(), spend: (id) => net.act('useItem', { id }), friend: (id) => others.get(id), aim: () => game.locked, target, fell, deed, riding: () => !!mount, fallen: (f) => { gates(); beaten(f); if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
       aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null,

@@ -14,6 +14,8 @@
 //   hits, late          a strike, cone or blast that lands several times, or only after some seconds
 //   stops, give         a zone or wall that foes' shots cannot pass, and stats for everyone inside
 //   form, grow, mount   what you turn into, how big, and what you ride
+//   reel, gather        what pulls brings them right to your feet, or right to the middle
+//   orbit               stones that circle you as long as a zone lasts
 //   move                one of MOVING: a way to get about that the hero does, with everything else it gives always on
 // lock: true lets you keep a target in sight.
 import { BULK } from './bulk.js';
@@ -28,7 +30,7 @@ import { WEAPONS } from './paths/weapons.js';
 export const ELEMENTS = {
   fire: ['#ff7a1c', '#ffe08a'], ice: ['#5cc8ff', '#effbff'], storm: ['#6a8cff', '#e8f0ff'], force: ['#e8b86a', '#fff4d8'], steel: ['#c8d4e8', '#ffffff'], life: ['#5cf08a', '#efffe0'],
   shadow: ['#a04af0', '#f0c8ff'], poison: ['#9ae03c', '#f4ffc0'], rage: ['#ff3c3c', '#ffc0a0'], gold: ['#ffc23c', '#fff6c8'],
-  water: ['#2f8fe8', '#c8f0ff'], stone: ['#b07e4a', '#f4dcb4'], light: ['#ffe25c', '#fffdf0'], moon: ['#a0b0ff', '#f4f6ff'], sound: ['#ff5cc0', '#ffe0f4'], time: ['#3ce0d0', '#eaffff'], mind: ['#d878ff', '#ffe8ff'], blood: ['#d01e3c', '#ff9a9a'],
+  water: ['#2f8fe8', '#c8f0ff'], stone: ['#b07e4a', '#f4dcb4'], light: ['#ffe25c', '#fffdf0'], moon: ['#a0b0ff', '#f4f6ff'], sound: ['#ff5cc0', '#ffe0f4'], time: ['#3ce0d0', '#eaffff'], mind: ['#d878ff', '#ffe8ff'], web: ['#c4d2e4', '#ffffff'], gravity: ['#5a48f0', '#d8d2ff'], blood: ['#d01e3c', '#ff9a9a'],
 };
 /** What each stat is called where it is explained. A share is shown in percent. */
 export const STATS = {
@@ -39,9 +41,9 @@ export const STATS = {
   shots: ['more shot with every attack', 0, 1], pierce: ['more foe that every shot goes through', 0, 1], leech: ['health whenever a sword or hammer hits'], killheal: ['health when a foe falls'], hurtheal: ['health back after every hit you take'], thorns: ['damage to whoever hits you up close'],
   petmight: ['damage by your helpers', 1], pethp: ['longer lives for your helpers', 1], healing: ['stronger healing', 1], potion: ['stronger potions', 1], potions: ['more potions in your belt', 0, 1], gold: ['gold found', 1], airjump: ['more jump in the air', 0, 1], thrift: ['mana back after every spell'],
   eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
-  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], heavy: ['damage when fully charged', 1], quickcharge: ['faster charging', 1], brace: ['less damage taken while you charge', 1], lungs: ['longer flights', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], haggle: [OPEN.shops ? 'better prices in shops' : 'better prices for what you sell', 1],
+  envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], heavy: ['damage when fully charged', 1], quickcharge: ['faster charging', 1], brace: ['less damage taken while you charge', 1], lungs: ['longer flights', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], harvest: ['more from everything you gather', 1], deft: ['faster gathering', 1], reap: ['more XP from gathering', 1], haggle: [OPEN.shops ? 'better prices in shops' : 'better prices for what you sell', 1],
 };
-export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home', 'move'];
+export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home', 'move', 'hook'];
 
 const S = 60; // seconds: a mastery's wait
 const DATA = {
@@ -381,6 +383,7 @@ const FX = { stun: (t) => `stuns for ${secs(t)}`, slow: (t) => `slows for ${secs
 /** What the things say that are on or off. Left out where an ability says it in its own words. */
 export const FLAGS = {
   sneak: () => 'You sneak until you use it again. Foes see only half as far, hardly notice what is behind them, and a blow they did not see coming does half as much again.', pockets: () => 'Sneak up behind a foe to pick its pocket. One that is stunned, held, or busy with somebody else can be robbed without sneaking.', goods: () => 'You can take stolen goods out of camps and dungeons, and no hand in a pocket is ever felt again.',
+  silk: (v) => `Your webs reach ${pct(v)} farther, and are ready again a quarter sooner.`, spots: () => 'You see on the map whatever can be gathered.', longpick: () => 'You gather from five metres away.', busyhands: () => 'Being hit does not stop you from gathering.', regrow: () => 'What you gather is back in half the time.',
   sight: () => 'You see foes on the map.', softland: () => 'You land softly from any height.', wade: () => 'Water does not slow you down.', steady: () => 'You are never slowed or shoved.', timid: () => 'Weak foes leave you alone unless you start it.', runhit: () => 'Attacks no longer slow your steps.',
   climb: () => 'You can climb any wall or cliff: walk into it and hold jump. It takes breath.', cap: (v) => `No single hit can take more than ${pct(v)} of your health.`, aura: (v) => `Friends near you take ${pct(v)} less damage.`, auraMight: (v) => `Friends near you deal ${pct(v)} more damage.`, petguard: (v) => `While a helper is with you, you take ${pct(v)} less damage.`,
   ward: (v) => `The first hit after ${v} quiet seconds does nothing.`, killspeed: (v) => `When a foe falls, you run 30% faster for ${v} seconds.`, still: (v) => `While you stand still, every hit does ${v} less damage.`, calm: () => 'You start to heal by yourself sooner after a fight, and twice as fast.', rescue: () => 'You help friends back on their feet twice as fast.', free: () => 'Burns, poison and frost leave you sooner.',
@@ -418,6 +421,7 @@ const WHAT = {
   leap: (m) => (m.dmg ? `Leaps up to ${m.far} metres and lands for ${m.dmg} damage` : `Leaps up to ${m.far} metres`),
   rush: (m) => (m.dmg ? `Rushes ${m.far} metres through your foes for ${m.dmg} damage` : `Rushes ${m.far} metres before anything can hit you`),
   blink: (m) => `Takes you ${m.far} metres away in a flash${m.dmg ? ` and hits what is ${m.leave ? 'around the spot you left' : 'there'} for ${m.dmg} damage` : ''}`,
+  hook: (m) => (m.dmg ? `Pulls you to a foe up to ${m.far} metres away. You land for ${m.dmg} damage` : `Shoots a line at a wall, a cliff, a roof or a tree up to ${m.far} metres away, and pulls you there`),
   strike: (m) => (m.dmg ? `Strikes one foe${m.far ? ` up to ${m.far} metres away` : ''} for ${m.dmg} damage` : `Reaches one foe${m.far ? ` up to ${m.far} metres away` : ''}`),
 };
 /** What a way to move gives all the time, apart from the move itself. */

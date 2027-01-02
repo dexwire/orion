@@ -341,13 +341,14 @@ const ACTS = {
   /** Picks up something that grows or lies around. id: which one, as in world/finds.js. Everybody finds their own. */
   gather(ctx, { id, kind }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), f = findById(kind); id = text(id, 12);
-    if (!f || !/^(d\d+)?g\d+$/.test(id)) no('There is nothing here.');
-    const { mine: had, now } = takenBy(ctx, hero, actor.world); if (!isBack(had, id, ctx.now)) no('It has to grow back first.');
+    if (!f || !/^(d\d+)?g\d+$/.test(id)) no('There is nothing here.'); const own = derive(hero);
+    const { mine: had, now } = takenBy(ctx, hero, actor.world); if (!isBack(had, id, ctx.now, own.regrow)) no('It has to grow back first.');
     if (ctx.now - (hero.pickedAt ?? 0) < 600) no('One at a time.');
-    had[id] = now; hero.pickedAt = ctx.now; hero.stock = { ...hero.stock, [kind]: Math.min(CARRY, (hero.stock?.[kind] ?? 0) + 1) }; hero.gathered = (hero.gathered ?? 0) + 1;
-    for (const j of jobsOf(hero)) if (j.kind === 'gather' && j.zone === kind && j.world === actor.world && j.have < j.need) j.have++;
+    hero.spare = Math.round(((hero.spare ?? 0) + (own.harvest ?? 0)) * 100) / 100; const many = 1 + Math.floor(hero.spare); hero.spare -= many - 1; // what makes up a whole one comes on top
+    had[id] = now; hero.pickedAt = ctx.now; hero.stock = { ...hero.stock, [kind]: Math.min(CARRY, (hero.stock?.[kind] ?? 0) + many) }; hero.gathered = (hero.gathered ?? 0) + 1;
+    for (const j of jobsOf(hero)) if (j.kind === 'gather' && j.zone === kind && j.world === actor.world) j.have = Math.min(j.need, j.have + many);
     for (const what of ['find', f.sort]) tally(hero, actor.world, what);
-    hero.points = (hero.points ?? 0) + f.tier; const xp = Math.floor(hero.points / POINTS); hero.points -= xp * POINTS; save(ctx, row, hero);
+    hero.points = Math.round(((hero.points ?? 0) + f.tier * (1 + (own.reap ?? 0))) * 100) / 100; const xp = Math.floor(hero.points / POINTS); hero.points -= xp * POINTS; save(ctx, row, hero);
     reward(ctx, row.account, { xp, got: kind });
   },
   /** Takes back something that was stolen. */

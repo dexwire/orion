@@ -32,8 +32,8 @@ export class Me {
     this.potions ??= this.base.potions; this.potions = Math.max(this.potions, Math.min(this.potions + Math.max(0, this.base.potions - (this.mostPotions ?? this.base.potions)), this.base.potions)); this.mostPotions = this.base.potions;
   }
   get wide() { return BODY.r * clamp(this.big ?? 1, 1, 1.7); }
-  reset() { Object.assign(this, { stamina: TUNE.stamina, wind: TUNE.wind, quiet: 9, hurtT: 9, knockX: 0, knockZ: 0, pressed: {}, since: 9, held: null, flash: 0, lastAt: 9, ward: 0, ails: {}, shield: 0, lastWait: 0, fallen: null, airTime: 0, diving: null, jumpT: 9, foeT: 9, sneak: false, bent: false }); }
-  place(x, y, z, yaw) { Object.assign(this, { ride: null, x, y, z, yaw, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, gliding: false, flying: false, attackTime: -1, act: null, held: null, dash: 0, diving: null }); }
+  reset() { Object.assign(this, { stamina: TUNE.stamina, wind: TUNE.wind, quiet: 9, hurtT: 9, knockX: 0, knockZ: 0, pressed: {}, since: 9, held: null, flash: 0, lastAt: 9, ward: 0, ails: {}, shield: 0, lastWait: 0, fallen: null, airTime: 0, diving: null, reel: null, jumpT: 9, foeT: 9, sneak: false, bent: false }); }
+  place(x, y, z, yaw) { Object.assign(this, { ride: null, x, y, z, yaw, vx: 0, vy: 0, vz: 0, speed: 0, grounded: true, gliding: false, flying: false, attackTime: -1, act: null, held: null, dash: 0, diving: null, reel: null }); }
   stat(name) { let v = this.base?.[name] ?? 0; for (const b of this.buffs) { const s = b.stats[name]; if (s) v += s; } return name === 'hp' ? v * (1 + (this.blessing ?? 0)) : v; }
   has(flag) { return !!this.base?.[flag]; }
   hidden() { return this.buffs.some((b) => b.hide); }
@@ -89,7 +89,7 @@ export class Me {
       return;
     }
     if (this.count('feather')) { this.spend('feather'); this.rise(0.6); this.world.say('Your phoenix feather burns up, and you stand again.'); this.world.powers.burst(this, 5, 30 * this.base.scale, 'fire', { push: 5 }); return; }
-    this.hp = 0; this.fallen = { t: 0, help: 0 }; this.act = this.held = this.due = null; this.attackTime = -1; this.gliding = this.flying = false; this.dash = 0; this.diving = null; this.world.sound('heroDown', this); this.world.fell();
+    this.hp = 0; this.fallen = { t: 0, help: 0 }; this.act = this.held = this.due = null; this.attackTime = -1; this.gliding = this.flying = false; this.dash = 0; this.diving = this.reel = null; this.world.sound('heroDown', this); this.world.fell();
   }
   heal(amount, quiet) { if (this.hp <= 0) return 0; const was = this.hp, most = this.stat('hp'); this.hp = Math.min(most, this.hp + amount); const got = this.hp - was; if (got > 0) this.world.deed('heal', got); if (!quiet && got >= 1) this.world.text(this, `+${Math.round(got)}`, '#8af0a0'); return got; }
   cure() { this.ails = {}; }
@@ -167,7 +167,7 @@ export class Me {
     this.attackTime = -1; this.next = false; this.foeT = Math.min(this.foeT, 3);
     this.held = { slot, m, t: 0, power: 0, can: this.has('chargeall') && !!m.dmg && m.do !== 'pet' }; this.act = actOf(m); this.stay = ACTS[this.act].stay; this.actTime = 0; this.actOut = -1;
   }
-  rest(m, power = 0) { this.cool[m.id] = this.waits[m.id] = m.cool * (1 - Math.min(0.6, this.stat('cool'))) * (1 + 0.25 * power); }
+  rest(m, power = 0) { this.cool[m.id] = this.waits[m.id] = m.cool * (1 - Math.min(0.6, this.stat('cool') + (m.el === 'web' && this.stat('silk') ? 0.25 : 0))) * (1 + 0.25 * power); }
   /** Off the horse. Only now does the wait for it begin. */
   getOff(b) { this.rest(MOVES.get(b.id)); this.world.effects.puff({ x: this.x, y: this.y + 0.6, z: this.z }, 14, 2.5, 0.4); this.world.sound('land', this); }
   letGo() {
@@ -238,12 +238,14 @@ export class Me {
     let px = this.vx, pz = this.vz;
     if (this.dash > 0) { const k = 1 - this.dash / TUNE.dashTime, v = TUNE.dashSpeed * (1 - k) ** 1.1 + 4; px = this.dashAt.x * v; pz = this.dashAt.z * v; this.dash -= dt; if (this.dashKind === 'hop') this.dash = Math.min(this.dash, HOP.time); effects.streak(this, dt); if (this.dash <= 0) { this.dash = 0; this.dashRest = TUNE.dashRest; this.vx = px * 0.6; this.vz = pz * 0.6; } }
     if (this.runs) { const r = this.runs; r.left -= dt; px = r.x * r.v; pz = r.z * r.v; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = r; effects.streak(this, dt); r.step?.(); if (r.left <= 0) { this.runs = null; this.dash = 0; r.end?.(); } }
+    if (this.reel) [px, pz] = this.reeling(dt);
     if (this.stunned > 0) this.stunned -= dt;
     px += this.knockX; pz += this.knockZ; const fade = Math.exp(-7 * dt); this.knockX *= fade; this.knockZ *= fade;
     const ox = this.x, oz = this.z, oy = this.y, parts = Math.max(1, Math.ceil((Math.hypot(px, pz) * dt) / 0.3)); // never through a thin wall
     // Nobody runs up a cliff, or jumps up it bit by bit. That takes climbing or wings
     const meant = Math.hypot(px, pz); if (this.grounded) { const s = zone.slope(this.x, this.z, this.y); this.slips = s.much > 1.08; [px, pz] = zone.onFoot(s, px, pz); if (this.slips) { this.vx = damp(this.vx, px, 8, dt); this.vz = damp(this.vz, pz, 8, dt); } } else if (this.gliding || this.climbing > 0 || this.ride) this.slips = false;
     for (let i = 0; i < parts; i++) { this.x += (px * dt) / parts; this.z += (pz * dt) / parts; const ax = this.x - (px * dt) / parts, az = this.z - (pz * dt) / parts; zone.push(this, this.wide, BODY.tall, this.grounded ? TUNE.step : 0.25); if (!this.grounded) this.meetHill(zone, ax, az); }
+    if (this.reel) { const r = this.reel, gone = Math.hypot(this.x - ox, this.z - oz); r.stuck = meant > 2 && gone < meant * dt * 0.35 ? (r.stuck ?? 0) + dt : 0; if (r.stuck) this.vy = Math.max(this.vy, 11); } // hauled up whatever is in the way
     this.climbing = Math.max(0, (this.climbing ?? 0) - dt);
     if (this.has('climb') && mag > 0.3 && input.held('jump') && !this.gliding && !this.runs && this.stamina > 0 && Math.hypot(this.x - ox, this.z - oz) < meant * dt * 0.5) { this.vy = Math.max(this.vy, 4.4); this.grounded = false; this.airTime = 1; this.climbing = 0.3; this.stamina -= 12 * dt; this.rested = 0; if (Math.random() < dt * 8) effects.step(this); }
     // Up and down
@@ -288,10 +290,18 @@ export class Me {
     const r = this.ride, k = Math.min(1, (r.t += dt) / r.time); this.x = r.from.x + (r.to.x - r.from.x) * k; this.z = r.from.z + (r.to.z - r.from.z) * k; this.y = r.from.y + (r.to.y - r.from.y) * k + r.arc * 4 * k * (1 - k); this.grounded = false; this.vx = this.vz = this.vy = 0; this.speed = 0; this.safe = 0.3;
     if (k < 1) return; this.ride = null; this.y = r.to.y; this.grounded = true; this.world.sound('land', this); this.world.effects.step(this);
   }
+  /** On a line, on the way to what it holds on to: a spot, or a foe. Returns how fast it goes along the ground. */
+  reeling(dt) {
+    const r = this.reel, to = r.foe ? { x: r.foe.x, y: r.foe.y + 0.3, z: r.foe.z } : r.to, dx = to.x - this.x, dz = to.z - this.z, flat = Math.hypot(dx, dz) || 0.01, dy = to.y + (flat > 1.5 && !r.foe ? 0.9 : 0) - this.y, l = Math.hypot(flat, dy);
+    r.left -= dt; if (flat < (r.foe ? r.foe.r + 0.9 : 0.5) && Math.abs(dy) < 1.2) r.there = true;
+    if (r.there || r.left <= 0 || this.hp <= 0) { this.reel = null; this.dash = 0; this.vx = (dx / flat) * (r.ledge ? 2 : 4); this.vz = (dz / flat) * (r.ledge ? 2 : 4); this.vy = r.foe ? 0 : r.ledge ? 2 : 4.5; this.safe = Math.max(this.safe ?? 0, 0.15); r.end?.(r.there); return [this.vx, this.vz]; }
+    this.grounded = false; this.airTime = 1; this.gliding = this.flying = false; this.runs = null; this.dash = Math.max(this.dash, 0.05); this.dashKind = 'dash'; this.dashAt = { x: dx / flat, z: dz / flat }; this.yaw = Math.atan2(-dx, -dz);
+    const v = Math.min(r.v, l / dt); this.vy = (dy / l) * v; return [(dx / l) * v, (dz / l) * v];
+  }
   /** Whether what the hero is doing flies to where it is aimed. */
-  aims() { const m = this.held?.m; return !!(ARMS[this.weapon].far || (m && (m.far || m.do === 'bolt'))); }
+  aims() { const m = this.held?.m; if (m?.do === 'hook' && !m.dmg) return false; return !!(ARMS[this.weapon].far || (m && (m.far || m.do === 'bolt'))); }
   aimAt() { if ((this.attackTime < 0 && !this.act) || (this.attackTime >= 0 && !ARMS[this.weapon].far)) { this.wantYaw = null; return; } const m = this.held?.m ?? this.due?.m, far = ARMS[this.weapon].far, leaps = m && ['leap', 'rush', 'blink', 'move'].includes(m.do); if (this.act && !m && this.attackTime < 0) return; // it is on its way already
-    const t = leaps ? this.world.target(this, m.far || 6) : m ? this.world.target(this, m.far || (m.do === 'bolt' ? 20 : 6), !!(m.far || m.do === 'bolt')) : this.world.target(this, far ? ARMS[this.weapon].shot.far * (1 + this.stat('far')) + 2 : 6, far); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
+    const t = m?.do === 'hook' && !m.dmg ? null : leaps ? this.world.target(this, m.far || 6) : m ? this.world.target(this, m.far || (m.do === 'bolt' ? 20 : 6), !!(m.far || m.do === 'bolt')) : this.world.target(this, far ? ARMS[this.weapon].shot.far * (1 + this.stat('far')) + 2 : 6, far); this.wantYaw = t ? Math.atan2(this.x - t.x, this.z - t.z) : ARMS[this.weapon].far || this.held ? this.world.camYaw() : null; }
 
   /** The swing under way. Held back at the top of it, it charges, for someone who has learned that. */
   strike(dt, input) {
