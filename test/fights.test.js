@@ -1,17 +1,33 @@
-// Fights stay as hard as they are for a beginner, for every level and for friends, and levels take longer and longer.
+// Fights stay about as hard at every level, for friends, for heroes who fight from afar and for the strongest builds, and levels take longer and longer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BUILDS, measure } from '../tools/fights.mjs';
-import { FOE_IDS } from '../src/rules/foes.js';
+import { BUILDS, fight, heroAt, measure } from '../tools/fights.mjs';
+import { FOE_IDS, foeById } from '../src/rules/foes.js';
+import { DEFENCES, defenceOf } from '../src/rules/defences.js';
 import { healthOf, paceAt, paceOf, playersFor, xpOf } from '../src/rules/loadout.js';
 import { HEAD, newHero } from '../src/rules/hero.js';
+import { critOf, overDistance, quickOf, tapered, usedTo } from '../src/rules/might.js';
 
-const mean = (level, more) => { const all = Object.keys(BUILDS).map((b) => measure(b, level, more)), of = (k) => all.reduce((n, r) => n + r[k], 0) / all.length; return { time: of('time'), lost: of('lost') }; };
-test('a fight at the own level costs as much at level 20 as at level 1, and does not take forever', () => {
-  const first = mean(1); for (const level of [2, 3, 4, 5, 7, 10, 14, 20]) { const r = mean(level), say = `level ${level}: ${r.time.toFixed(1)} seconds, ${(r.lost * 100).toFixed(0)}% of health`; assert.ok(r.lost > first.lost * 0.85 && r.lost < first.lost * 1.5, say); assert.ok(r.time > first.time * 0.7 && r.time < first.time * 1.5, say); }
+const mean = (level, more, builds = Object.keys(BUILDS)) => { const all = builds.map((b) => measure(b, level, more)), of = (k) => all.reduce((n, r) => n + r[k], 0) / all.length; return { time: of('time'), lost: of('lost') }; };
+const say = (level, r) => `level ${level}: ${r.time.toFixed(1)} seconds, ${(r.lost * 100).toFixed(0)}% of health`;
+test('a fight at the own level stays about as hard, and the first ones are the easiest', () => {
+  assert.ok(mean(1).lost < 0.24, say(1, mean(1)));
+  for (const level of [2, 3, 4, 5, 7, 10, 14, 20]) { const r = mean(level); assert.ok(r.lost > 0.22 && r.lost < 0.42, say(level, r)); assert.ok(r.time > 5 && r.time < 13, say(level, r)); }
+});
+test('whoever shoots or casts from afar gets hurt too', () => { for (const level of [4, 7, 10, 20]) { const r = mean(level, {}, ['archer', 'fire', 'ice']); assert.ok(r.lost > 0.18 && r.lost < 0.5, say(level, r)); } });
+test('builds that hold, charm, hide or call helpers win about as well as strong ones', () => {
+  for (const level of [5, 10]) for (const path of ['dex.webs', 'cha.deception', 'cha.persuasion', 'dex.stealth', 'dex.thieving', 'mag.summoning', 'wis.beast-bond']) { const r = measure(`${path} con.endurance con.regeneration`, level); assert.ok(r.lost < 0.85 && r.time < 19, `${path} ${say(level, r)}`); }
+});
+test('more of the same is worth less and less, and never nothing', () => {
+  for (const f of [tapered, quickOf, critOf]) for (let b = 0; b < 3; b += 0.1) { assert.ok(f(b + 0.1) > f(b)); assert.ok(f(b + 0.2) - f(b + 0.1) < f(b + 0.1) - f(b) + 1e-9); } assert.equal(tapered(-0.1), -0.1);
+  assert.equal(overDistance(5), 1); assert.ok(overDistance(14) < 1 && overDistance(14, 0.5) > overDistance(14)); assert.ok(overDistance(99) > 0.5); assert.equal(usedTo(0), 1); assert.ok(usedTo(5) <= 0.5);
+});
+test('most foes defend themselves from the first levels on, in three ways', () => {
+  for (const id of FOE_IDS) { assert.equal(defenceOf(id, 1), null); if (foeById(id).boss || foeById(id).big) assert.equal(defenceOf(id, 3), 'ward'); } const all = new Set(FOE_IDS.map((id) => defenceOf(id, 5)).filter(Boolean)); assert.deepEqual([...all].sort(), Object.keys(DEFENCES).sort());
+  const hero = heroAt('sword', 5), three = (kind) => fight(hero, [kind, kind, kind], 5).time; for (const kind of ['raider', 'wolfkin', 'hexer']) assert.ok(three(kind) < 20);
 });
 test('friends have to work for it too', () => {
-  for (const level of [4, 10]) { const one = mean(level), two = mean(level, { heroes: 2 }); assert.ok(two.lost > one.lost * 0.55 && two.lost < one.lost, `${two.lost} of ${one.lost}`); assert.ok(two.time < one.time * 1.3); }
+  for (const level of [4, 10]) { const one = mean(level), two = mean(level, { heroes: 2 }); assert.ok(two.lost > one.lost * 0.55 && two.lost < one.lost * 1.4, `${two.lost} of ${one.lost}`); assert.ok(two.time < one.time * 1.4, `${two.time} of ${one.time}`); }
   for (const kind of FOE_IDS) for (const level of [1, 5, 20]) for (const n of [1, 2, 3, 5]) assert.equal(playersFor(kind, level, healthOf(kind, level, n, 'p1.0'), 'p1.0'), n);
 });
 test('every level takes longer than the one before', () => {

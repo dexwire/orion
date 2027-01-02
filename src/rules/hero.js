@@ -89,7 +89,7 @@ export function unlearn(hero, a) {
   return true;
 }
 /** Damage of a blow. It grows with what one knows about the weapon, and a little with everything else. */
-const blowOf = (arm, grown) => (11 + (Math.min(12, arm.rank + grown * 0.5) - 1) * 3.2) * ARMS[arm.weapon].hits;
+const blowOf = (arm, grown) => (11 + (Math.min(12, (arm.rank || Math.min(1, grown) * (1 + grown * 0.25)) + grown * 0.5) - 1) * 3.2) * ARMS[arm.weapon].hits; // whoever lives by something else learns to throw a punch too
 export const damageWith = (hero, skill, weapon) => Math.round(blowOf({ ...skill, weapon }, levelOf(hero) - 1));
 const COUNTS = { str: { melee: 0.012, push: 0.02 }, dex: { speed: 0.004, crit: 0.004 }, con: { hp: 3 }, int: { cool: 0.006, mp: 1 }, wis: { healing: 0.02, regen: 0.06 }, cha: { petmight: 0.02, gold: 0.02 }, mag: { spell: 0.012, mp: 3, mregen: 0.06 }, wpn: { melee: 0.008, ranged: 0.012 }, cra: { potion: 0.02, hp: 1 } };
 /** Everything that adds up: the stats of a hero, and flags such as lock and dash. */

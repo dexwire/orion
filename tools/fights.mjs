@@ -47,9 +47,9 @@ export function fight(hero, foes, at, { heroes = 1, dodges = 0.6, way = 0, most 
   /* a hero with shots keeps away from those who only fight up close */ const held = (f) => STOPS.some((k) => f.fx[k] > 0) || f.fx.root > 0 || f.fx.slow > 0;
   /** One blow on one foe. area: cannot be dodged. breaks: gets through a guard. */
   function land(f, base, kind, { area, breaks, pet, tick } = {}) {
-    if (f.hp <= 0) return; let extra = 0; if (!pet && distant) base *= overDistance(Math.min(16, f.near ? f.gap : 9), stat('far')); if (!pet) { extra = stat('might') + stat(kind); if (f.hp >= f.all * 0.98) extra += stat('first'); if (f.hp < f.all / 2) extra += stat('finish'); if (held(f)) extra += stat('held'); if (lost > s.hp / 2) extra += stat('grit'); extra += stat('revenge') * 0.6; }
-    const burst = pet || tick ? 0 : next1; if (burst) next1 = 0; let d = base * (1 + tapered(extra) + burst) * (pet ? 1 : 1 + 0.03 + critOf(stat('crit'))) * (f.fx.weak > 0 ? 1.3 : 1) * (exposed(f.fx) ? OPENED : 1);
-    if (f.shell > 0) { f.shell--; d *= 1 - WARDED; } else if (f.guard > 0 && !tick) { if (breaks) f.guard = 0; else d *= 1 - GUARDED; } else if (f.ready && !area && !tick && !held(f)) { f.ready = false; d = 0; }
+    if (f.hp <= 0) return; let extra = 0; if (!pet && distant) base *= overDistance(Math.min(16, f.near ? f.gap : 9), stat('far')); if (!pet) { extra = stat('might') + stat(kind); if (f.hp >= f.all * 0.98) extra += stat('first'); if (f.hp < f.all / 2) extra += stat('finish'); if (held(f)) extra += stat('held'); if (lost > s.hp / 2) extra += stat('grit'); extra += stat('revenge') * 0.6; if (hidden > 0) extra += stat('back'); }
+    const burst = pet || tick ? 0 : next1; if (burst) next1 = 0; let d = heroes * base * (1 + tapered(extra) + burst) * (pet ? 1 : 1 + 0.03 + critOf(stat('crit'))) * (f.fx.weak > 0 ? 1.3 : 1) * (exposed(f.fx) ? OPENED : 1);
+    if (f.shell > 0) { f.shell -= heroes; d *= 1 - WARDED; } else if (f.guard > 0 && !tick) { if (breaks) f.guard = 0; else d *= 1 - GUARDED; } else if (f.ready && !area && !tick && !held(f)) { f.ready = false; d = 0; }
     f.hp -= d; f.fx.sleep = 0; if (f.hp <= 0) lost = Math.max(0, lost - stat('killheal'));
   }
   const alive = () => list.filter((f) => f.hp > 0), spread = (n, run) => { const l = alive(); for (let i = 0; i < l.length && n > 0.05; i++, n--) run(l[i], Math.min(1, n)); };
