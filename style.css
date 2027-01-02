@@ -718,3 +718,11 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 @media (max-height: 34rem) { .hub h2 { font-size: clamp(1.5rem, 8vh, 2.4rem); } .hub .menu-list { gap: 0; } .hub .menu-list button { min-height: clamp(1.7rem, calc((100vh - 6.5rem) / 9), 2.35rem); padding-block: 0; line-height: 1; } .hub .menu-list svg { height: 1.5rem; } }
 @media (orientation: portrait) and (min-height: 34.01rem) { .panel.game[data-page='pause'] { padding-bottom: 4rem; } .hub .menu-list button { min-height: clamp(2.4rem, 6vh, 3.7rem); } }
 @media (max-height: 34rem) { .leave { position: absolute; right: 1.5rem; top: 5rem; gap: 0.6rem; } .leave button { min-height: 2rem; padding-block: 0.2rem; } .leave ~ *, .says { padding-right: 16rem; } }
+
+/* The quest giver to go to: a golden mark over their head, or at the rim of the picture */
+.guide { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.15rem; font-weight: 800; line-height: 1.05; white-space: nowrap; will-change: transform; }
+.guide b { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #ffc83c; color: #1a1410; border: 3px solid #1a1410; font: 900 1.6rem/1 'Alegreya Sans', sans-serif; box-shadow: 0 0 1.1rem #ffc83c90; animation: guide 1.1s infinite alternate ease-in-out; }
+.guide span { color: #ffe9b0; font-size: 1rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.guide span:empty { display: none; }
+@keyframes guide { to { translate: 0 -0.35rem; } }
+@media (prefers-reduced-motion: reduce) { .guide b { animation: none; } }

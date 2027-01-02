@@ -15,6 +15,7 @@ import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
 import { healthOf, learnsFrom, paceOf, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
+import { LANDS, OPENED, QUESTS, questMark, split, wayOn } from '../rules/sections.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
 export const TABLES = {
@@ -375,12 +376,13 @@ const ACTS = {
     const gold = list.reduce((m, [id, n]) => m + n * findById(id).price, 0); for (const [id] of list) delete hero.stock[id]; hero.gold += Math.round(gold * (1 + Math.min(0.5, derive(hero).haggle ?? 0))); save(ctx, row, hero);
   },
   /** Takes on a job. kind: see counts above, or gather, steal, spy or trial. zone: the dungeon, the biome, or what to gather, to take, to watch or to train, if it matters. */
-  bounty(ctx, { kind, name, zone, level, hint }) {
+  bounty(ctx, { kind, name, zone, level, hint, section }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind); zone = text(zone, 32); name = text(name, 48); hint = text(hint, 160);
     if (jobsOf(hero).length >= JOBS) no(`You have ${JOBS} jobs already. Finish one first.`);
     if (!foe && !(['boss', 'any'].includes(kind) && /^d\d+$/.test(zone)) && !(kind === 'wild' && livesIn(zone).length) && !QUIET[kind]?.(zone)) no('Nobody asked for that.');
-    if (jobsOf(hero).some((j) => j.kind === kind && j.zone === zone && j.world === actor.world)) no('You are on that already.');
-    level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
+    section = kind !== 'trial' && Number.isInteger(section) && section >= 0 && section < LANDS ? section : undefined; // the land that asked for it. Trials belong to none
+    if (jobsOf(hero).some((j) => j.kind === kind && j.zone === zone && j.world === actor.world && j.section === section)) no('You are on that already.');
+    level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, section, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
     if (kind === 'trial') { const t = trialOf(zone, hero); if (!t) no('You have passed every trial of this.'); return take({ name: t.name, hint: t.text, need: t.need, deed: t.deed, xp: t.xp, gold: 20 * (t.rank + 1) }); }
     if (kind === 'gather') { const { tier } = findById(zone); return take({ need: NEED[tier], xp: 4 + tier, gold: 20 + tier * 10 }); }
     if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: 5, gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
@@ -393,10 +395,20 @@ const ACTS = {
     hero.jobs = jobsOf(hero).filter((q) => q !== j);
     if (j.kind === 'gather') { const left = (hero.stock?.[j.zone] ?? 0) - j.need; hero.stock = { ...hero.stock, [j.zone]: Math.max(0, left) }; if (!hero.stock[j.zone]) delete hero.stock[j.zone]; } // they are handed over
     if (j.kind === 'trial') hero.trials = { ...hero.trials, [j.zone]: (hero.trials?.[j.zone] ?? 0) + 1 };
-    save(ctx, row, hero);
+    save(ctx, row, hero); counted(ctx, j);
     reward(ctx, row.account, { gold: j.gold, xp: j.xp });
   },
   dropBounty(ctx, { id }) { const { row, hero } = mine(ctx); hero.jobs = jobsOf(hero).filter((q) => q.id !== id); save(ctx, row, hero); },
+  /** Buys the way into the next land, for everyone in this world. Those who are there pay the same each, and whoever has less gives what they have. land: the newest one that is open, so that nobody buys two by accident. */
+  unlock(ctx, { land }) {
+    const { row } = mine(ctx), { world, zone } = ctx.db.actors.get(row.account), way = landsOf(ctx, world);
+    if (way.land === null) no('Every land is open already.'); if (way.land !== land) no('Somebody has opened that already.'); if (!way.ready) no(`Finish ${QUESTS} different quests here first.`);
+    const all = ctx.db.actors.where('world', world).map((a) => ({ account: a.id, row: ctx.db.heroes.get(a.hero) })).filter((a) => a.row).map((a) => ({ ...a, hero: readHero(a.row.data) })), parts = split(way.price, all.map((a) => a.hero.gold));
+    if (!parts) no(all.length > 1 ? `That costs ${way.price} gold. All of you together do not have that much.` : `That costs ${way.price} gold. You do not have that much.`);
+    const paid = {}; all.forEach((a, i) => { paid[a.account] = parts[i]; if (parts[i]) { a.hero.gold -= parts[i]; save(ctx, a.row, a.hero); } });
+    ctx.db.marks.put({ id: `${world}/${OPENED}`, world, name: OPENED, value: land + 1 }); for (const name of way.done) ctx.db.marks.del(`${world}/${name}`);
+    tell(ctx, zone, row.account, { k: 'opened', land: land + 1, by: row.name, paid });
+  },
   build(ctx, { id }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), p = PROJECTS[id], done = markOf(ctx, actor.world, `town:${id}`);
     if (!p || done >= p.most) no('That is finished.');
@@ -406,6 +418,12 @@ const ACTS = {
     tell(ctx, actor.zone, row.account, { k: 'built', id, by: hero.name });
   },
 };
+const landsOf = (ctx, world) => wayOn(markOf(ctx, world, OPENED), ctx.db.marks.where('world', world));
+/** Writes down that a quest of the newest open land is done. The first ones count, each once, no matter who in this world did them. */
+function counted(ctx, j) {
+  const way = landsOf(ctx, j.world), name = questMark(j.section, j); if (way.land === null || j.section !== way.land || way.ready || way.done.includes(name)) return;
+  ctx.db.marks.put({ id: `${j.world}/${name}`, world: j.world, name, value: j.gold });
+}
 const market = (ctx, row) => markOf(ctx, ctx.db.actors.get(row.account)?.world, 'town:forge');
 /** What others get to see of a hero. The level is for the foes, which are as strong as those who come. */
 function shown(hero) { return JSON.stringify({ ...hero.look, level: levelOf(hero), bulk: derive(hero).bulk }); }

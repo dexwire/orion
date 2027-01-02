@@ -50,13 +50,13 @@ export function createOthers(scene, w) {
 
 // ---------------------------------------------------------------- Folk
 
-export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', scout: 'Scout', warden: 'Warden', guide: 'Guide', master: 'Master', folk: '' };
+export const ROLES = { tailor: 'Tailor', trader: 'Trader', hatter: 'Hatter', steward: 'Steward', crier: 'Town crier', elder: 'Elder', keeper: 'Quest giver', warden: 'Warden', guide: 'Guide', master: 'Master', folk: '' };
 /** What somebody does, in words. */
 export const roleOf = (f) => (f.role === 'master' ? `Master of ${MASTERS[f.disc][0]}` : ROLES[f.role] ?? '');
-const OUTFIT = { tailor: { outfit: 'coat', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', cloth: '#3f7fc4' }, elder: { weapon: 3, cloth: '#3f8a4a' }, scout: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, cloth: '#4a5f8a', size: 3 } };
+const OUTFIT = { tailor: { outfit: 'coat', cloth: '#3f6a8a' }, trader: { weapon: 3, cloth: '#7a4ab0' }, hatter: { hat: 'tophat', cloth: '#b84a8a' }, steward: { outfit: 'royal', hat: 'crown', cloth: '#a8323a', size: 3 }, crier: { hat: 'pirate', cloth: '#3f7fc4' }, elder: { weapon: 3, cloth: '#3f8a4a' }, keeper: { outfit: 'coat', hat: 'cowboy', weapon: 2, cloth: '#4f7a4a' }, master: { outfit: 'robe', cloth: '#b0342c', size: 3 }, warden: { outfit: 'plate', weapon: 1, cloth: '#4a5f8a', size: 3 } };
 const ROBES = { str: '#b0342c', dex: '#c8922c', con: '#4a7a4a', int: '#3f6ab0', wis: '#2f8a7a', cha: '#b84a8a', mag: '#6a45b0', wpn: '#5a5f6a', cra: '#8a5a34' };
 const LINES = [
-  ['Lovely day for it. Whatever it is.', 'The road past the gate gets rougher the further you go.', 'Nobody is born with a sword. You learn one thing, then the next.'], ['They say the mirror in the castle shows other worlds. Friends step right out of it.', 'If a circle on the ground turns red, do not stand in it. That is all I know about fighting.'],
+  ['Lovely day for it. Whatever it is.', 'They open one gate at a time. Do enough for the quest giver outside, and the next one is for sale.', 'Nobody is born with a sword. You learn one thing, then the next.'], ['They say the mirror in the castle shows other worlds. Friends step right out of it.', 'If a circle on the ground turns red, do not stand in it. That is all I know about fighting.'],
   ['Two or three foes at once is plenty for a start. Come back when you know more.', 'Whatever you learn about a weapon makes it better. Hold on to one for a while.'], ['Wings? You grow them, if you have done enough. Or so I heard.', 'The big ones made of stone take a while to get up. That is when you hit them.'], ['The steward will build you anything, for gold.', 'The trader sells things that go bang. Good for when you are in over your head.'],
 ];
 const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -68,7 +68,7 @@ export function createFolk(scene, zone, w) {
   const all = zone.folk.map((f) => Object.assign(still(), { ...f, y: f.y ?? zone.floor(f.x, f.z, zone.height(f.x, f.z) + 0.8), home: { x: f.x, z: f.z, yaw: f.yaw }, wait: 1 + Math.random() * 4, goal: null, quiet: true, line: 0 })); let busy = false;
   const show = (f) => { busy = true; f.coming = true; const look = folkLook(f); loadLook(look).then(() => { f.model = createCharacter(look); f.tall = f.model.tall; if (f.role === 'folk' || f.role === 'steward' || f.role === 'crier' || f.role === 'hatter') f.model.weapon.visible = false; scene.add(f.model.root); }).catch((e) => console.error(e)).finally(() => { busy = false; }); };
   return {
-    all, near(x, z, r) { let best = null, d = r; for (const f of all) { const l = Math.hypot(f.x - x, f.z - z); if (l < d && Math.abs(f.y - w.me.y) < 2.5) { d = l; best = f; } } return best; },
+    all, near(x, z, r) { let best = null, d = r; for (const f of all) { const l = Math.hypot(f.x - x, f.z - z); if (l < d && zone.sections.open(f.section) && Math.abs(f.y - w.me.y) < 2.5) { d = l; best = f; } } return best; },
     says(f) { const rand = random((f.seed ?? 1) + 5), set = LINES[Math.floor(rand() * LINES.length)]; return set[f.line++ % set.length]; },
     update(dt, time) {
       let next = null, close = 1e9;

@@ -17,12 +17,12 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   assert.equal(new Set(land.folk.map((f) => f.name)).size, land.folk.length, 'everybody has a name of their own');
   assert.ok(Math.hypot(land.town.glass.x, land.town.glass.z + 25) < 8); assert.equal(land.chests.length, 0); assert.ok(!land.props.some((q) => q.kind === 'treasure') && land.props.some((q) => q.kind === 'stall')); // the mirror hangs in the castle, and chests are out for now
   for (const role of ['steward', 'crier']) assert.ok(land.folk.some((f) => f.role === role), role);
-  assert.ok(land.packs.every((p) => land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined) === 1), 'easy for somebody new');
+  for (const p of land.packs) assert.equal(land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined), 1 + land.sections.tough(p.section), 'easy for somebody new, and a little less so in the lands that open last');
   for (const p of land.packs) assert.ok(!land.haven(p.x, p.z, p.cave ? p.y + 1 : undefined), 'no foes in towns');
   land.span = [3, 9]; const rim = Math.max(...land.packs.map((p) => land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined))), near = Math.min(...land.packs.map((p) => land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined)));
-  assert.deepEqual([near, rim], [3, 9], 'the levels of the heroes, the lowest near the town and the highest far out');
+  assert.deepEqual([near, rim], [3, 11], 'the levels of the heroes, the lowest near the town, and two above the highest far out');
   assert.equal(land.folk.filter((f) => f.role === 'warden').length, land.dungeons.length); assert.ok(land.dungeons.length >= 10);
-  for (let i = 0; i < 7; i++) assert.ok(land.folk.some((f) => f.role === 'scout' && f.id === `s${i}`), `a scout behind gate ${i}`);
+  for (let i = 0; i < 17; i++) assert.equal(land.folk.filter((f) => f.role === 'keeper' && f.section === i).length, 1, `a quest giver in land ${i}`);
   // Below the ground there are towns in lands of their own, which are never met above
   assert.ok(land.unders.length >= 4); for (const b of Object.keys(BELOW)) assert.ok(!BIOMES.includes(b)); for (const b of ['fungal', 'shard']) assert.ok(!BIOMES.includes(b)); assert.ok(!land.props.some((p) => ['goldvein', 'icespikes', 'giantshroom'].includes(p.kind)), 'no mines, ice caves or giant mushrooms above');
   for (const d of land.unders) {
