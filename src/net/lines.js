@@ -1,11 +1,11 @@
 // Lines from browser to browser (WebRTC). The database only passes on the two letters that are needed to find each other. STUN servers tell a browser its own address, and see nothing of the game.
-const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], GATHER = 2500, FRESH = 12000;
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }], GATHER = 2500, GRACE = 250, FRESH = 12000; // GRACE: once the address as others see it is known, the rest hardly matters, and a server that does not answer is not waited for
 
 /** post(page, letter): gives a letter to the database, for one browser. */
 export function createLines(post) {
   const waiting = new Map(), held = new Map(); let welcome = () => null;
   const raw = (data) => (typeof data === 'string' ? new Uint8Array(0) : new Uint8Array(data)); // text comes only from older versions of the game
-  const gathered = (pc) => new Promise((ok) => { const end = () => { clearTimeout(t); ok(); }, t = setTimeout(end, GATHER); if (pc.iceGatheringState === 'complete') end(); else pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') end(); }); });
+  const gathered = (pc) => new Promise((ok) => { const end = () => { clearTimeout(t); ok(); }, t = setTimeout(end, GATHER); if (pc.iceGatheringState === 'complete') end(); else pc.addEventListener('icecandidate', (e) => { if (e.candidate?.type === 'srflx') setTimeout(end, GRACE); }); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') end(); }); });
   const wire = (pc, ch) => ({ send: (bytes) => { if (ch.readyState === 'open') ch.send(bytes); }, busy: () => ch.bufferedAmount, close: () => { ch.onclose = null; pc.onconnectionstatechange = null; ch.close(); pc.close(); } });
   const watch = (pc, ch, lost) => { let over = false; const end = () => { if (!over) { over = true; pc.close(); lost(); } }; ch.onclose = end; pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) end(); }; };
   async function answer(from, letter) {
