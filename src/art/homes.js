@@ -35,6 +35,25 @@ const HOMES = {
     porthole(kit, [0, 1, -1.35], 0, 0.72, { door: true, color: low, glass: '#d8ffb0' }); for (const a of [0.15, 1.5, 2.9]) window_(kit, 1.42, a, 1.7, 0.3, '#d8ffb0');
     for (const s of [-1, 1]) kit.add(limb([[s * 1.1, -0.3, -1.2], [s * 1.25, 1.2, -1.35], [s * 0.7, 2.15, -1.55], [s * 0.1, 2.35, -1.6]], [0.1, 0.08, 0.06, 0.02], 8), '#8a9a5a');
   },
+  // Put together from parts that other people are still looking for: odd planks, patches of tin, a wheel, a pipe, and a funnel for a roof
+  gremlin(kit, seed, rand) {
+    const [tin, glow, rust] = [['#6f8f86', '#b8ff5a', '#a8582c'], ['#9a7a4a', '#7af0ff', '#8a3f2a'], ['#6a6f8a', '#ffc23c', '#b0703a']][seed], metal = { finish: 'metal' };
+    kit.add(rod(1.72, 1.86, 3.3, 18), DARK, { at: [0, 0.85, 0] });
+    ring8(22, (a, i) => { const h = 2.1 + rand() * 0.5; kit.add(box(), ['#6a4a30', '#8a6444', '#5a4636', '#7f6a50'][Math.floor(rand() * 4)], { at: round(1.9, a, h / 2 - 0.5), rot: [0.05, -a - Math.PI / 2, (rand() - 0.5) * 0.1], order: 'YXZ', scale: [0.5 + rand() * 0.1, h + 1, 0.13], skin: 'wood' }); });
+    const patch = (a, y, w, h, c, lean) => { const at = (u, v, r = 2.06) => { const b = a + (u * Math.cos(lean) - v * Math.sin(lean)) / 2.06; return round(r, b, y + u * Math.sin(lean) + v * Math.cos(lean)); }; kit.add(box(), c, { at: at(0, 0, 2), rot: [0, -a - Math.PI / 2, -lean], order: 'YXZ', scale: [w, h, 0.07], ...metal }); for (const u of [-1, 1]) for (const v of [-1, 1]) kit.add(ball(6, 4), '#e0d0b8', { at: at(u * w * 0.4, v * h * 0.4), scale: 0.05, ...metal }); };
+    patch(-0.55, 0.75, 0.85, 0.7, tin, 0.15); patch(-2.5, 1.5, 0.75, 0.85, rust, -0.2); patch(0.75, 1.3, 0.9, 0.75, tin, -0.12); patch(2.2, 0.8, 0.9, 0.9, rust, 0.1); patch(3.2, 1.6, 0.7, 0.6, tin, 0.3);
+    kit.add(lathe([[2.5, 2.2], [2.42, 2.34], [1.75, 2.78], [1.05, 3.3], [0.5, 3.75], [0.36, 4.35]], 9), tin, { ...metal, top: '#c8d0c4', paint: (p, n, c) => { const k = Math.max(0, p.y - 2.5); p.x += k * k * 0.16; if (noise(p.x * 1.7 + 20, p.y * 1.7 + 20, p.z * 1.7 + 20) > 0.56) c.lerp(new THREE.Color(rust), 0.7); } });
+    kit.add(ring(0.38, 0.08), rust, { at: [0.55, 4.3, 0], rot: [Math.PI / 2, 0.25, 0], ...metal });
+    // Two vanes that look like ears
+    for (const s of [-1, 1]) { const g = new THREE.ExtrudeGeometry(new THREE.Shape([[0, 0], [0.55, -0.12], [0.8, 0.08], [1.05, 0.12], [1.3, 0.95], [0.65, 0.72], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.06, bevelEnabled: false }); if (s < 0) { g.rotateY(Math.PI); g.translate(0, 0, 0.06); } kit.add(g, rust, { at: [s * 1.05 + 0.1, 2.95, -0.75], rot: [0, s * 0.25, 0], top: '#d8a070', ...metal }); }
+    // A pipe with a bend too many
+    kit.add(limb([[1.7, 0.5, 0.9], [2.35, 0.6, 1.2], [2.4, 2, 1.25], [1.85, 2.5, 1], [2, 3.4, 1.05], [2.5, 3.7, 1.25]], [0.17, 0.17, 0.17, 0.17, 0.17, 0.22], 10), IRON, metal); for (const [x, y, z] of [[2.38, 1.1, 1.22], [2.39, 1.8, 1.25], [1.95, 3.1, 1.03]]) kit.add(ring(0.19, 0.05), '#d8a04a', { at: [x, y, z], rot: [Math.PI / 2, 0, 0], ...metal }); for (const [x, y, s] of [[2.65, 4, 0.16], [2.75, 4.35, 0.24]]) kit.add(ball(10, 7), glow, { at: [x, y, 1.3], scale: s, finish: 'glow' });
+    // Somebody's cart wheel, and a cog that turned something once
+    const cog = (a, y, r, n, c) => { const [x, , z] = round(2.12, a), t = -a - Math.PI / 2; kit.add(new THREE.TorusGeometry(r * 0.78, r * 0.17, 8, 24), c, { at: [x, y, z], rot: [0, t, 0], ...metal }).add(ball(10, 6), '#3a3430', { at: [x, y, z], scale: r * 0.22, ...metal }); for (let i = 0; i < n; i++) { const q = (i / n) * TURN, u = Math.cos(q) * r, v = Math.sin(q) * r; kit.add(box(), c, { at: [x + u * Math.cos(t), y + v, z - u * Math.sin(t)], rot: [0, t, q], order: 'YXZ', scale: [r * 0.32, r * 0.24, 0.12], ...metal }); if (i < 3) kit.add(box(), c, { at: [x, y, z], rot: [0, t, (i / 3) * Math.PI], order: 'YXZ', scale: [r * 1.5, r * 0.12, 0.08], ...metal }); } };
+    cog(-0.95, 1.62, 0.46, 10, '#d8a04a'); cog(-2.72, 0.45, 0.62, 12, rust); cog(0.1, 0.5, 0.7, 12, '#b8863a');
+    porthole(kit, [0, 0.82, -2.02], 0, 0.72, { door: true, color: tin, glass: glow }); window_(kit, 2.02, -2.2, 2.02, 0.26, glow); window_(kit, 2.02, 1.5, 1.6, 0.3, glow); window_(kit, 2.02, 2.9, 0.9, 0.22, glow);
+    for (const s of [-1, 1]) kit.add(limb([[s * 1, -0.3, -2.3], [s * 1.15, 1.2, -2.5], [s * 0.85, 1.85, -2.75]], [0.06, 0.05, 0.03], 6), IRON, metal).add(ball(10, 8), glow, { at: [s * 0.85, 1.65, -2.78], scale: [0.14, 0.18, 0.14], finish: 'glow' });
+  },
   // A tent of hides over crossed poles, with a skull over the way in
   orc(kit, seed, rand) {
     const red = ['#a82f24', '#c8782a', '#4a3a5a'][seed];

@@ -22,7 +22,7 @@ const STUFF = {
 const MADE = {
   raider: 'folk', slinger: 'archer', brute: 'big', hexer: 'mage', wolfkin: 'fur', bearkin: 'fur', ratling: 'quick', croaker: 'frog', sporeling: 'cap', sandscale: 'scale', frosthorn: 'icefur', cinderling: 'flame', restless: 'dead', mourner: 'feather', gloomhoot: 'feather',
   strawman: 'straw', antlered: 'quick', thornbark: 'plant', snapjaw: 'croc', ooze: 'slime', shellback: 'shell', icefur: 'icefur', snowhunter: 'icefur', wrapped: 'wraps', djinn: 'spirit', rustguard: 'metal', digger: 'folk', perched: 'stone', ashscale: 'flame', boneguard: 'bone',
-  hareblade: 'quick', petalwitch: 'flower', leafblade: 'quick', tusker: 'big', stalker: 'fur', mossback: 'plant', capbrute: 'cap', shardguard: 'crystal', nightfang: 'dead', gravecaller: 'dead', rocky: 'stone', rockgiant: 'stone',
+  hareblade: 'quick', petalwitch: 'flower', leafblade: 'quick', tusker: 'big', stalker: 'fur', mossback: 'plant', capbrute: 'cap', shardguard: 'crystal', nightfang: 'dead', gravecaller: 'dead', meddler: 'quick', rocky: 'stone', rockgiant: 'stone',
   oldpetal: 'flower', oldreaper: 'straw', oldivory: 'big', oldcap: 'cap', oldbarrow: 'bone', oldhorn: 'icefur', olddune: 'scale', oldember: 'ember', oldstraw: 'straw', oldbark: 'plant', oldjaw: 'croc',
   shroomlair: 'cap', rotlair: 'plant', denlair: 'fur', grottolair: 'frog', drownedlair: 'croc', icelair: 'ice', rimelair: 'ice', crystallair: 'crystal', oraclelair: 'spirit', goldlair: 'gold', foremanlair: 'metal', firelair: 'ember', drakelair: 'ember', cryptlair: 'bone', ravenlair: 'feather', tomblair: 'wraps', jackallair: 'gold', worldend: 'sun',
 };

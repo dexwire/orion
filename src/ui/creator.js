@@ -5,7 +5,7 @@ import { UNDYED } from '../rules/goods.js';
 import { esc } from './hud.js';
 import { icon } from './icons.js';
 
-const FACES = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', gnome: 'Gnome', goblin: 'Goblin', orc: 'Orc', troll: 'Trollkin', kobold: 'Snakefolk', dragonkin: 'Dragonborn', lizard: 'Lizardfolk', frog: 'Frogfolk', cat: 'Catfolk', wolf: 'Wolffolk', fox: 'Foxfolk', rabbit: 'Rabbitfolk', mouse: 'Mousefolk', bear: 'Bearfolk', bull: 'Minotaur', goat: 'Goatfolk', owl: 'Owlfolk', raven: 'Ravenfolk', mushroom: 'Mushroomfolk', golem: 'Giantkin', gargoyle: 'Gargoyle', deer: 'Deerfolk', croc: 'Crocfolk', tortle: 'Turtlefolk', slime: 'Slimefolk', scarecrow: 'Scarecrow', mummy: 'Mummy', skeleton: 'Skeleton', genie: 'Genie', elephant: 'Elephantfolk', treefolk: 'Treefolk', warforged: 'Construct' };
+const FACES = { human: 'Human', elf: 'Elf', dwarf: 'Dwarf', gnome: 'Gnome', goblin: 'Goblin', gremlin: 'Gremlin', orc: 'Orc', troll: 'Trollkin', kobold: 'Snakefolk', dragonkin: 'Dragonborn', lizard: 'Lizardfolk', frog: 'Frogfolk', cat: 'Catfolk', wolf: 'Wolffolk', fox: 'Foxfolk', rabbit: 'Rabbitfolk', mouse: 'Mousefolk', bear: 'Bearfolk', bull: 'Minotaur', goat: 'Goatfolk', owl: 'Owlfolk', raven: 'Ravenfolk', mushroom: 'Mushroomfolk', golem: 'Giantkin', gargoyle: 'Gargoyle', deer: 'Deerfolk', croc: 'Crocfolk', tortle: 'Turtlefolk', slime: 'Slimefolk', scarecrow: 'Scarecrow', mummy: 'Mummy', skeleton: 'Skeleton', genie: 'Genie', elephant: 'Elephantfolk', treefolk: 'Treefolk', warforged: 'Construct' };
 export const faceOf = (kind) => icon(`r.${FACES[kind] ?? 'custom'}`);
 
 const SACK = { outfit: 'sack', cloth: UNDYED };

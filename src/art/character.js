@@ -16,7 +16,7 @@ import { WRIST } from './gear.js';
 
 /** The golem is built of stones, so it keeps the body and the head it has. */
 const GOLEM = { id: 'golem', name: 'Golem', tones: ['#7f6e60', '#5a6a7a', '#a8644a', '#6a7a5a', '#8a8494'], own: ['ears', 'hair', 'beard'], usual: { horns: 'none', ears: 'none', tail: 'none', hair: 'none', beard: 'none' } };
-const ORDER = 'human elf dwarf gnome goblin orc troll kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull elephant goat owl raven deer croc tortle treefolk mushroom slime golem gargoyle warforged scarecrow mummy skeleton genie'.split(' ');
+const ORDER = 'human elf dwarf gnome goblin gremlin orc troll kobold dragonkin lizard frog cat wolf fox rabbit mouse bear bull elephant goat owl raven deer croc tortle treefolk mushroom slime golem gargoyle warforged scarecrow mummy skeleton genie'.split(' ');
 const EVERY = [...Object.entries(SPECIES).map(([id, s]) => ({ id, name: s.name, tones: s.tones, own: s.cap ? ['hair'] : [], cap: s.cap, tuft: s.tuft, grain: s.grain, usual: { horns: s.horns ?? 'none', ears: s.ears ?? 'none', tail: s.tail ?? 'none', hair: s.cap ? 'none' : s.hair ?? 'none', beard: s.beard ?? 'none' } })), GOLEM];
 /** Every creature one can be: { id, name, tones, own }. own: the parts that cannot be changed on it. Devilkin can no longer be chosen, but whoever is one stays one. */
 export const CREATURES = ORDER.map((id) => EVERY.find((c) => c.id === id));

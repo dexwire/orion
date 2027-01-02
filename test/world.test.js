@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { guardsOf, spare, toGo } from '../src/rules/doors.js';
 import { LANDS, toughOf } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
-import { BELOW, BIOMES } from '../src/world/biomes.js';
+import { BELOW, BIOMES, KINDS, folkOf } from '../src/world/biomes.js';
 import { KIN, homeOf } from '../src/world/homes.js';
 import { Me } from '../src/play/hero.js';
 import { newHero } from '../src/rules/hero.js';
@@ -83,4 +83,10 @@ test('the way to the boss opens with one or two foes left, and counts each of th
   assert.equal(spare(5), 1); assert.equal(spare(20), 2); const all = Array.from({ length: 20 }, (_, i) => `d0r1.${i}`), fell = new Set();
   assert.equal(toGo(all, fell), 18); for (const id of all.slice(0, 18)) fell.add(id); assert.equal(toGo(all, fell), 0); assert.equal(toGo(all, new Set(all.slice(0, 17))), 1);
   for (const { cave } of createLand('orion').caves) if (cave.gate) { const guards = guardsOf(cave), boss = cave.packs.find((p) => p.boss); assert.ok(guards.length > 5 && !guards.some((id) => id.startsWith(`${boss.id}.`)) && new Set(guards).size === guards.length); }
+});
+
+test('two peoples can share a land, and both live in its village', () => {
+  for (const b of BIOMES) for (const k of [folkOf(b), folkOf(b, 1)]) assert.ok(KIN.includes(k), k);
+  const land = createLand('w6'), v = land.villages.find((q) => q.biome === 'gloom'), i = land.villages.indexOf(v), { kin, also } = KINDS.gloom; assert.equal(also, 'gremlin');
+  for (const k of [kin, also]) { assert.ok(land.props.some((q) => q.kind === homeOf(k).kind && Math.hypot(q.x - v.x, q.z - v.z) < 15), `a home for a ${k}`); assert.ok(land.folk.some((f) => f.id.startsWith(`v${i}`) && f.kin === k), `a ${k} in the village`); }
 });

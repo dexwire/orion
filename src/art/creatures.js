@@ -38,6 +38,7 @@ export const SPECIES = {
   frog: { name: 'Frog', head: 'frog', tones: ['#6aa83f', '#3f9a8a', '#d89a2c', '#a85a8a', '#8a6a48'], pale: '#f0ecb8', wear: 'vest', ears: 'none', eye: '#e8b83c', slit: true, feet: 'web' },
   raven: { name: 'Raven', head: 'beak', grain: 'hair', tones: ['#2f2f3c', '#e8e6e0', '#5a6a8a', '#8a4a3a', '#4a6a4a'], pale: '#5a5a70', wear: 'robe', ears: 'none', tail: 'feathers', hair: 'crest', eye: '#7a4a26', feet: 'claw' },
   goblin: { name: 'Goblin', head: 'round', tones: ['#a9cf8c', '#7fae70', '#d8b85a', '#8ab8b0', '#b88a8a'], wear: 'vest', ears: 'long', hair: 'none', eye: '#ffc23c', nose: 1.9, jaw: 1.05 },
+  gremlin: { name: 'Gremlin', head: 'round', grain: 'scales', tones: ['#5f8272', '#7a8a4a', '#6a6a8c', '#8f6248', '#4c5058'], pale: '#d9cf9c', wear: 'straps', ears: 'bat', tail: 'tuft', hair: 'none', eye: '#ffb42c', slit: true, nose: 0.55, jaw: 1.2, grin: true, eyes: { x: 0.088, y: 0.02, z: -0.136, size: 0.056, turn: 0.26 }, feet: 'claw' },
   gnome: { name: 'Gnome', head: 'round', tones: ['#e8b48e', '#c4855a', '#8d5a3a', '#b8c0d8', '#d89a9a'], wear: 'coat', ears: 'pointed', hair: 'swept', beard: 'long', tuft: '#e8e2d6', eye: '#4a9ac4', nose: 1.9 },
   kobold: { name: 'Kobold', head: 'muzzle', grain: 'scales', tones: ['#c04a2c', '#3f8a5a', '#4a6ab0', '#c89a34', '#6a4a7a'], pale: '#f3d49c', wear: 'straps', ears: 'fins', horns: 'swept', tail: 'lizard', eye: '#ffd24a', slit: true, snout: [0.11, 0.85, 0.85, 0.015], feet: 'claw' },
   owl: { name: 'Owl', head: 'beak', hook: true, grain: 'hair', tones: ['#8a5f3e', '#e6e2da', '#5a6478', '#b8763c', '#4a3a3a'], pale: '#ead9bc', wear: 'robe', ears: 'none', tail: 'feathers', hair: 'plumes', eye: '#f0a02c', eyes: { x: 0.08, y: 0.03, z: -0.14, size: 0.047, turn: 0.24 }, feet: 'claw' },
@@ -185,7 +186,7 @@ function sculptBody(name, p, wear) {
       .blob('head', H(0.102 * j, -0.066, -0.108), [0.06 * h, 0.05 * h, 0.05 * h], { mirror: true, blend: 0.05 * h, color: light })
       .blob('head', H(0, -0.165, -0.125), [0.052 * h * j * j, 0.04 * h, 0.046 * h], { blend: 0.06 * h, color: light })
       .limb('head', [H(0.084 * j, -0.145, -0.02), H(0.05 * j, -0.162, -0.1)], [0.036 * h * j, 0.034 * h * j], { mirror: true, blend: 0.06 * h });
-    socket(0.98, p.tusks ? 0.54 : p.cap ? 0.74 : 0.6, p.tusks ? 0.28 : 0.02);
+    socket(0.98, p.tusks ? 0.54 : p.cap ? 0.74 : p.grin ? 0.78 : 0.6, p.tusks ? 0.28 : p.grin ? 0.2 : 0.02);
     skin.limb('head', [H(0.032, 0.073, -0.19), H(0.086, 0.094 - (p.tusks ? 0.008 : 0), -0.186), H(0.15, 0.066, -0.142)], [0.013 * h * j, 0.017 * h * j * j, 0.01 * h], { mirror: true, blend: 0.035 * h, color: light });
     if (long) skin.limb('head', [H(0, 0.03, -0.18), H(0, -0.02, -0.25), H(0, -0.085, -0.305), H(0, -0.135, -0.3)], [0.022, 0.034, 0.046, 0.03].map((v) => v * h), { blend: 0.03 * h, color: light }).blob('head', H(0.03, -0.078, -0.262), [0.024 * h, 0.02 * h, 0.026 * h], { mirror: true, ...fine, color: light });
     else skin.limb('head', [H(0, 0.03, -0.185), H(0, -0.018, -0.2 - n * 0.014), H(0, -0.05, -0.207 - n * 0.022)], [0.012, 0.0135 + n * 0.004, 0.017 + n * 0.009].map((v) => v * h), { blend: 0.028 * h, color: light })
@@ -359,6 +360,13 @@ const EARS = {
   pointed: (k, c, d) => leaf(k, c, d, [[0.18, -0.03, 0.02], [0.25, 0.02, 0.045], [0.33, 0.09, 0.09]], [0.04, 0.045, 0.004]),
   leaf: (k, c, d) => leaf(k, c, d, [[0.18, -0.03, 0.02], [0.27, 0.03, 0.06], [0.35, 0.09, 0.11], [0.43, 0.13, 0.17]], [0.036, 0.046, 0.034, 0.003]),
   long: (k, c, d) => leaf(k, c, d, [[0.18, -0.02, 0.02], [0.3, 0.02, 0.05], [0.42, 0.03, 0.1], [0.52, -0.02, 0.15]], [0.045, 0.066, 0.05, 0.004]),
+  // A bat's: wide, thin and ribbed, with a torn edge
+  bat: (k, c, d) => {
+    const sail = (s, z) => { const pts = [[0, -0.05], [0.13, -0.075], [0.19, -0.035], [0.25, -0.04], [0.285, 0.02], [0.345, 0.04], [0.35, 0.115], [0.42, 0.27], [0.27, 0.215], [0.13, 0.15], [0, 0.07]], g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(0.01 + x * s, y * s + (1 - s) * 0.03))), { depth: 0.008, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.006, bevelSegments: 2 }); g.translate(0, 0, z); return g; }, at = [0.165, 0.0, 0.04], rot = [0, -0.42, 0.05];
+    const pink = `#${new THREE.Color(c).lerp(new THREE.Color('#d8806c'), 0.5).getHexString()}`;
+    k.add(sail(1, 0), c, { at, rot, skin: 'leather', mirror: true }).add(sail(0.84, -0.01), pink, { at, rot, top: d, skin: 'leather', mirror: true });
+    for (const [x, y, r] of [[0.4, 0.255, 0.013], [0.325, 0.1, 0.009], [0.265, 0.01, 0.008], [0.17, -0.045, 0.008]]) k.add(limb([[0, 0.01, -0.012], [x * 0.5, y * 0.5 + 0.02, -0.02], [x, y, -0.008]], [r * 1.5, r, 0.003], 7), c, { at, rot, mirror: true });
+  },
   cat: (k, c, d) => peak(k, c, d, 0.105, 0.14, 0.075, 0.15, 0.32),
   fox: (k, c, d) => peak(k, c, d, 0.11, 0.135, 0.08, 0.215, 0.26),
   round: (k, c, d) => k.add(ball(18, 12), c, { at: [0.135, 0.16, 0.01], scale: [0.07, 0.07, 0.035], finish: 'hair', mirror: true }).add(ball(14, 10), d, { at: [0.137, 0.16, -0.015], scale: [0.045, 0.045, 0.02], finish: 'hair', mirror: true }),
@@ -527,9 +535,13 @@ export function critter(name, look = {}) {
   const sight = { x: e0.x * h, y: up(e0.y), z: e0.z * h, size: e0.size * h, turn: e0.turn }, furry = p.grain === 'hair', how = gazeOf(name, p);
   let hat = { y: middle + 0.12 * h - neck, z: 0.02, size: 0.2 * h }, hatRigid;
   if (p.head === 'round') {
-    gaze(head, sight, { iris: eye, how, glowing: p.glow, open: p.tusks ? 0.54 : p.cap ? 0.74 : 0.6, tilt: p.tusks ? -0.16 : 0.04 });
+    gaze(head, sight, { iris: eye, how, glowing: p.glow, open: p.tusks ? 0.54 : p.cap ? 0.74 : p.grin ? 0.78 : 0.6, tilt: p.tusks ? -0.16 : p.grin ? -0.12 : 0.04 });
     const j = p.jaw, m = MOUTH.map(([x, y]) => on(x * 0.98 * j, y, -0.0015)); head.add(limb(m, [0.0015, 0.0035, 0.004, 0.0035, 0.0015].map((v) => v * h * j), 7), '#4a1c18');
     const brow = look.hairColor && p.hair !== 'none' ? look.hairColor : deep;
+    if (p.grin) { // a mouth full of small teeth, none of them straight, and a ridge of spines over the head
+      for (let i = 0; i < 9; i++) { const q = (i - 4) / 4, down = i % 2, l = (down ? 0.036 : 0.028) * (1 + 0.25 * Math.sin(i * 2.3)), [x, y, z] = on(q * 0.072 * j, mix(-0.124, -0.108, q * q), 0.002); head.add(cone(0.0095 * h, l * h, 6), BONE, { at: [x, y + (down ? -1 : 1) * l * h * 0.36, z], rot: [down ? Math.PI : 0, 0, Math.sin(i * 1.7) * 0.15], finish: 'gloss' }); }
+      for (let i = 0; i < 6; i++) { const a = -0.35 + i * 0.4; head.add(cone(0.02 * h, (0.11 - Math.abs(i - 2) * 0.012) * h, 6), deep, { at: [0, up(0.035 + Math.cos(a) * 0.205), (0.014 + Math.sin(a) * 0.215) * h], rot: [a + 0.35, 0, 0], top: color }); }
+    }
     const low = p.tusks ? 0.022 : 0; head.add(limb([on(0.034, 0.088 - low, 0.003), on(0.065, 0.107 - low * 0.6, 0.004), on(0.1, 0.112, 0.003), on(0.145, 0.088, 0.002)], [0.007 * h, 0.0125 * h * p.jaw, 0.011 * h, 0.002 * h], 8), brow, { mirror: true, finish: 'hair', scale: 1 });
     if (p.tusks) head.add(limb([on(0.066, -0.128, -0.016), [0.078 * h, up(-0.1), on(0.07, -0.12)[2] - 0.02], [0.082 * h, up(-0.055 - (1 - p.tusks) * 0.1), on(0.07, -0.12)[2] - 0.016]], [0.015 * h, 0.013 * h, 0.002], 9), BONE, { mirror: true, finish: 'gloss' });
     if (p.rings) { const [x0, y0] = look.ears === 'none' ? [0.196, -0.03] : [0.215, -0.045]; head.add(ring(0.034 * h, 0.007 * h), BRASS, { at: [x0 * h, up(y0 - 0.03), 0.03 * h], rot: [0, 0.5, 0], finish: 'metal', mirror: true }); }
