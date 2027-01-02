@@ -12,7 +12,7 @@ import { NODES } from '../rules/tree.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
-import { healthOf, learnsFrom, xpOf } from '../rules/loadout.js';
+import { healthOf, learnsFrom, paceOf, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
 
@@ -101,7 +101,7 @@ function reward(ctx, account, gain) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
   const hero = readHero(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
-  if (gain.foe || gain.part) { const part = (hero.part ?? 0.5) + gain.xp * (1 + (s.study ?? 0)); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
+  if (gain.xp) { const part = (hero.part ?? 0.5) + gain.xp * paceOf(hero) * (gain.foe || gain.part ? 1 + (s.study ?? 0) : 1); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {

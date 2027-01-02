@@ -1,7 +1,7 @@
 // What foes learn. They buy abilities from the same tree as the heroes, at the same prices, and their level is what that cost them, just as for a hero.
-import { fitsFoe, foeById } from './foes.js';
+import { TOP, fitsFoe, foeById } from './foes.js';
 import { GIFTS } from './gifts.js';
-import { HEAD, canLearn, levelOf, spender, spentOn } from './hero.js';
+import { HEAD, canLearn, levelFor, levelOf, spender, spentOn } from './hero.js';
 import { MOVES } from './moves.js';
 import { PATHS } from './traits.js';
 import { wayTo } from './tree.js';
@@ -118,9 +118,19 @@ export const loadoutOf = cached((kind, level, way) => {
   return { owned, spent, level: levelOf({ owned }), moves, others: owned.filter((id) => !(actives(id) && suits(id, kind)) && passives(id)), ...Object.fromEntries(KEYS.map((k, i) => [k, MOST[i] * (1 - Math.exp(-sum[i] / MOST[i]))])) };
 });
 
+// How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay as they are for a beginner, or get a little harder.
+//   at these levels, how many times what it takes at level 1, and how many times harder it hits
+const GROWS = [[1, 1, 1], [2, 1.6, 1.3], [3, 2.2, 1.6], [5, 3.2, 1.9], [7, 4.6, 2.2], [10, 7.0, 2.7], [14, 9.2, 3.1], [20, 9.8, 3.0]];
+const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
+/** How much more a foe can take for every further hero near it. From level 4 on it takes nearly as much longer as they are faster together. */
+const shared = (level) => 0.55 + 0.1 * clamp(level - 1, 0, 3);
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */
-export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * (1 + 0.26 * (level - 1)) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (1 + 0.55 * (players - 1)));
-export const hurtsOf = (kind, level, way = 0) => (1 + 0.12 * (level - 1)) * (1 + loadoutOf(kind, level, way).might);
+export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (1 + shared(level) * (players - 1)));
+export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) * (1 + 0.07 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
+/** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
+export const hasteOf = (level, players = 1) => clamp((level - 2) * 0.06, 0, 0.6) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
+/** How many players a foe was made for, from how much it can take. */
+export const playersFor = (kind, level, most, id) => clamp(Math.round(1 + (most / healthOf(kind, level, 1, id) - 1) / shared(level)), 1, 5);
 
 // ---------------------------------------------------------------- What beating one is worth
 /** XP for a fight against one of the own level: about 1 for a beginner, 4 for the strongest, and more for the big ones. */
@@ -128,3 +138,8 @@ export const xpOf = (kind, level) => { const f = foeById(kind), one = Math.min(3
 const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1.3, 1.6, 2]; // four or more below, three, two, one below, the same, one above, two, three, four or more above
 /** How much of that somebody learns from it: the full amount at their own level or one above, more above that, and nothing from those far below. */
 export const learnsFrom = (hero, foe, top = 20) => TEACHES[clamp(foe - Math.min(hero, top), -4, 4) + 4];
+/** How much of all XP, from foes and from work, a hero of such a level gets. The first level goes by quickly, and from then on each takes longer. */
+const PACE = [1, 0.8, 0.6, 0.5, 0.45, 0.45, 0.43, 0.42, 0.41, 0.4];
+export const paceAt = (level) => PACE[clamp(level, 1, PACE.length) - 1];
+/** The same for a hero. XP that is not spent yet counts, so that nobody learns faster by saving it up. */
+export const paceOf = (hero) => paceAt(levelFor(spentOn(hero) + hero.xp));

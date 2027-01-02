@@ -15,7 +15,7 @@ import { NODES, trailTo, wayTo } from '../src/rules/tree.js';
 import { ABILITIES, PATHS } from '../src/rules/traits.js';
 import { ITEMS, UNDYED, findOf } from '../src/rules/goods.js';
 import { FOE_IDS, TOP, foeById } from '../src/rules/foes.js';
-import { WAYS, healthOf, learnsFrom, loadoutOf, slotsAt, suits, wayOf, xpOf } from '../src/rules/loadout.js';
+import { WAYS, healthOf, learnsFrom, loadoutOf, paceOf, slotsAt, suits, wayOf, xpOf } from '../src/rules/loadout.js';
 import { canLearn, derive, fitting, growthOf, learn, newHero, levelOf, priceOf, readHero, sells, spentOn, unlearn, worth } from '../src/rules/hero.js';
 
 const EVERY = () => [...NODES.keys()].filter((id) => id !== 'start');
@@ -224,7 +224,7 @@ test('XP goes by how a foe compares with who beats it', () => {
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
   const row = db.heroes.get(a.hero), path = ABILITIES.get('mag.fire.spark').path; db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), owned: path.abilities.map((q) => q.id) }) }); const level = levelOf(heroOf(db, a)); assert.equal(level, 5);
   const beat = (n, id, lv) => { const was = heroOf(db, a).xp; for (let i = 0; i < n; i++) { a.go('claim', { list: [{ id: `${id}${i}.0${id === 'c' ? '+1' : ''}`, kind: 'raider', level: lv }] }); a.go('hit', { list: [[`${id}${i}.0${id === 'c' ? '+1' : ''}`, 4000]] }); } return heroOf(db, a).xp - was; };
-  assert.equal(beat(20, 'a', 1), 0, 'nothing from those far below'); const same = beat(20, 'b', 5), above = beat(20, 'd', 8); assert.ok(Math.abs(same - 20 * xpOf('raider', 5)) <= 1, `${same}`); assert.ok(above > same * 1.5); assert.equal(beat(5, 'c', 5), 0, 'nor from those who were called to help');
+  assert.equal(beat(20, 'a', 1), 0, 'nothing from those far below'); const same = beat(20, 'b', 5), above = beat(20, 'd', 8); assert.ok(Math.abs(same - 20 * xpOf('raider', 5) * paceOf(heroOf(db, a))) <= 1, `${same}`); assert.ok(above > same * 1.5); assert.equal(beat(5, 'c', 5), 0, 'nor from those who were called to help');
 });
 
 test('every choice on the way is bought, and a new hero can pay for any first ability', () => {
