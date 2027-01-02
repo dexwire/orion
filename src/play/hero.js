@@ -180,7 +180,7 @@ export class Me {
   update(dt, input, camYaw) {
     const { zone, effects } = this.world, w = this.world;
     for (const id in this.cool) this.cool[id] = Math.max(0, this.cool[id] - dt);
-    for (const b of this.buffs) { b.left -= dt; if (b.pulse && (b.beat = (b.beat ?? 0) - dt) <= 0) { b.beat = b.pulse.every; w.powers.burst(this, b.pulse.r, b.pulse.dmg * this.base.scale, 'shadow', b.pulse.fx); } } const over = this.buffs.filter((b) => b.left <= 0); if (over.length) { this.buffs = this.buffs.filter((b) => b.left > 0); for (const b of over) if (b.mount) this.getOff(b); }
+    for (const b of this.buffs) { b.left -= dt; if (b.pulse && (b.beat = (b.beat ?? 0) - dt) <= 0) { b.beat = b.pulse.every; w.powers.burst(this, b.pulse.r, b.pulse.dmg * this.base.scale, b.el ?? 'shadow', b.pulse.fx); } } const over = this.buffs.filter((b) => b.left <= 0); if (over.length) { this.buffs = this.buffs.filter((b) => b.left > 0); for (const b of over) if (b.mount) this.getOff(b); }
     this.most = this.stat('hp'); this.hp = Math.min(this.hp, this.most);
     for (const k of ['hurtT', 'quiet', 'since', 'airTime', 'jumpT', 'foeT']) this[k] += dt; this.rested = (this.rested ?? 9) + dt; this.flash = Math.max(0, this.flash - dt * 4);
     for (const k of ['rooted', 'ward', 'lastWait', 'dashRest', 'safe', 'spin', 'stun', 'domeless', 'freeze', 'fast', 'itemRest']) this[k] = Math.max(0, (this[k] ?? 0) - dt);

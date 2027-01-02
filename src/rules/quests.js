@@ -33,7 +33,6 @@ const DATA = {
   'int.tactics': ['heldkill', 6, 'Set up, knock down', 'Bring down {n} foes that are stunned, slowed or held.'],
   'int.investigation': ['place', 5, 'Ask the road', 'Visit {n} places that have a name.'],
   'int.planning': ['use', 8, 'According to plan', 'Use abilities of Planning {n} times with foes near you.'],
-  'int.engineering': ['use', 10, 'Field test', 'Use abilities of Engineering {n} times with foes near you.'],
   'int.spellshaping': ['spellkill', 8, 'Shape and strike', 'Bring down {n} foes with spells.'],
   'wis.perception': ['find', 12, 'Eyes open', 'Gather {n} things that others walk past.'],
   'wis.foraging': ['find', 20, 'A full basket', 'Gather {n} things, whatever they are.'],
