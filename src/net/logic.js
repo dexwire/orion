@@ -102,7 +102,7 @@ function reward(ctx, account, gain) {
   const actor = ctx.db.actors.get(account), row = actor && ctx.db.heroes.get(actor.hero);
   if (!row) return;
   const hero = readHero(row.data), s = derive(hero), gold = Math.round((gain.gold ?? 0) * (1 + (s.gold ?? 0)));
-  if (gain.xp) { const part = (hero.part ?? 0.5) + gain.xp * paceOf(hero) * (gain.foe ? 1 + (s.study ?? 0) : 1); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
+  if (gain.xp) { const part = (hero.part ?? 0.5) + gain.xp * paceOf(hero) * (gain.foe || gain.part ? 1 + (s.study ?? 0) : 1); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   for (const id of gain.finds ?? []) give(hero, id);
   if (gain.foe) {
@@ -354,18 +354,19 @@ const ACTS = {
   },
   /** Takes back something that was stolen. */
   loot(ctx, { id, level }) {
-    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); id = text(id, 12); if (!/^(d\d+)?l\d+$/.test(id)) no('There is nothing here.'); if (!derive(hero).goods) no('You have not learned to do that.');
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); id = text(id, 12); if (!/^(d\d+)?l\d+$/.test(id)) no('There is nothing here.');
     const { mine: had, now } = takenBy(ctx, hero, actor.world); if (!isBack(had, id, ctx.now)) no('Somebody has been here already. It was you.');
     had[id] = now; hero.stolen = (hero.stolen ?? 0) + 1; for (const j of jobsOf(hero)) if (j.kind === 'steal' && j.zone === id && j.world === actor.world) j.have = j.need;
     save(ctx, row, hero); reward(ctx, row.account, { xp: 3, gold: Math.round((14 + num(level, 1, TOP) * 5) * (0.8 + ctx.random() * 0.4)), finds: ctx.random() < 0.4 ? [findOf(ctx.random())] : undefined });
   },
-  /** Picks the pocket of a foe that has not noticed. */
-  pocket(ctx, { id, level }) {
-    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), f = ctx.db.foes ? ctx.db.foes.get(`${actor.zone}/${text(id, 24)}`) : { level: num(level, 1, TOP) }, key = `f${text(id, 24)}`;
-    if (!f || f.dead) no('There is nobody there.'); if (!derive(hero).pockets) no('You have not learned to do that.'); const { mine: had, now } = takenBy(ctx, hero, actor.world);
+  /** Gold out of the pocket of a foe that has not noticed, or, with asked, from one that was charmed and gives it away. Half the XP of beating it. */
+  pocket(ctx, { id, level, kind, asked }) {
+    const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), f = ctx.db.foes ? ctx.db.foes.get(`${actor.zone}/${text(id, 24)}`) : { level: num(level, 1, TOP), kind }, key = `f${text(id, 24)}`;
+    if (!f || f.dead) no('There is nobody there.'); const own = derive(hero), who = foeById(f.kind) ?? foeById('raider'); if (!(asked ? own.begs : own.pockets)) no('You have not learned to do that.'); const { mine: had, now } = takenBy(ctx, hero, actor.world);
     if (had[key] > now - AGAIN.pocket) no('There is nothing left in that pocket.');
-    had[key] = now; tally(hero, actor.world, 'pocket'); save(ctx, row, hero);
-    reward(ctx, row.account, { xp: 1, gold: Math.round((4 + f.level * 2) * (0.7 + ctx.random() * 0.6)), finds: ctx.random() < 0.15 * (1 + (derive(hero).loot ?? 0)) ? [findOf(ctx.random())] : undefined });
+    if (who.boss) no('Not that one.');
+    had[key] = now; if (!asked) tally(hero, actor.world, 'pocket'); save(ctx, row, hero);
+    reward(ctx, row.account, { part: true, xp: xpOf(who.id, f.level) * learnsFrom(levelOf(hero), f.level, TOP) * 0.5 * (1 + ((asked ? own.tithe : own.sly) ?? 0)), gold: Math.round((2 + f.level * 1.6) * (0.7 + ctx.random() * 0.6) * (1 + ((asked ? own.alms : own.purse) ?? 0))), finds: ctx.random() < 0.15 * (1 + (own.loot ?? 0)) ? [findOf(ctx.random())] : undefined });
   },
   /** Something that a job asks for happened in the game, which counts it. */
   deed(ctx, { what, n, of }) { const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); if (tally(hero, actor.world, text(what, 40), num(n ?? 1, 0, 1000), text(of, 40))) save(ctx, row, hero); },
