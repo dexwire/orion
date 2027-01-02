@@ -18,6 +18,7 @@ import { createPings } from './pings.js';
 import { createBeacon } from './beacon.js';
 import { createVeils } from '../view/veil.js';
 import { LANDS, OPENED, QUESTS, bossMark, landLevel, levelMark, wayOn } from '../rules/sections.js';
+import { foeById } from '../rules/foes.js';
 import { WON } from '../rules/worldboss.js';
 import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
@@ -130,12 +131,12 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   const easing = new Map(); // by job and number: when it was last asked for
   /** A hunt goes on with those who are left. */
   function ease(j, left) { const key = `${j.id}:${left}`; if (time - (easing.get(key) ?? -99) < 5) return; easing.set(key, time); net.act('ease', { id: j.id, left }).then(() => { ui.toast(left ? `Only ${left} left: that is enough for “${j.name}”.` : `That was the last of them. “${j.name}” is done.`); }).catch((e) => console.warn(e)); }
-  let fell = -9;
+  let fellAt = -9;
   /** Writes down that a boss of the newest land lies dead: its giant, any other out there, or the lord of a dungeon. Whoever sees it first does. */
   function fallen() {
-    const { sections, packs } = place.zone, land = sections.upto; if (land >= LANDS - 1 || time - fell < 3 || net.row('marks', `${game.world.id}/${bossMark(land)}`)) return;
+    const { sections, packs } = place.zone, land = sections.upto; if (land >= LANDS - 1 || time - fellAt < 3 || net.row('marks', `${game.world.id}/${bossMark(land)}`)) return;
     if (!packs.some((p) => p.section === land && p.lord && net.row('foes', `${zoneId()}/${p.id}.0`)?.dead)) return;
-    fell = time; net.act('felled', { land }).then(() => { ui.big('The boss has fallen', game.way()?.ready ? 'The way on is for sale' : 'That is one thing less in the way'); audio.ui('rise'); }).catch((e) => console.warn(e));
+    fellAt = time; net.act('felled', { land }).then(() => { ui.big('The boss has fallen', game.way()?.ready ? 'The way on is for sale' : 'That is one thing less in the way'); audio.ui('rise'); }).catch((e) => console.warn(e));
   }
   const settling = new Map(); // by mark: when it was last asked for
   /** What level every land has. The first time somebody comes into one, it is written down and stays. */
