@@ -52,3 +52,9 @@ for (const seed of ['orion', '979300048', '7']) test(`the lands of the world ${s
   }
   assert.equal(sections.walls().length, 0); assert.ok(land.caves.every((d) => d.section >= 0 && d.cave.packs.every((p) => p.section === d.section)));
 });
+
+test('whoever plays alone starts anew once, and what they do after that is kept', async () => {
+  const { createLocal } = await import('../src/net/local.js'), kept = new Map([['orion.alone', JSON.stringify({ heroes: [{ id: 'h1', account: 'p1', name: 'Old', data: '{}', made: 1 }] })], ['orion.settings', '{}']]), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const first = createLocal(store); assert.equal(first.db.heroes.rows.size, 0); assert.ok(!kept.has('orion.alone') && kept.has('orion.settings')); await first.act('signup', { name: 'Traveller' }); await first.act('newHero', { name: 'New', look: { kind: 'fox' } }); first.close();
+  const next = createLocal(store); assert.equal([...next.db.heroes.rows.values()][0].name, 'New'); next.close();
+});
