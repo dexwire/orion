@@ -11,7 +11,7 @@ const PAUSE = 120_000, PART = 15_000, KEY = 'orion.journal.', NONE = { get() {},
  */
 export function createJournal({ db, me, now = Date.now, call, store, told = () => {} }) {
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`, bases = new Map(); // bases: heroes as the database has them
-  let hero = null, list = [], first = 1, sent = 0, timer = null; // list: [kind, data, seed, time, world]. first: the number of the first one in it. sent: the last number that is on its way
+  let hero = null, list = [], first = 1, sent = 0, timer = null, over = false; // list: [kind, data, seed, time, world]. first: the number of the first one in it. sent: the last number that is on its way
   const tables = (row, out) => ({ heroes: { get: (k) => (k === row.id ? { ...out.row } : undefined), put: (r) => { out.row = r; out.new = true; }, where: () => [] }, sessions: { get: () => ({ account: me() }) }, worlds: db.worlds, friends: db.friends });
   const play = (row, entry, more) => { const out = { row }; replay({ who: 'here', now: now(), db: { ...tables(row, out), marks: { ...NONE, get: (k) => db.marks.get(k) }, casts: NONE, counts: NONE, ...more } }, me(), row.id, entry, !!more); return out; };
   const keep = () => { if (!hero) return; try { if (list.length) store?.setItem(KEY + id, JSON.stringify({ hero, first, list })); else store?.removeItem(KEY + id); } catch { /* full, or a private window */ } };
@@ -43,7 +43,7 @@ export function createJournal({ db, me, now = Date.now, call, store, told = () =
     /** Sends what is new. Whatever is asked of the database next comes after it. */
     flush() {
       clearTimeout(timer); timer = null; const last = first + list.length - 1; if (!hero || last <= sent) return Promise.resolve(); const from = sent + 1, was = sent, who = hero; sent = last;
-      return post(id, who, from, list.slice(from - first)).then(() => { setTimeout(() => { if (who === hero && last >= first) { drop(last); show(who); } }, 1500); }, (e) => { console.warn('The journal could not be sent yet.', e); if (sent === last) sent = was; if (who === hero) timer ??= setTimeout(() => journal.flush(), PAUSE / 4); });
+      return post(id, who, from, list.slice(from - first)).then(() => { setTimeout(() => { if (who === hero && last >= first) { drop(last); show(who); } }, 1500); }, (e) => { console.warn('The journal could not be sent yet.', e); if (sent === last) sent = was; if (who === hero && !over) timer ??= setTimeout(() => journal.flush(), PAUSE / 4); });
     },
     /** Sends what an earlier visit left behind. */
     async recover() {
@@ -51,7 +51,7 @@ export function createJournal({ db, me, now = Date.now, call, store, told = () =
       for (const k of old) { let o; try { o = JSON.parse(store.getItem(k)); } catch { /* broken */ } if (!o?.list) { store.removeItem(k); continue; } if (!bases.has(o.hero)) continue; // somebody else's
         try { await post(k.slice(KEY.length), o.hero, o.first, o.list); store.removeItem(k); } catch (e) { console.warn('An old journal could not be sent yet.', e); } }
     },
-    close() { journal.flush(); clearTimeout(timer); timer = null; },
+    close() { over = true; journal.flush(); clearTimeout(timer); timer = null; },
   };
   return journal;
 }

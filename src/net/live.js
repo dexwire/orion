@@ -113,6 +113,8 @@ export function createLive({ db, me, dial, won, news = () => {}, clock = Date.no
     get keeps() { return keeps(); }, get with() { return up ? up.name : null; }, get lines() { return down.size; }, welcome,
     /** Steps into a world. Answers once it is known who keeps it, and what goes on there. */
     enter(w, z) { live.leave(); world = w; zone = z; counts.put({ id: 'cast', n: clock() }); beat = setInterval(pulse, 1000); return new Promise((done) => { settled = done; }); },
+    /** The database is back: whoever could not be reached without it is tried again at once. */
+    retry() { clearTimeout(again?.id); again = null; tries = 0; },
     leave() { ready(); clearInterval(beat); clearTimeout(timer); timer = null; met = ''; for (const id of [...down.keys(), ...missing.keys()]) drop(id); cut(); world = zone = ''; all = new Map(); for (const t of TABLES) for (const r of [...db[t].rows.values()]) if (t !== 'casts' || !r.zone.startsWith('@')) db[t].del(r.id); },
     /** Who is in this world, as the database has it. It only hears who comes and goes, and how they look. */
     people(rows) {
