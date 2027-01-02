@@ -8,6 +8,8 @@ export const backOf = (kind, id) => { const k = foeById(kind); return k.boss ? B
 export const EARLY = 20e3, ALOOF = 30, APART = 12;
 /** How many a hunt asks for: of one kind, and of anything that lives in a place. */
 export const SOME = 6, MANY = 10;
+/** How many a job asks for that is done by fighting. */
+export const needOf = (kind) => { const foe = foeById(kind); return kind === 'boss' || kind === 'spy' || foe?.big || foe?.boss ? 1 : foe ? SOME : MANY; };
 /** Whether a foe that fell counts for a job. gain: { foe: its kind, den: the dungeon it lived in, boss }. */
 export const counts = (j, gain) => (j.kind === 'boss' ? gain.boss && gain.den === j.zone : j.kind === 'any' ? gain.den === j.zone : j.kind === 'wild' ? !gain.den && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
 /** The kinds of foe of which these packs have enough for a hunt: a map of kind to how many. The big ones go alone. */
@@ -34,3 +36,9 @@ export function cleared(packs, dead) {
   const lords = packs.some((p) => p.boss) ? packs.filter((p) => p.boss) : packs.filter((p) => p.lord); if (!lords.length || !lords.every((p) => p.members.every((m) => dead(m.id)))) return [];
   return packs.flatMap((p) => p.members.filter((m) => dead(m.id)).map((m) => m.id));
 }
+/** Who stands up again in a dungeon once nobody is left in its land. Until then whoever fell there stays down, however long that is. That is everybody if it was cleared, and otherwise those a job needs and those who have been gone for long. until(id): when that one would be back by the clock, 0 if it stands. */
+export function refill(packs, until, due, now) {
+  const done = new Set(cleared(packs, (id) => until(id) > 0)); return packs.flatMap((p) => p.members.map((m) => m.id)).filter((id) => until(id) > 0 && (done.has(id) || due?.has(id) || until(id) <= now));
+}
+/** Whether a job has to wait until its dungeon fills again: too few are left, and all who could come back lie in there. set(id): whether that one is on its way already. */
+export const spent = (j, packs, dead, open, set) => { const ids = [...missing([j], packs, dead, open)]; return ids.length > 0 && ids.every((id) => denOf(id) && !set(id)); };

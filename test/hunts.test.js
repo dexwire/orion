@@ -5,7 +5,7 @@ import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { NEED, FINDS, AGAIN } from '../src/rules/finds.js';
 import { membersOf } from '../src/rules/foes.js';
-import { EARLY, MANY, SOME, backOf, cleared, counts, missing, plenty } from '../src/rules/hunts.js';
+import { EARLY, MANY, SOME, backOf, cleared, counts, missing, needOf, plenty, refill, spent } from '../src/rules/hunts.js';
 import { LANDS, QUESTS } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 
@@ -60,4 +60,10 @@ test('a dungeon starts over once its lord has fallen, and not while it still rul
 test('what was taken back once can be stolen again for the next job', () => {
   const { go, clock, hero } = alone(), id = 'd1l2'; go('bounty', { kind: 'steal', zone: id, name: 'x', level: 1 }); go('loot', { id, level: 1 }); go('payday', { id: hero().jobs[0].id }); clock.now += 30e3; assert.throws(() => go('loot', { id, level: 1 }));
   go('bounty', { kind: 'steal', zone: id, name: 'x', level: 1 }); go('loot', { id, level: 1 }); assert.equal(hero().jobs[0].have, 1);
+});
+
+test('who falls in a dungeon stays down until its land is empty, and then a cleared one is full', () => {
+  const pack = (id, kind, more) => ({ id, section: 2, ...more, members: [0, 1].map((i) => ({ id: `${id}.${i}`, kind })) }), packs = [pack('d3r1', 'rocky'), { id: 'd3r5', section: 2, boss: true, members: [{ id: 'd3r5.0', kind: 'icelair' }] }], down = new Map([['d3r1.0', 900], ['d3r1.1', 100]]), until = (id) => down.get(id) ?? 0, dead = (id) => until(id) > 0;
+  assert.deepEqual(refill(packs, until, null, 500), ['d3r1.1'], 'not cleared: only who has been gone for long'); assert.deepEqual(refill(packs, until, new Set(['d3r1.0']), 500), ['d3r1.0', 'd3r1.1']); down.set('d3r5.0', 900); assert.deepEqual(refill(packs, until, null, 500), ['d3r1.0', 'd3r1.1', 'd3r5.0']);
+  const job = { kind: 'boss', zone: 'd3', have: 0, need: needOf('boss') }; assert.ok(spent(job, packs, dead, undefined, () => false)); assert.ok(!spent(job, packs, dead, undefined, () => true), 'on its way'); down.delete('d3r5.0'); assert.ok(!spent(job, packs, dead, undefined, () => false));
 });

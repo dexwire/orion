@@ -12,7 +12,7 @@ import { NODES } from '../rules/tree.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
-import { EARLY, MANY, SOME, backOf, counts } from '../rules/hunts.js';
+import { EARLY, backOf, counts, needOf } from '../rules/hunts.js';
 import { healthOf, learnsFrom, paceOf, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
@@ -390,7 +390,7 @@ const ACTS = {
     if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: 4 + tier, gold: 20 + tier * 10 }); }
     if (kind === 'steal') regrow(ctx, hero, actor.world, [zone], 1); // stolen once more
     if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: 5, gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
-    const one = kind === 'boss' || foe?.big || foe?.boss, need = one ? 1 : foe ? SOME : MANY;
+    const need = needOf(kind), one = need === 1;
     take({ need, xp: kind === 'boss' ? 10 : 5, gold: kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12 });
   },
   payday(ctx, { id }) {
