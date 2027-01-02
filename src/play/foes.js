@@ -13,6 +13,7 @@ import { likeOf, stoneOf } from '../world/biomes.js';
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), round = (v) => Math.round(v * 100) / 100;
 const SEEN = 62, WAKE = 46, SIGHT = 13, HEARS = [1.2, 6, 7], LEASH = 34, STEER = 0.12;
 const SPOTS = ['pool', 'cone', 'line'];
+const LEAVES = ['leap', 'charge']; // moves that take a foe somewhere else, blinks too: none of them works while something holds it
 const DUST = { snow: 'ice', icecave: 'ice', volcano: 'fire', magma: 'fire', crypt: 'shadow', gloom: 'shadow', crystal: 'shadow', shard: 'shadow', swamp: 'poison', fungal: 'poison', shrooms: 'poison' }; // what is left of a foe, by where it lived
 
 /** What the figure of anyone needs to be posed. */
@@ -27,6 +28,10 @@ class Foe {
   /** What it can do at a level: what its kind is born with, and then what it has learned. Every computer works out the same. */
   grows(level) { this.level = level; this.knows = loadoutOf(this.type, level, this.way); this.moves = [...this.kindOf.moves, ...this.knows.moves]; this.pace = this.kindOf.speed * (1 + this.knows.pace); }
   held() { const f = this.fx; return f.stun > 0 || f.slow > 0 || f.root > 0 || f.fear > 0 || f.sleep > 0; }
+  /** Whether it cannot leave its place: in vines, webs, nets, ice or traps, or out cold. */
+  tied() { const f = this.fx; return f.root > 0 || f.stun > 0 || f.sleep > 0; }
+  /** Whatever it was up to ends here, a jump or a run in the middle too. */
+  halt() { this.attack?.marks?.forEach((m) => m.end()); this.attack = null; this.attackTime = -1; this.act = null; this.dash = 0; this.rest = Math.max(this.rest, 0.6); if (this.figure) { this.figure.move = null; this.figure.tired = 0; } }
 }
 
 export function createFoes(w) {
@@ -94,12 +99,13 @@ export function createFoes(w) {
   function struck(f, fx, from, who, hurt) {
     f.hearts -= 0.5; f.pushX = f.x - from.x; f.pushZ = f.z - from.z; if (hurt) { f.freeze = 0.05; f.angry = who; f.calm = 0; }
     if (hurt && !fx?.sleep) f.fx.sleep = 0;
-    if (!fx) return; const firm = f.kindOf.boss ? 0.25 : f.kindOf.big ? 0.45 : 1, l = Math.hypot(f.pushX, f.pushZ) || 1;
+    if (!fx) return; const fixed = f.fx.root > 0, firm = f.kindOf.boss ? 0.25 : f.kindOf.big ? 0.45 : 1, l = Math.hypot(f.pushX, f.pushZ) || 1;
     for (const [k, v] of Object.entries(fx)) {
-      if (k === 'push') { f.vx += (f.pushX / l) * v * 2.6 * firm; f.vz += (f.pushZ / l) * v * 2.6 * firm; } else if (k === 'pull') { f.vx -= (f.pushX / l) * v * 2.2 * firm; f.vz -= (f.pushZ / l) * v * 2.2 * firm; } else if (k === 'lift') { if (firm === 1) { f.vy = 8; f.grounded = false; } f.fx.stun = Math.max(f.fx.stun ?? 0, v * firm); } else if (k === 'taunt') { f.taunt = { who, left: v }; } else if (k === 'burn' || k === 'venom' || k === 'bleed') { f.fx.burn = Math.max(f.fx.burn ?? 0, v); f.burner = who; f.burnEl = k === 'burn' ? 'fire' : k === 'venom' ? 'poison' : 'blood'; } else f.fx[k] = Math.max(f.fx[k] ?? 0, v * (k === 'weak' || k === 'soft' ? 1 : firm));
+      if (k === 'push') { if (fixed) continue; f.vx += (f.pushX / l) * v * 2.6 * firm; f.vz += (f.pushZ / l) * v * 2.6 * firm; } else if (k === 'pull') { f.vx -= (f.pushX / l) * v * 2.2 * firm; f.vz -= (f.pushZ / l) * v * 2.2 * firm; } else if (k === 'lift') { if (firm === 1) { f.vy = 8; f.grounded = false; } f.fx.stun = Math.max(f.fx.stun ?? 0, v * firm); } else if (k === 'taunt') { f.taunt = { who, left: v }; } else if (k === 'burn' || k === 'venom' || k === 'bleed') { f.fx.burn = Math.max(f.fx.burn ?? 0, v); f.burner = who; f.burnEl = k === 'burn' ? 'fire' : k === 'venom' ? 'poison' : 'blood'; } else f.fx[k] = Math.max(f.fx[k] ?? 0, v * (k === 'weak' || k === 'soft' ? 1 : firm));
       if (k === 'charm') { f.target = null; f.look = 0; }
     }
-    if ((f.fx.stun > 0 || f.fx.sleep > 0 || fx.charm || f.fx.fear > 0 || f.fx.silence > 0) && f.attack && !f.attack.done && !f.kindOf.boss) { f.attack.marks?.forEach((m) => m.end()); f.attack = null; f.attackTime = -1; f.act = null; f.rest = 0.6; }
+    if ((f.fx.stun > 0 || f.fx.sleep > 0 || fx.charm || f.fx.fear > 0 || f.fx.silence > 0) && f.attack && !f.attack.done && !f.kindOf.boss) f.halt();
+    if (f.tied()) { if (LEAVES.includes(f.attack?.move) && !f.attack.done) f.halt(); if (!fx.pull && !fx.push) f.vx = f.vz = 0; }
   }
   /** Somebody else's blow did something. */
   function shake(list, who) { if (who === w.id()) return; for (const [id, fx, x, z] of list) { const f = foes.get(id); if (f && f.hp > 0) { struck(f, fx || null, { x, z }, who, true); effects.hit({ x: f.x, y: f.y + f.tall * 0.6, z: f.z }, 'force'); f.shown = 4; } } }
@@ -143,7 +149,7 @@ export function createFoes(w) {
   }
   /** Whether a move would do something now, with its target so far away. */
   function useful(f, [move, , , , reach, more = {}], i, d) {
-    if (f.cools[i] > w.time()) return false;
+    if (f.cools[i] > w.time() || (LEAVES.includes(move) && f.tied())) return false;
     if (move === 'mend') return f.hp < f.most * 0.65 || (more.all && near(f.x, f.z, 9, f).some((o) => o.mine && o.hp < o.most * 0.6));
     if (move === 'boon') return !f.boon && d < 12; if (move === 'call') return !(f.called >= (more.id ? 2 : 3)) && !f.id.includes('+');
     if (move === 'cone' || move === 'line') return d < reach * 0.8; if (move === 'ring') return d < reach * 0.7;
@@ -164,7 +170,7 @@ export function createFoes(w) {
   }
   /** A foe winds up: from its keeper, or from here. */
   function wind(d) {
-    const f = foes.get(d.id); if (!f || f.hp <= 0 || !f.moves[d.i]) return;
+    const f = foes.get(d.id); if (!f || f.hp <= 0 || !f.moves[d.i] || (LEAVES.includes(f.moves[d.i][0]) && f.tied())) return;
     const [move, dmg, wait, rest, reach, more = {}] = f.moves[d.i] ?? [], colors = more.el ? ELEMENTS[more.el] : ['#ff5a3c', '#ffd0a0'];
     f.attack?.marks?.forEach((m) => m.end()); f.yaw = d.yaw; const a = f.attack = { move, dmg: dmg * hurtsOf(f.type, f.level, f.way, f.crowd) * (1 + (f.boon?.might ?? 0)), wait, rest, reach, more, t: 0, to: d.to, spots: [d.to, ...(d.spots ?? [])], from: { x: f.x, z: f.z }, marks: [] }, warn = (x, z, r) => a.marks.push(effects.circles.add(x, z, zone.floor(x, z, f.y + 1.5), r, colors));
     if (move === 'slam') warn(f.x - Math.sin(f.yaw) * f.r * 0.6, f.z - Math.cos(f.yaw) * f.r * 0.6, reach); if (move === 'leap') warn(d.to[0], d.to[1], more.r); a.rs = a.spots.map((_, n) => (move === 'cone' ? reach * [0.16, 0.24, 0.34][n] : move === 'line' ? 1.15 : more.r)); if (SPOTS.includes(move)) a.spots.forEach(([x, z], n) => warn(x, z, a.rs[n])); if (more.id) { if (Math.hypot(f.x - w.me.x, f.z - w.me.z) < 26) w.text({ x: f.x, y: f.y + f.tall + 0.5, z: f.z, tall: 0 }, MOVES.get(more.id).name, colors[1]); f.shown = Math.max(f.shown ?? 0, 3); } if (move === 'charge') { a.marks.push(effects.circles.add(f.x - Math.sin(f.yaw) * 1.6, f.z - Math.cos(f.yaw) * 1.6, f.y, 1.1 + f.r * 0.5, colors)); } if (move === 'ring') warn(f.x, f.z, f.r + 1.2);
@@ -269,7 +275,7 @@ export function createFoes(w) {
       if (f.boon) { if ((f.boon.left -= dt) <= 0) f.boon = null; else if (Math.random() < dt * 9) effects.trail({ x: f.x, y: f.y + Math.random() * f.tall, z: f.z }, f.boon.el ?? 'gold', 1.6); }
       if (f.mine) { if (f.stun > 0) { move(f, dt, null, 0); } else think(f, dt); }
       else if (f.to) { const d = Math.hypot(f.to.x - f.x, f.to.z - f.z); if (d > 6) { f.x = f.to.x; f.z = f.to.z; } f.x = damp(f.x, f.to.x, 9, dt); f.z = damp(f.z, f.to.z, 9, dt); f.yaw = f.attack ? f.yaw : wrap(f.yaw + wrap(f.to.yaw - f.yaw) * (1 - Math.exp(-9 * dt))); f.speed = damp(f.speed, f.to.speed, 8, dt); f.target = f.shown > 0 ? 1 : f.target; }
-      act(f, dt);
+      act(f, dt); if (f.hop > 0 && f.attack?.move !== 'leap') f.hop = Math.max(0, f.hop - dt * 9); // caught in the middle of a jump
       const floor = zone.floor(f.x, f.z, f.y + 0.6, 0.3, 0.2); if (!f.grounded || f.y > floor + 0.6) { f.vy -= 20 * dt; f.y += f.vy * dt; f.grounded = false; if (f.y <= floor) { f.y = floor; f.vy = 0; f.grounded = true; } } else f.y = damp(f.y, floor, 16, dt);
       const m = f.model, away = Math.hypot(f.x - me.x, f.z - me.z); if (m) { m.root.visible = away < SEEN + 8 && !f.far; f.seen = Math.min(1, f.seen + dt * 2.5); if (m.root.visible) { m.pose(f, dt, w.time()); if (f.id.includes('+g')) veil(m.root, SPIRIT[0], SPIRIT[1]); m.root.position.set(f.x, f.y + (f.hop ?? 0), f.z); m.root.rotation.y = f.yaw; } }
       if (away > SEEN + 25 && !f.kindOf.boss) { retire(f); continue; }
