@@ -1,6 +1,6 @@
 // Several players in one world, each with tables of their own, joined by lines that are only function calls here.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { createLive } from '../src/net/live.js';
 import { packer, unpacker } from '../src/net/pack.js';
 import { makeTables } from '../src/net/local.js';
@@ -13,8 +13,8 @@ function players(...names) {
   for (const name of names) {
     const db = makeTables(), p = all[name] = { name, db, won: [], news: [], bytes: 0, row: null };
     p.live = createLive({ db, me: () => name, won: (s) => p.won.push(s), news: (what, who) => p.news.push(`${what} ${who}`), dial: async (to, got, lost) => {
-      const q = Object.values(all).find((o) => o.row?.page === to.page); if (!q || blocked.has(name)) throw new Error('no way through'); let open = true, on = null; const later = (f) => setTimeout(() => { if (open) f(); }, 2);
-      const shut = () => { if (!open) return; open = false; on?.lost(); lost(); }; p.shut = shut; on = q.live.welcome(name, { send: (t) => { q.bytes += t.length; later(() => got(t)); }, busy: () => 0, close: shut }); if (!on) throw new Error('not the keeper');
+      const q = Object.values(all).find((o) => o.row?.page === to.page); if (!q || blocked.has(name)) throw new Error('no way through'); let open = true, on = null, dumb = false; const later = (f) => setTimeout(() => { if (open && !dumb) f(); }, 2); p.mute = () => { dumb = true; }; p.dials = (p.dials ?? 0) + 1;
+      const shut = () => { if (!open) return; open = false; on?.lost(); lost(); }; p.shut = shut; on = q.live.welcome(name, { send: (t) => { q.bytes += t.length; later(() => got(t)); }, busy: () => p.full ?? 0, close: shut }); if (!on) throw new Error('not the keeper');
       return { send: (t) => later(() => on.got(t)), busy: () => 0, close: shut };
     } });
     p.come = async (x = 0) => { p.row = { id: name, world: 'w1', zone: ZONE, hero: `h${name}`, name, look: '{"level":1}', state: at(x), hp: 100, most: 100, at: ++n, page: `page${name}${n}`, who: name }; const known = p.live.enter('w1', ZONE); tell(); await known; };
@@ -46,7 +46,9 @@ test('everyone who is near a foe sees its attack, however far off the one is who
 test('who cannot reach the keeper plays in a copy, and who loses the line comes back', async () => {
   const { A, B, C, blocked, end } = players('A', 'B', 'C'); blocked.add('C'); await A.come(); await B.come(); await C.come();
   assert.equal(C.sees(), 'C'); assert.deepEqual(C.news, ['alone A']); assert.equal(A.sees(), 'AB'); C.live.act('claim', CLAIM('p1.0', 3)); assert.equal(C.foe('p1.0').keeper, 'C'); assert.equal(A.foe('p1.0'), undefined);
-  B.shut(); assert.equal(B.sees(), 'B'); await pause(900); assert.equal(B.live.with, 'A'); assert.equal(B.sees(), 'AB'); end();
+  A.move(7); await pause(100); const left = []; for (const p of [A, B]) p.db.actors.ears.push((row, old) => { if (!row) left.push(`${p.name} lost ${old.id}`); });
+  B.shut(); assert.equal(B.live.with, null); assert.equal(B.sees(), 'AB', 'a line that breaks is no reason to vanish'); await pause(900); assert.equal(B.live.with, 'A'); assert.equal(A.sees(), 'AB'); assert.deepEqual(left, []); assert.deepEqual(B.news, ['together A']); assert.equal(B.db.actors.get('A').state, at(7));
+  B.shut(); A.go(); assert.equal(B.sees(), 'B', 'whoever leaves the world is gone at once'); end();
 });
 
 test('those far apart have foes of their own, and hear of each other now and then', async () => {
@@ -64,4 +66,20 @@ test('what is packed comes out as it was, takes little room, and nonsense is tur
   for (let i = 0; i < 7000; i++) { const v = [`name${i % 3500}`, i]; assert.deepEqual(unpack(pack(v)), v); }
   const say = (x) => ({ t: 1767279600123, l: [[0, 'player17', { state: `[${x},1.25,-88.1,3.14,6.5,1,12,1]` }]] }); pack(say(1)); const { length } = pack(say(123.45)); assert.ok(length < JSON.stringify(say(123.45)).length * 0.5, `${length}`);
   for (const bad of [[], [11, 200, 1], [10, 250, 99], [8, 50, 1], [12, 56], [56, 56], Array(40).fill(13), [99999 & 255, 3]]) assert.throws(() => unpacker()(Uint8Array.from(bad)));
+});
+
+describe('lines that go wrong', { concurrency: true }, () => {
+  test('a line that dies without a word gets another one next to it, and nobody vanishes', async () => {
+    const { A, B, end } = players('A', 'B'); await A.come(); await B.come(); const left = []; for (const p of [A, B]) p.db.actors.ears.push((row) => { if (!row) left.push(p.name); });
+    await pause(2500); assert.equal(B.dials, 1, 'quiet is not dead: there is a word every second'); B.mute(); await pause(4500); assert.equal(B.dials, 2); assert.equal(B.live.with, 'A'); assert.equal(A.live.lines, 1); A.move(9); B.move(4); await pause(150); assert.equal(B.db.actors.get('A').state, at(9)); assert.equal(A.db.actors.get('B').state, at(4)); assert.deepEqual(left, []); end();
+  });
+  test('who cannot be reached any more is gone after a while, and is found again when they can be', async () => {
+    const { A, B, blocked, end } = players('A', 'B'); await A.come(); await B.come(); blocked.add('B'); B.mute(); await pause(9000); assert.equal(B.sees(), 'AB'); await pause(5000); assert.equal(B.sees(), 'B'); assert.equal(B.live.with, null);
+    blocked.delete('B'); await pause(3500); assert.equal(B.live.with, 'A'); assert.equal(B.sees(), 'AB'); assert.equal(A.sees(), 'AB'); end();
+  });
+  test('a slow line does not fall behind: what waits is told as it is by then, and old blows are left out', async () => {
+    const { A, B, end } = players('A', 'B'); await A.come(); await B.come(); await pause(100); let told = 0; B.db.actors.ears.push((row) => { if (row?.id === 'A') told++; }); B.full = 50_000;
+    A.live.act('cast', { d: { k: 'swing', n: 1 } }); for (let i = 1; i <= 20; i++) { A.move(i); await pause(90); } A.live.act('cast', { d: { k: 'swing', n: 2 } }); assert.equal(told, 0);
+    B.full = 0; await pause(400); assert.equal(told, 1); assert.equal(B.db.actors.get('A').state, at(20)); assert.deepEqual([...B.db.casts.rows.values()].map((c) => JSON.parse(c.data).n), [2]); end();
+  });
 });

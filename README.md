@@ -72,6 +72,7 @@ The database keeps what lasts: names, friends, heroes, worlds, and who is in whi
 
 - Whoever has been in a world the longest keeps it: their browser settles blows and foes for everyone there. If they leave, the next one goes on.
 - Foes are worked out by someone close to them. Players who are far apart each have their own, and hardly hear of the others'.
+- A line between two browsers can die without a word. After three seconds of silence a second one is made next to it, and everyone stays in sight until it works. Only after twelve seconds without any line are the others taken to be gone.
 - There is no relay. Some networks let no direct line through. Then a player is told so, plays in a copy of the world, and the game keeps trying. XP and gear count all the same.
 - What a hero does between two saves is kept in a journal in the browser (`journal.js`). It goes to the database with every purchase and finished quest, on leaving a world, and every two minutes if there is anything new. After a crash the rest is sent the next time. Entries are numbered, so nothing counts twice.
 - Browsers that are joined can see each other's internet address, as with any direct line. The letters that say how to reach a browser can only be read by the one they are for.
