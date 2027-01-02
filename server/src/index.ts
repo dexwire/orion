@@ -44,7 +44,14 @@ function clean(ctx: any) {
   for (const name of ['accounts', 'sessions', 'players', 'heroes', 'friends', 'worlds', 'marks', 'actors', 'casts', 'calls', 'pages']) for (const row of [...ctx.db[name].iter()]) ctx.db[name].id.delete(row.id);
   ctx.db.counts.insert({ id: 'clean', n: 1 });
 }
-export const onConnect = spacetimedb.clientConnected((ctx: any) => { clean(ctx); if (page(ctx)) ctx.db.pages.insert({ id: page(ctx), who: ctx.sender.toHexString(), at: now(ctx) }); });
+/** And once more when lands that open one by one, the new tree and the slower levels came: every hero, every world and all that was done in them goes. Accounts, their names and who is friends with whom stay. It works like clean, and never happens again. */
+function fresh(ctx: any) {
+  if (ctx.db.counts.id.find('fresh')) return;
+  for (const name of ['heroes', 'worlds', 'marks', 'actors', 'casts', 'calls']) for (const row of [...ctx.db[name].iter()]) ctx.db[name].id.delete(row.id);
+  for (const p of [...ctx.db.players.iter()]) ctx.db.players.id.update({ ...p, hero: '', place: '' });
+  ctx.db.counts.insert({ id: 'fresh', n: 1 });
+}
+export const onConnect = spacetimedb.clientConnected((ctx: any) => { clean(ctx); fresh(ctx); if (page(ctx)) ctx.db.pages.insert({ id: page(ctx), who: ctx.sender.toHexString(), at: now(ctx) }); });
 export const onDisconnect = spacetimedb.clientDisconnected((ctx: any) => {
   ctx.db.pages.id.delete(page(ctx));
   const w = world(ctx), account = ctx.db.sessions.id.find(w.who)?.account; if (!account) return;
