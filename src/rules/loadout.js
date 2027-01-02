@@ -124,7 +124,7 @@ export const loadoutOf = cached((kind, level, way) => {
 
 // How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay close to what they are at level 2. Level 1 is easier, because nobody has learned anything yet. Blows of the big ones grow less, or two of them would be the end of a hero who knows only spells.
 //   at these levels, how many times what it takes at level 1, and how many times harder it hits
-const GROWS = [[1, 0.85, 0.75], [2, 1.5, 1.4], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.2, 3.3], [10, 8, 4], [14, 11, 5.4], [20, 13, 5.9]];
+const GROWS = [[1, 0.85, 0.75], [2, 1.3, 1.15], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.2, 3.3], [10, 8, 4], [14, 11, 5.4], [20, 13, 5.9]];
 const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
 /** How much more a foe can take for every further hero near it. From level 4 on it takes about as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.12 * clamp(level - 1, 0, 3);
