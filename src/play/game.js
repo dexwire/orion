@@ -17,7 +17,7 @@ import { createFoes } from './foes.js';
 import { createPings } from './pings.js';
 import { createBeacon } from './beacon.js';
 import { createVeils } from '../view/veil.js';
-import { LANDS, OPENED, QUESTS, landLevel, levelMark, wayOn } from '../rules/sections.js';
+import { LANDS, OPENED, QUESTS, bossMark, landLevel, levelMark, wayOn } from '../rules/sections.js';
 import { WON } from '../rules/worldboss.js';
 import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
@@ -79,20 +79,21 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   // ---------------------------------------------------------------- Lands that open one by one
   /** Which lands of this world are open, as its marks say. */
   function lands() { if (place) place.zone.sections.set(net.row('marks', `${game.world.id}/${OPENED}`)?.value ?? 0); }
-  /** The newest open land, who gives out its quests, and what is still missing for the next one: { land, name, next, keeper, done, need, ready, price }. Null when everything is open. */
+  /** The newest open land, who gives out its quests, and what is still missing for the next one: { land, name, next, keeper, done, need, boss, lord, ready, price }. boss: whether one of this land has been beaten. lord: { x, z, name } of the one to look for, else. Null when everything is open. */
   game.way = () => { // see game.end for what comes after the last one
-    if (!place) return null; const { sections, folk } = place.zone, way = wayOn(sections.upto, net.rows('marks').filter((m) => m.world === game.world.id)); if (way.land === null) return null;
-    return { ...way, names: way.done, done: Math.min(QUESTS, way.done.length), need: QUESTS, name: sections.list[way.land].name, next: sections.list[way.land + 1].name, keeper: place.folk?.all.find((f) => f.role === 'keeper' && f.section === way.land) ?? folk.find((f) => f.role === 'keeper' && f.section === way.land) };
+    if (!place) return null; const { zone } = place, { sections, folk } = zone, way = wayOn(sections.upto, net.rows('marks').filter((m) => m.world === game.world.id)); if (way.land === null) return null;
+    const { boss } = sections.list[way.land];
+    return { ...way, lord: way.boss || !boss ? null : { ...boss, y: zone.height(boss.x, boss.z), tall: 5, name: foeById(boss.lord).name }, names: way.done, done: Math.min(QUESTS, way.done.length), need: QUESTS, name: sections.list[way.land].name, next: sections.list[way.land + 1].name, keeper: place.folk?.all.find((f) => f.role === 'keeper' && f.section === way.land) ?? folk.find((f) => f.role === 'keeper' && f.section === way.land) };
   };
   /** The end of this world, once its last land is open: { x, y, z, name, won: how often its boss was beaten, calls: whether it is where the hero should go now }. */
   game.end = () => { const a = place?.zone.arena; if (!a || !place.zone.sections.open(a.section)) return null; const won = net.row('marks', `${game.world.id}/${WON}`)?.value ?? 0, { me } = place; return { x: a.x, y: a.y, z: a.z, tall: 7, name: a.name, won, calls: !won && !(me && a.holds(me, 24)) }; };
   /** Where somebody who has fallen wakes up: outside of the arena at the end of the world, if nobody fights there any more. Else in front of the dungeon they fell in, or in town. */
   game.wakesAt = () => { const { me, zone, people } = place, a = zone.arena, cave = zone.within(me.x, me.y + 0.6, me.z); if (cave) return { ...cave.spawn, name: 'entrance' }; if (!a?.holds(me, 4) || people.list().some((o) => o.hp > 0 && a.holds(o, 4))) return { ...zone.spawn, name: 'town' }; const l = Math.hypot(a.x, a.z), x = a.x - (a.x / l) * (a.r + 8), z = a.z - (a.z / l) * (a.r + 8); return { x, z, yaw: Math.atan2(x - a.x, z - a.z), name: 'edge of the arena' }; };
   /** Whether the quest giver is who the hero should see now: there is nothing else to do in this land, or something to be had. */
-  game.calls = (way = game.way()) => { if (!way) return false; const jobs = jobsOf(net.hero).filter((j) => j.world === game.world.id && j.section !== undefined); return way.ready || jobs.some((j) => j.have >= j.need) || !jobs.some((j) => j.section === way.land && j.have < j.need); };
+  game.calls = (way = game.way()) => { if (!way) return false; const jobs = jobsOf(net.hero).filter((j) => j.world === game.world.id && j.section !== undefined); return way.ready || jobs.some((j) => j.have >= j.need) || way.done < way.need && !jobs.some((j) => j.section === way.land && j.have < j.need); };
   let barredAt = -9;
   /** Somebody ran into the wall of a closed land. */
-  function barred(land) { if (time - barredAt < 5) return; barredAt = time; const { sections } = place.zone, way = game.way(), name = sections.list[land].name; audio.ui('off'); ui.toast(!way ? `Closed: ${name}.` : land === way.land + 1 ? `Closed: ${name}. ${way.ready ? `${way.keeper.name} can open it for ${way.price} gold.` : `Do ${way.need - way.done} more ${way.need - way.done > 1 ? 'quests' : 'quest'} in ${way.name}, then ${way.keeper.name} sells the way in.`}` : `Closed: ${name}. First comes ${way.next.replace(/^The /, 'the ')}.`); }
+  function barred(land) { if (time - barredAt < 5) return; barredAt = time; const { sections } = place.zone, way = game.way(), name = sections.list[land].name; audio.ui('off'); ui.toast(!way ? `Closed: ${name}.` : land === way.land + 1 ? `Closed: ${name}. ${way.ready ? `${way.keeper.name} can open it for ${way.price} gold.` : `${[way.done < way.need && `Do ${way.need - way.done} more ${way.need - way.done > 1 ? 'quests' : 'quest'}`, !way.boss && `${way.done < way.need ? 'beat' : 'Beat'} ${way.lord?.name.replace(/^The /, 'the ') ?? 'its boss'}`].filter(Boolean).join(' and ')} in ${way.name}, then ${way.keeper.name} sells the way in.`}` : `Closed: ${name}. First comes ${way.next.replace(/^The /, 'the ')}.`); }
   /** Keeps the hero out of closed lands, on foot, in the air and on a line. Down in a cave the hill above does not matter. */
   function held(me) {
     if (me.ride || place.zone.under(me)) return; const land = place.zone.sections.hold(me, place.free); if (land === null) { place.free = { x: me.x, y: me.y, z: me.z }; return; }
@@ -129,10 +130,18 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   const easing = new Map(); // by job and number: when it was last asked for
   /** A hunt goes on with those who are left. */
   function ease(j, left) { const key = `${j.id}:${left}`; if (time - (easing.get(key) ?? -99) < 5) return; easing.set(key, time); net.act('ease', { id: j.id, left }).then(() => { ui.toast(left ? `Only ${left} left: that is enough for “${j.name}”.` : `That was the last of them. “${j.name}” is done.`); }).catch((e) => console.warn(e)); }
+  let fell = -9;
+  /** Writes down that a boss of the newest land lies dead: its giant, any other out there, or the lord of a dungeon. Whoever sees it first does. */
+  function fallen() {
+    const { sections, packs } = place.zone, land = sections.upto; if (land >= LANDS - 1 || time - fell < 3 || net.row('marks', `${game.world.id}/${bossMark(land)}`)) return;
+    if (!packs.some((p) => p.section === land && p.lord && net.row('foes', `${zoneId()}/${p.id}.0`)?.dead)) return;
+    fell = time; net.act('felled', { land }).then(() => { ui.big('The boss has fallen', game.way()?.ready ? 'The way on is for sale' : 'That is one thing less in the way'); audio.ui('rise'); }).catch((e) => console.warn(e));
+  }
   const settling = new Map(); // by mark: when it was last asked for
   /** What level every land has. The first time somebody comes into one, it is written down and stays. */
   function spread() {
     const { zone, me } = place, { id } = game.world, { sections } = zone, all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)], fixed = (i) => net.row('marks', `${id}/${levelMark(i)}`)?.value ?? 0; for (let i = 0; i < LANDS; i++) sections.levels[i] = landLevel(i, fixed, all);
+    fallen();
     const cave = zone.within(me.x, me.y + 0.6, me.z), land = cave ? cave.section : sections.at(me.x, me.z), key = `${id}/${levelMark(land)}`; if (land < 0 || me.hp <= 0 || !sections.open(land) || fixed(land) || time - (settling.get(key) ?? -99) < 5) return;
     settling.set(key, time); net.act('settle', { land }).catch((e) => console.warn(e));
   }

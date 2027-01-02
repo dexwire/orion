@@ -17,7 +17,7 @@ import { healthOf, learnsFrom, paceOf, teaches, xpOf } from '../rules/loadout.js
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
 import { COUNTED, PRIZE, WON, resized } from '../rules/worldboss.js';
-import { LANDS, OPENED, QUESTS, joined, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
+import { LANDS, OPENED, QUESTS, bossMark, joined, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
 export const TABLES = {
@@ -414,12 +414,17 @@ const ACTS = {
   /** Buys the way into the next land, for everyone in this world. Those who are there pay the same each, and whoever has less gives what they have. land: the newest one that is open, so that nobody buys two by accident. */
   unlock(ctx, { land }) {
     const { row } = mine(ctx), { world, zone } = ctx.db.actors.get(row.account), way = landsOf(ctx, world);
-    if (way.land === null) no('Every land is open already.'); if (way.land !== land) no('Somebody has opened that already.'); if (!way.ready) no(`Finish ${QUESTS} different quests here first.`);
+    if (way.land === null) no('Every land is open already.'); if (way.land !== land) no('Somebody has opened that already.'); if (!way.ready) no(way.done.length < QUESTS ? `Finish ${QUESTS} different quests here first.` : 'The boss of this land still stands.');
     const all = ctx.db.actors.where('world', world).map((a) => ({ account: a.id, row: ctx.db.heroes.get(a.hero) })).filter((a) => a.row).map((a) => ({ ...a, hero: readHero(a.row.data) })), parts = split(way.price, all.map((a) => a.hero.gold));
     if (!parts) no(all.length > 1 ? `That costs ${way.price} gold. All of you together do not have that much.` : `That costs ${way.price} gold. You do not have that much.`);
     const paid = {}; all.forEach((a, i) => { paid[a.account] = parts[i]; if (parts[i]) { a.hero.gold -= parts[i]; save(ctx, a.row, a.hero); } });
-    ctx.db.marks.put({ id: `${world}/${OPENED}`, world, name: OPENED, value: land + 1 }); for (const name of way.done) ctx.db.marks.del(`${world}/${name}`);
+    ctx.db.marks.put({ id: `${world}/${OPENED}`, world, name: OPENED, value: land + 1 }); for (const name of [...way.done, bossMark(land)]) ctx.db.marks.del(`${world}/${name}`);
     tell(ctx, zone, row.account, { k: 'opened', land: land + 1, by: row.name, paid });
+  },
+  /** A boss of the newest land has fallen, whoever did it. Lasts until the way on is bought. */
+  felled(ctx, { land }) {
+    const { row } = mine(ctx), { world } = ctx.db.actors.get(row.account), way = landsOf(ctx, world); if (way.land === null || way.land !== land || way.boss) return;
+    const name = bossMark(land); ctx.db.marks.put({ id: `${world}/${name}`, world, name, value: 1 });
   },
   /** Somebody comes into a land. The first time, that gives it its level for good. */
   settle(ctx, { land }) {
@@ -439,7 +444,7 @@ const ACTS = {
 const landsOf = (ctx, world) => wayOn(markOf(ctx, world, OPENED), ctx.db.marks.where('world', world));
 /** Writes down that a quest of the newest open land is done. The first ones count, each once, no matter who in this world did them. */
 function counted(ctx, j) {
-  const way = landsOf(ctx, j.world), name = questMark(j.section, j); if (way.land === null || j.section !== way.land || way.ready || way.done.includes(name)) return;
+  const way = landsOf(ctx, j.world), name = questMark(j.section, j); if (way.land === null || j.section !== way.land || way.done.length >= QUESTS || way.done.includes(name)) return;
   ctx.db.marks.put({ id: `${j.world}/${name}`, world: j.world, name, value: j.gold });
 }
 const market = (ctx, row) => markOf(ctx, ctx.db.actors.get(row.account)?.world, 'town:forge');

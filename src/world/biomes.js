@@ -43,16 +43,17 @@ export const SKIES = [
   { id: 'crisp', name: 'bright, cold air', tint: ['#a8dcff', 0.22], power: 1.1, fill: 1.05, far: 1.2 },
 ];
 
-/** What makes one world unlike the next: { mix: one biome for each of the wild places, kinds, sky, hills, steep, roads }. */
-export function climateOf(rand, inner, outer) {
+/** What makes one world unlike the next: { mix: one biome for every land, kinds, sky, hills, steep, roads }. */
+export function climateOf(rand, near) {
   const shuffle = (list) => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
   // Five to eight kinds of land, and one of them rules
-  const all = shuffle(BIOMES), some = all.slice(0, 5 + Math.floor(rand() * 4)), [main, second] = some, total = inner + outer, bag = [main, main, second];
+  const all = shuffle(BIOMES), some = all.slice(0, 5 + Math.floor(rand() * 4)), [main, second] = some, total = near.length, bag = [main, main, second];
   while (bag.length < total) bag.push(...shuffle(some)); bag.length = total;
-  const mix = []; let rest = shuffle(bag);
-  for (let i = 0; i < total; i++) {
-    const near = [i && i !== inner ? mix[i - 1] : null, i === inner - 1 ? mix[0] : i === total - 1 ? mix[inner] : null, i >= inner ? mix[Math.floor(((i - inner) / outer) * inner)] : null];
-    const at = Math.max(0, rest.findIndex((b) => !near.includes(b))); mix.push(rest[at]); rest = rest.filter((_, k) => k !== at);
+  let mix = [], least = Infinity; // none next to another of its kind
+  for (let tries = 0; tries < 60 && least; tries++) {
+    const now = []; let rest = shuffle(bag), bad = 0;
+    for (let i = 0; i < total; i++) { const taken = [...near[i]].map((k) => now[k]), fits = (b) => !taken.includes(b), at = rest.findIndex(fits), own = at < 0 ? some.find(fits) : rest[at]; if (!own) bad++; now.push(own ?? rest[0]); rest = rest.filter((_, k) => k !== Math.max(0, at)); }
+    if (bad < least) { least = bad; mix = now; }
   }
   return { mix, kinds: some.filter((b) => mix.includes(b)), sky: SKIES[Math.floor(rand() * SKIES.length)], hills: 0.6 + rand() * 0.95, steep: 0.8 + rand() * 0.5, loose: 0.5 + rand() };
 }
