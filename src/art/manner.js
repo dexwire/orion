@@ -56,6 +56,7 @@ export function actOf(m) {
     case 'heal': return m.all ? 'bless' : 'mend';
     case 'buff': { if (m.form) return 'burst'; if (m.mount) return 'raise'; const kind = boonOf(m); if (kind === 'hide') return 'hide'; if (m.all) return ['rage', 'sound', 'gold', 'force', 'steel'].includes(el) ? 'rally' : 'bless'; return path === 'cra.alchemy' && kind !== 'flex' ? 'mend' : kind === 'run' ? 'spring' : kind; }
     case 'hook': return 'aim';
+    case 'pad': return 'plant';
     case 'leap': case 'rush': case 'blink': return 'spring';
     default: return 'cast';
   }
@@ -99,6 +100,7 @@ export function soundOf(m, power = 0) {
     case 'leap': return ['jump', 0.7, 1.4];
     case 'rush': return ['dash', 1, 0.8];
     case 'hook': return ['swingSword', 1.45, 1];
+    case 'pad': return ['setup', 1.5, 0.7];
     case 'blink': return ['blink', 1, 0.9];
     case 'home': return ['summon', 0.85, 0.8];
     default: return null;

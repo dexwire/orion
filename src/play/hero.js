@@ -257,14 +257,14 @@ export class Me {
       if (this.y < floor && this.vy > 0.05) this.y = floor; // still on the way up, along the slope
       if (this.y <= floor && this.vy <= 0.05) {
         const hard = -this.vy; this.y = floor; this.vy = 0; this.grounded = true; this.gliding = this.flying = false;
-        if (this.diving) this.crash(); else { if (hard > 3) { w.sound('land', this); effects.step(this); } if (hard > 17 && !this.has('softland') && this.hp > 0) this.lose((hard - 15) * 4); this.leapt?.(); this.leapt = null; }
+        if (this.diving) this.crash(); else { if (hard > 3) { w.sound('land', this); effects.step(this); } if (hard > 17 && !this.has('softland') && !w.powers.pads.some((p) => Math.hypot(this.x - p.x, this.z - p.z) < p.r) && this.hp > 0) this.lose((hard - 15) * 4); this.leapt?.(); this.leapt = null; }
       }
     } else {
       const floor = zone.floor(this.x, this.z, this.y, TUNE.step, BODY.r);
       if (floor < this.y - 0.5) { this.grounded = false; this.vy = 0; this.airTime = 0; } else this.y = floor > this.y ? Math.max(floor - TUNE.step, damp(this.y, floor, 22, dt)) : Math.max(floor, this.y - 14 * dt);
     }
-    if (this.grounded && this.hp > 0) for (const d of zone.drums ?? []) if (Math.hypot(this.x - d.x, this.z - d.z) < d.r && Math.abs(this.y - d.y) < 0.45) {
-      if (d.ride) { this.cancel(); this.ride = { ...d.ride, from: { x: this.x, y: this.y, z: this.z }, t: 0 }; this.yaw = Math.atan2(this.x - d.ride.to.x, this.z - d.ride.to.z); } else { this.vy = d.speed * 0.86; this.thrown = true; }
+    if (this.grounded && this.hp > 0) for (const d of [...(zone.drums ?? []), ...w.powers.pads]) if (Math.hypot(this.x - d.x, this.z - d.z) < d.r && Math.abs(this.y - d.y) < 0.45) {
+      if (d.ride) { this.cancel(); this.ride = { ...d.ride, from: { x: this.x, y: this.y, z: this.z }, t: 0 }; this.yaw = Math.atan2(this.x - d.ride.to.x, this.z - d.ride.to.z); } else { this.vy = d.speed * 0.86; this.thrown = true; d.web?.sink(); }
       this.grounded = false; this.airTime = 1; this.airJumps = 0; w.sound(d.ride ? 'jump' : 'bounce', this, { pitch: d.ride ? 0.7 : 1 }); effects.step(this); break;
     }
     if (this.grounded) this.thrown = false;

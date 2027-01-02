@@ -21,7 +21,10 @@ export const jobsOf = (hero) => hero.jobs ?? (hero.bounty ? [{ id: 'j0', ...hero
 export const sameMove = (hero, id) => { const m = MOVES.get(id)?.move; return !m ? -1 : hero.slots.findIndex((q) => { const o = q && q !== id && MOVES.get(q)?.move; return o && (o === m || (m === 'glide' && o === 'fly')); }); };
 /** Puts something new on a free button. Flight takes the place of gliding, as it does both. */
 function toButton(hero, id) { if (sameMove(hero, id) >= 0) return; const old = MOVES.get(id).move === 'fly' ? hero.slots.findIndex((q) => MOVES.get(q)?.move === 'glide') : -1, n = old >= 0 ? old : hero.slots.indexOf(null); if (n >= 0) hero.slots[n] = id; }
+/** Abilities that gave way to another one: whoever had bought the old one has the new one. */
+const RENAMED = { 'dex.webs.long-silk': 'dex.webs.web-trampoline' };
 export function modern(hero) {
+  hero.owned = hero.owned.map((id) => RENAMED[id] ?? id);
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }

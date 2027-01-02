@@ -43,7 +43,7 @@ export const STATS = {
   eproof: ['less damage from fire, ice, storms and poison', 1], revenge: ['damage for 4 seconds after you are hit', 1], grit: ['damage while you are below half health', 1], shotproof: ['chance that arrows and bolts miss you', 1], wideproof: ['less damage from slams, circles and waves', 1], counter: ['damage to whoever misses you up close'], daze: ['chance to stun with every hit', 1],
   envenom: ['seconds of poison with every hit'], breath: ['faster breath for dashes', 1], heavy: ['damage when fully charged', 1], quickcharge: ['faster charging', 1], brace: ['less damage taken while you charge', 1], lungs: ['longer flights', 1], castheal: ['health with every ability you use'], manahit: ['mana with every hit of your weapon'], killcool: ['seconds off every wait when a foe falls'], killburst: ['damage around every foe that falls'], study: ['XP from foes', 1], loot: ['better chance that foes drop something', 1], harvest: ['more from everything you gather', 1], deft: ['faster gathering', 1], reap: ['more XP from gathering', 1], haggle: [OPEN.shops ? 'better prices in shops' : 'better prices for what you sell', 1],
 };
-export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home', 'move', 'hook'];
+export const SHAPES = ['bolt', 'nova', 'cone', 'line', 'chain', 'zone', 'wall', 'rain', 'buff', 'heal', 'pet', 'trap', 'leap', 'rush', 'blink', 'strike', 'again', 'home', 'move', 'hook', 'pad'];
 
 const S = 60; // seconds: a mastery's wait
 const DATA = {
@@ -421,6 +421,7 @@ const WHAT = {
   leap: (m) => (m.dmg ? `Leaps up to ${m.far} metres and lands for ${m.dmg} damage` : `Leaps up to ${m.far} metres`),
   rush: (m) => (m.dmg ? `Rushes ${m.far} metres through your foes for ${m.dmg} damage` : `Rushes ${m.far} metres before anything can hit you`),
   blink: (m) => `Takes you ${m.far} metres away in a flash${m.dmg ? ` and hits what is ${m.leave ? 'around the spot you left' : 'there'} for ${m.dmg} damage` : ''}`,
+  pad: (m) => `Spins a trampoline of web right under you, which throws you about 9 metres up. In the air, it catches you on the ground below. It stays for ${m.time} seconds, for friends too`,
   hook: (m) => (m.dmg ? `Pulls you to a foe up to ${m.far} metres away. You land for ${m.dmg} damage` : `Shoots a line at a wall, a cliff, a roof or a tree up to ${m.far} metres away, and pulls you there`),
   strike: (m) => (m.dmg ? `Strikes one foe${m.far ? ` up to ${m.far} metres away` : ''} for ${m.dmg} damage` : `Reaches one foe${m.far ? ` up to ${m.far} metres away` : ''}`),
 };
