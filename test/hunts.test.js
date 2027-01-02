@@ -5,7 +5,8 @@ import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { NEED, FINDS, AGAIN } from '../src/rules/finds.js';
 import { membersOf } from '../src/rules/foes.js';
-import { EARLY, DEEP, MANY, SOME, backOf, cleared, counts, missing, needOf, plenty, refill, spent } from '../src/rules/hunts.js';
+import { EARLY, DEEP, MANY, SOME, backOf, cleared, counts, eased, missing, needOf, plenty, prey, refill, spent } from '../src/rules/hunts.js';
+import { readHero } from '../src/rules/hero.js';
 import { LANDS, QUESTS } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 
@@ -66,4 +67,14 @@ test('who falls in a dungeon stays down until its land is empty, and then a clea
   const pack = (id, kind, more) => ({ id, section: 2, ...more, members: [0, 1].map((i) => ({ id: `${id}.${i}`, kind })) }), packs = [pack('d3r1', 'rocky'), { id: 'd3r5', section: 2, boss: true, members: [{ id: 'd3r5.0', kind: 'icelair' }] }], down = new Map([['d3r1.0', 900], ['d3r1.1', 100]]), until = (id) => down.get(id) ?? 0, dead = (id) => until(id) > 0;
   assert.deepEqual(refill(packs, until, null, 500), ['d3r1.1'], 'not cleared: only who has been gone for long'); assert.deepEqual(refill(packs, until, new Set(['d3r1.0']), 500), ['d3r1.0', 'd3r1.1']); down.set('d3r5.0', 900); assert.deepEqual(refill(packs, until, null, 500), ['d3r1.0', 'd3r1.1', 'd3r5.0']);
   const job = { kind: 'boss', zone: 'd3', have: 0, need: needOf('boss') }; assert.ok(spent(job, packs, dead, undefined, () => false)); assert.ok(!spent(job, packs, dead, undefined, () => true), 'on its way'); down.delete('d3r5.0'); assert.ok(!spent(job, packs, dead, undefined, () => false));
+});
+
+test('a hunt asks for less when others were beaten before it or for another one', () => {
+  const pack = (id, kind, n) => ({ id, section: 0, members: Array.from({ length: n }, (_, i) => ({ id: `${id}.${i}`, kind })) }), packs = [pack('p1', 'raider', 4), pack('p2', 'raider', 4), pack('d1r2', 'raider', 5)], down = new Set(), dead = (id) => down.has(id), job = (have, more) => ({ kind: 'raider', zone: '', section: 0, have, need: SOME, ...more });
+  assert.equal(prey(job(0), packs, dead).much, 8, 'those in a dungeon do not count while there are some on the hills'); assert.equal(eased(job(0), packs, dead), null);
+  for (const id of ['p1.0', 'p1.1', 'p1.2', 'p1.3', 'p2.0']) down.add(id); assert.equal(eased(job(0), packs, dead), 3); assert.equal(eased(job(1), packs, dead), null, 'three are enough for the other three'); for (const id of ['p2.1', 'p2.2', 'p2.3']) down.add(id);
+  assert.equal(eased(job(1), packs, dead), 0, 'the last of them: done'); assert.equal(eased(job(0), packs, dead), null); assert.equal(missing([job(0)], packs, dead).size, 8, 'nobody is left and nothing was done: they come back'); assert.equal(eased({ kind: 'boss', zone: 'd1', have: 0, need: 1 }, packs, dead), null);
+  const { go, db, hero } = alone(); go('bounty', { kind: 'raider', name: 'x', level: 1, section: 0 }); assert.equal(hero().jobs[0].need, SOME); go('ease', { id: hero().jobs[0].id, left: 2 }); assert.equal(hero().jobs[0].need, 2); go('ease', { id: hero().jobs[0].id, left: 9 }); assert.equal(hero().jobs[0].need, 2, 'never more');
+  go('bounty', { kind: 'hexer', name: 'x', level: 1, section: 0, left: 1 }); assert.equal(hero().jobs[1].need, 1); go('bounty', { kind: 'gather', zone: 'sunpetal', name: 'x', level: 1, section: 0 }); assert.throws(() => go('ease', { id: hero().jobs[2].id, left: 0 }), /no hunt/);
+  const row = [...db.heroes.rows.values()][0], h = JSON.parse(row.data); h.jobs = [{ id: 'j7', kind: 'wild', zone: 'forest', have: 9, need: 14 }, { id: 'j8', kind: 'raider', zone: '', have: 1, need: 8 }]; assert.deepEqual(readHero(JSON.stringify(h)).jobs.map((j) => [j.have, j.need]), [[MANY, MANY], [1, SOME]], 'those who have one already too');
 });

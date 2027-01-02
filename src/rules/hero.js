@@ -1,4 +1,5 @@
 // What a hero is worth: their numbers from what they have learned and wear, what they can learn next, and the things they find. Used by the page and by the server.
+import { needOf } from './hunts.js';
 import { landOf } from './sections.js';
 import { ARMS, dress, givenBy, inHand } from './arms.js';
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
@@ -29,6 +30,7 @@ export function modern(hero) {
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
+  for (const j of hero.jobs) if (!j.deed && !['gather', 'steal', 'spy', 'trial'].includes(j.kind)) { j.need = Math.min(j.need, needOf(j.kind)); j.have = Math.min(j.have, j.need); } // hunts once asked for more
   if (!hero.joined) { hero.joined = true; for (const j of hero.jobs) if (j.section !== undefined) j.section = landOf(j.section); } // worlds once had as many sections as wild places
   if (!hero.nodes && OPEN.nodes) { hero.nodes = wayTo(hero.owned); hero.earned = (hero.earned ?? hero.xp) + hero.nodes.length * NODE_COST; if (!hero.owned.length && hero.xp < START_XP) { hero.earned += START_XP - hero.xp; hero.xp = START_XP; } } // what leads to what they know is theirs already
   while (hero.slots.length < SLOTS) hero.slots.push(null);

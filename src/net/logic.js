@@ -384,7 +384,7 @@ const ACTS = {
     const gold = list.reduce((m, [id, n]) => m + n * findById(id).price, 0); for (const [id] of list) delete hero.stock[id]; hero.gold += Math.round(gold * (1 + Math.min(0.5, derive(hero).haggle ?? 0))); save(ctx, row, hero);
   },
   /** Takes on a job. kind: see counts above, or gather, steal, spy or trial. zone: the dungeon, the biome, or what to gather, to take, to watch or to train, if it matters. */
-  bounty(ctx, { kind, name, zone, level, hint, section, spots }) {
+  bounty(ctx, { kind, name, zone, level, hint, section, spots, left }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), foe = foeById(kind); zone = text(zone, 32); name = text(name, 48); hint = text(hint, 160);
     if (jobsOf(hero).length >= JOBS) no(`You have ${JOBS} jobs already. Finish one first.`);
     if (!foe && !(['boss', 'any'].includes(kind) && /^d\d+$/.test(zone)) && !(kind === 'wild' && livesIn(zone).length) && !QUIET[kind]?.(zone)) no('Nobody asked for that.');
@@ -395,7 +395,7 @@ const ACTS = {
     if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: worthOf('gather', level) + tier, gold: 20 + tier * 10 }); }
     if (kind === 'steal') regrow(ctx, hero, actor.world, [zone], 1); // stolen once more
     if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: worthOf('quiet', level), gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
-    const need = needOf(kind), one = need === 1;
+    const all = needOf(kind), one = all === 1, need = left > 0 ? Math.min(all, Math.ceil(num(left, 1, all))) : all; // left: how many there are just now
     take({ need, xp: worthOf(kind === 'boss' ? 'boss' : 'hunt', level), gold: kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12 });
   },
   payday(ctx, { id }) {
@@ -408,6 +408,8 @@ const ACTS = {
     reward(ctx, row.account, { gold: j.gold, xp: teaches(j, levelOf(hero)) });
     if (j.section !== undefined) for (const a of ctx.db.actors.where('world', j.world)) { const friend = a.id !== row.account && ctx.db.heroes.get(a.hero); if (friend) reward(ctx, a.id, { xp: teaches(j, levelOf(readHero(friend.data))) }); } // friends who split up learn from each other's work, so that nobody falls behind
   },
+  /** A hunt asks for no more than are left, so that nobody has to wait for others to come. */
+  ease(ctx, { id, left }) { const { row, hero } = mine(ctx), j = jobsOf(hero).find((q) => q.id === id); if (!j || j.deed || ['gather', 'steal', 'spy', 'trial'].includes(j.kind)) no('That is no hunt.'); j.need = Math.max(1, Math.min(j.need, j.have + Math.floor(num(left, 0, 99)))); save(ctx, row, hero); },
   dropBounty(ctx, { id }) { const { row, hero } = mine(ctx); hero.jobs = jobsOf(hero).filter((q) => q.id !== id); save(ctx, row, hero); },
   /** Buys the way into the next land, for everyone in this world. Those who are there pay the same each, and whoever has less gives what they have. land: the newest one that is open, so that nobody buys two by accident. */
   unlock(ctx, { land }) {

@@ -5,7 +5,7 @@ import { createRockMonster } from '../art/rockmonster.js';
 import { SPIRIT, veil } from '../art/veil.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
 import { denOf, foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
-import { ALOOF, APART, EARLY, backOf, missing, refill, spent } from '../rules/hunts.js';
+import { ALOOF, APART, EARLY, backOf, eased, missing, prey, refill, spent } from '../rules/hunts.js';
 import { DEFENCES, GUARDED, WARDED, breaksGuard, coolOf, defenceOf, wardOf } from '../rules/defences.js';
 import { BLIND, FORGETS, OPENED, WEARS, exposed, tapered, usedTo } from '../rules/might.js';
 import { hasteOf, hurtsOf, loadoutOf, playersFor, wayOf } from '../rules/loadout.js';
@@ -89,6 +89,7 @@ export function createFoes(w) {
   /** Asks for the foes that nobody close by thinks for yet. */
   function wake() {
     const list = [], me = w.me, now = Date.now(), jobs = w.jobs?.() ?? [], due = jobs.length ? missing(jobs, packs, fallen, (s) => zone.sections.open(s)) : null, all = [me, ...(w.others?.() ?? [])].map((o) => { const in_ = zone.within(o.x, o.y + 0.6, o.z); return { x: o.x, z: o.z, den: zone.under(o), section: in_ ? zone.caves.find((d) => d.cave === in_)?.section : zone.sections.at(o.x, o.z) }; });
+    for (const j of jobs) { const left = eased(j, packs, fallen, (s) => zone.sections.open(s)); if (left !== null) w.ease?.(j, left); }
     for (const d of zone.caves ?? []) if (!all.some((o) => o.section === d.section)) for (const m of refill(dens.get(d.id), (id) => w.row(id)?.dead ?? 0, due, now)) anew.set(m, w.row(m).dead); // nobody is in that land any more
     const early = (m, r, den) => (den ? coming(m.id) : due?.has(m.id)) && r.dead - backOf(r.kind, m.id) < now - EARLY - 1000 && !all.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < (o.den === den ? ALOOF : APART)); // back before its time, because a job would run short or the dungeon starts over
     for (const p of packs) {
@@ -355,6 +356,6 @@ export function createFoes(w) {
     }
     omen?.update(w.time()); if (sent > STEER) { sent = 0; if (list.length) w.ask('steer', { list }); } throwing(dt); staining(dt); pets.update(dt);
   }
-  return { omen, get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, meet, update, pets, packs, /** The land to leave before the dungeon of a job fills again, or undefined. */ leave: (j) => (spent(j, packs, fallen, (s) => zone.sections.open(s), coming) ? zone.caves.find((d) => d.id === (/^d\d+/.exec(j.zone)?.[0]))?.section ?? j.section : undefined), lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
+  return { omen, get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, meet, update, pets, packs, /** Who is about for a job, as in rules/hunts.js. */ prey: (j) => prey(j, packs, fallen, (s) => zone.sections.open(s)), /** The land to leave before the dungeon of a job fills again, or undefined. */ leave: (j) => (spent(j, packs, fallen, (s) => zone.sections.open(s), coming) ? zone.caves.find((d) => d.id === (/^d\d+/.exec(j.zone)?.[0]))?.section ?? j.section : undefined), lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
 }
 
