@@ -60,7 +60,9 @@ export function spentOn(hero) {
 export function spender() { const way = new Set(); let n = 0, paths = 0; return (a) => { for (const k of wayTo([a.id])) if (!way.has(k)) { way.add(k); n += NODE_COST; } return (n += a.tier > 1 ? a.cost : entry(++paths)); }; }
 /** What unlearning gives back: never more than the hero has paid, because some learned at older, lower prices. */
 export const backFor = (hero, a) => Math.min(costOf(hero, a), Math.max(0, (hero.earned ?? 0) - hero.xp - spentOn({ ...hero, nodes: nodesOf(hero).filter((id) => id !== a.id), owned: hero.owned.filter((id) => id !== a.id) })));
-export const levelOf = (hero) => 1 + Math.floor(Math.sqrt(Math.max(0, spentOn(hero) - HEAD) / 6));
+/** The level that so much XP makes. */
+export const levelFor = (spent) => 1 + Math.floor(Math.sqrt(Math.max(0, spent - HEAD) / 6));
+export const levelOf = (hero) => levelFor(spentOn(hero));
 
 export const canLearn = (hero, a) => (isNode(a) ? !!hero.nodes && !hero.nodes.includes(a.id) && !gap(hero, a) && a.paths.some(workable) : led(hero, a.path.id) && canStep(hero, a));
 const canStep = (hero, a) => works(a.id) && !hero.owned.includes(a.id) && (a.mastery ? known(hero, a.path) >= MASTERY_NEEDS : !a.needs || hero.owned.includes(a.needs.id));

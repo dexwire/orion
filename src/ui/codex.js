@@ -1,6 +1,6 @@
 // What the codex says about every foe.
 import { FOE_IDS, foeById, homesOf } from '../rules/foes.js';
-import { WAYS, healthOf, hurtsOf, learnsFrom, loadoutOf, xpOf } from '../rules/loadout.js';
+import { WAYS, healthOf, hurtsOf, learnsFrom, loadoutOf, paceAt, xpOf } from '../rules/loadout.js';
 import { ABILITIES } from '../rules/traits.js';
 import { MOVES } from '../rules/moves.js';
 import { KINDS } from '../world/biomes.js';
@@ -100,6 +100,6 @@ export const foeIcon = (id) => LORE[id][0];
 export function pageOf(id, level, way = 0, hero = level) {
   const f = foeById(id), [, about, tip] = LORE[id], { wild, caves } = homesOf(id), knows = loadoutOf(id, level, way % WAYS), speed = f.speed * (1 + knows.pace), born = f.moves.length;
   return { f, about, tip, ...mettle(id), homes: wild.length > 9 ? ['Anywhere far from town'] : [...wild, ...caves].map((b) => HOMES[b]), first: id === 'rockgiant' ? 'canyon' : [...wild, ...caves][0].replace('tomb', 'desert'), health: healthOf(id, level, 1, way % WAYS), pace: speed < 3 ? 'Slow' : speed < 4 ? 'Steady' : speed < 5 ? 'Quick' : 'Very quick',
-    xp: Math.round(xpOf(id, level) * learnsFrom(hero, level) * 10) / 10, spent: knows.spent, others: knows.others.map((a) => ABILITIES.get(a).name),
+    xp: Math.round(xpOf(id, level) * learnsFrom(hero, level) * paceAt(hero) * 10) / 10, spent: knows.spent, others: knows.others.map((a) => ABILITIES.get(a).name),
     attacks: [...f.moves, ...knows.moves].map((m, i) => { const [move, dmg, , , reach, more = {}] = m; return { m, born: i < born, name: more.id ? MOVES.get(more.id).name : ATTACKS[move][0], icon: ATTACKS[move][1], path: more.id && ABILITIES.get(more.id).path.name, text: ATTACKS[move][2](reach, { el: 'force', ...more }) + after(more.fx), damage: Math.round(dmg * hurtsOf(id, level, way % WAYS)) }; }) };
 }
