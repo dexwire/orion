@@ -11,7 +11,7 @@ import { homeOf } from './homes.js';
 import { createDungeon } from './dungeon.js';
 import { layFinds } from './finds.js';
 import { layArena } from './arena.js';
-import { createSections } from './sections.js';
+import { createSections, middles, touching } from './sections.js';
 import { MASTERS } from '../rules/quests.js';
 import { dungeonName, freshName, placeName, regionName } from './names.js';
 import * as V from './valley.js';
@@ -31,32 +31,34 @@ const segment = (x, z, a, b) => {
 export function createLand(worldSeed) {
   const rand = random(seedOf(`land ${worldSeed}`)), pick = (list) => list[Math.floor(rand() * list.length)];
   const shuffle = (list) => { const l = [...list]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
-  const climate = climateOf(rand, INNER, OUTER), { kinds, sky, hills, steep } = climate, cast = castOf(rand, kinds), BIOMES = kinds.includes('meadow') ? kinds : ['meadow', ...kinds]; // fields lie around every town
+  // Every land is one biome, see sections.js. The wild places lie in them
+  const cores = middles(rand, V.GATES[0] * RAD), climate = climateOf(rand, touching(cores, RADIUS)), { kinds, sky, hills, steep } = climate, cast = castOf(rand, kinds), BIOMES = kinds.includes('meadow') ? kinds : ['meadow', ...kinds]; // fields lie around every town
   const ox = 400 + rand() * 4000, oz = 400 + rand() * 4000;
   /** Noise of this world. f: how fine, before the world stretches it. */
   const grain = (x, z, f, k = 0) => noise((x + ox) * f * steep + k * 17.3, (z + oz) * f * steep + k * 31.7);
 
   // ---- Where everything is: seven wild places behind the gates, and ten further out
   const town = { x: 0, z: 0, yaw: 0, r: TOWN_FLAT, name: 'Kingshearth' };
+  cores.forEach((c, i) => { c.biome = climate.mix[i]; do c.name = regionName(rand, c.biome); while (cores.some((q) => q !== c && q.name === c.name)); });
+  const sections = createSections(cores, RADIUS), coreOf = (x, z) => sections.list[sections.cell(x, z)];
   const dungeons = [], villages = [], turn = rand() * TURN, sites = [];
   const what = [...shuffle(['dungeon', 'dungeon', 'dungeon', 'dungeon', 'dungeon', 'village', 'village']), ...shuffle(['dungeon', 'dungeon', 'dungeon', 'dungeon', 'dungeon', 'dungeon', 'village', 'village', 'village', 'ruins'])];
   for (let i = 0; i < INNER + OUTER; i++) {
-    const near = i < INNER, a = near ? V.GATES[i] * RAD + (rand() - 0.5) * 0.36 : turn + ((i - INNER + (rand() - 0.5) * 0.4) / OUTER) * TURN, out = near ? 122 + rand() * 42 : 268 + rand() * 18, biome = climate.mix[i];
-    sites.push({ biome, x: Math.cos(a) * out, z: Math.sin(a) * out, a, near, gate: near ? i : undefined, level: near ? 1 + i % 5 : 7 + Math.floor(rand() * 5), name: regionName(rand, biome), what: what[i] });
+    const near = i < INNER, a = near ? V.GATES[i] * RAD + (rand() - 0.5) * 0.36 : turn + ((i - INNER + (rand() - 0.5) * 0.4) / OUTER) * TURN, out = near ? 122 + rand() * 42 : 268 + rand() * 18, x = Math.cos(a) * out, z = Math.sin(a) * out, { biome, name } = coreOf(x, z);
+    sites.push({ biome, x, z, a, near, level: near ? 1 + i % 5 : 7 + Math.floor(rand() * 5), name, what: what[i] });
   }
   // No land has more than one village of friendly folk
   for (const s of sites) if (s.what === 'village' && sites.some((q) => q !== s && q.what === 'village' && q.biome === s.biome)) {
     const other = sites.find((q) => q.near === s.near && q.what !== 'village' && !sites.some((o) => o.what === 'village' && o.biome === q.biome)); if (other) [s.what, other.what] = [other.what, s.what]; else s.what = 'dungeon';
   }
-  const sections = createSections(sites, RADIUS);
-  const mouth = (s, x, z, dx, dz) => { const kind = pick(KINDS[s.biome].deep), d = { id: `d${dungeons.length}`, name: dungeonName(rand, kind), kind, look: KINDS[s.biome].mouth, biome: s.biome, level: s.level + 1, x, z, dx, dz, r: 6 }; dungeons.push(d); return d; };
+  const mouth = (s, x, z, dx, dz) => { const { biome } = coreOf(x, z), kind = pick(KINDS[biome].deep), d = { id: `d${dungeons.length}`, name: dungeonName(rand, kind), kind, look: KINDS[biome].mouth, biome, level: s.level + 1, x, z, dx, dz, r: 6 }; dungeons.push(d); return d; };
   const goals = sites.map((s) => {
     const dx = Math.cos(s.a), dz = Math.sin(s.a);
     if (s.what === 'dungeon') { const t = s.a + (s.near ? (rand() - 0.5) * 1.6 : Math.PI + (rand() - 0.5) * 2.2), d = mouth(s, s.x - dx * 14, s.z - dz * 14, Math.cos(t), Math.sin(t)); return { x: d.x - d.dx * 7, z: d.z - d.dz * 7 }; }
     if (s.what === 'village') { villages.push({ x: s.x, z: s.z, r: VILLAGE_FLAT, biome: s.biome, kin: KINDS[s.biome].kin, name: placeName(rand), level: s.level }); }
     return { x: s.x, z: s.z };
   });
-  const away = (s, by) => ({ x: s.x + Math.cos(s.a) * by, z: s.z + Math.sin(s.a) * by }), wildSites = (like) => sites.filter((s) => likeOf(s.biome) === like && s.what !== 'village');
+  const away = (s, by) => ({ x: s.x + Math.cos(s.a) * by, z: s.z + Math.sin(s.a) * by }), wildSites = (like) => sections.list.filter((c) => likeOf(c.biome) === like).map((c) => sites.filter((s) => s.what !== 'village' && coreOf(s.x, s.z) === c).sort((p, q) => sections.inside(q.x, q.z) - sections.inside(p.x, p.z))[0]).filter(Boolean); // one in every such land
   const peaks = wildSites('snow').map((s) => ({ ...away(s, s.near ? 26 : 22), high: s.near ? 34 : 26, wide: s.near ? 66 : 56 })), cones = wildSites('volcano').map((s) => ({ ...away(s, s.near ? 30 : 20), high: s.near ? 27 : 22 }));
   // A few more dungeons in between, which no main road goes past
   for (let k = 0, tries = 0; k < 3 && tries < 400; tries++) {
@@ -69,7 +71,7 @@ export function createLand(worldSeed) {
   for (let tries = 0; deeps.length && tries < 1600; tries++) {
     const a = rand() * TURN, out = 132 + rand() * 150, x = Math.cos(a) * out, z = Math.sin(a) * out, s = sites.reduce((p, q) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(p.x - x, p.z - z) ? q : p)), t = a + (rand() - 0.5) * 6;
     if ([...sites, ...dungeons].some((q) => Math.hypot(q.x - x, q.z - z) < (tries < 800 ? 50 : 40)) || [...peaks, ...cones].some((q) => Math.hypot(q.x - x, q.z - z) < 50)) continue;
-    const own = deeps.findIndex((k) => KINDS[s.biome].deep.includes(k)), kind = deeps.splice(Math.max(0, own), 1)[0]; dungeons.push({ id: `d${dungeons.length}`, name: placeName(rand), under: true, kin: pick(BELOW[kind].kin), kind, look: KINDS[s.biome].mouth, biome: s.biome, level: s.level + 1, x, z, dx: Math.cos(t), dz: Math.sin(t), r: 6 });
+    const { biome } = coreOf(x, z), own = deeps.findIndex((k) => KINDS[biome].deep.includes(k)), kind = deeps.splice(Math.max(0, own), 1)[0]; dungeons.push({ id: `d${dungeons.length}`, name: placeName(rand), under: true, kin: pick(BELOW[kind].kin), kind, look: KINDS[biome].mouth, biome, level: s.level + 1, x, z, dx: Math.cos(t), dz: Math.sin(t), r: 6 });
     const d = dungeons.at(-1); goals.push({ x: x - d.dx * 7, z: z - d.dz * 7, side: true });
   }
 
@@ -115,14 +117,14 @@ export function createLand(worldSeed) {
 
   // ---- Biomes, looked up on a grid of two metres
   const B = SIZE / 2 + 1, Q = BIOMES.length, shares = new Float32Array(B * B * Q), fields = BIOMES.indexOf('meadow');
-  const kindOf = sites.map((s) => BIOMES.indexOf(s.biome)), far = sites.map(() => 0);
+  const kindOf = sections.list.map((s) => BIOMES.indexOf(s.biome)), far = sections.list.map(() => 0);
   for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) {
     const x = i * 2 - HALF, z = j * 2 - HALF, k = (j * B + i) * Q, r = Math.hypot(x, z);
     if (r > RADIUS + 34) { shares[k + fields] = 1; continue; }
     const w = r > 84 ? 1 : smooth(50, 64, r + (noise(x * 0.06 + 20, z * 0.06 + 50) - 0.5) * 12);
     let close = Infinity, least = Infinity, total = 0;
-    sites.forEach((s, q) => { far[q] = Math.hypot(x - s.x, z - s.z); close = Math.min(close, far[q]); });
-    sites.forEach((s, q) => { if (far[q] - close > 46) far[q] = Infinity; else least = Math.min(least, far[q] += (noise((x + ox) * 0.045 + q * 31, (z + oz) * 0.045 + 80) - 0.5) * 32); });
+    sections.list.forEach((s, q) => { far[q] = Math.hypot(x - s.x, z - s.z); close = Math.min(close, far[q]); });
+    sections.list.forEach((s, q) => { if (far[q] - close > 46) far[q] = Infinity; else least = Math.min(least, far[q] += (noise((x + ox) * 0.045 + q * 31, (z + oz) * 0.045 + 80) - 0.5) * 32); });
     const part = far.map((d) => { const v = smooth(12, 0, d - least); total += v; return v; });
     part.forEach((v, q) => { shares[k + kindOf[q]] += (v * w) / total; });
     shares[k + fields] += 1 - w;
@@ -137,7 +139,6 @@ export function createLand(worldSeed) {
   /** The same, by the seven old biomes that the others take after. */
   const biomes = (x, z) => { const l = lands(x, z), out = { meadow: 0, forest: 0, swamp: 0, snow: 0, desert: 0, canyon: 0, volcano: 0 }; for (const k of BIOMES) out[likeOf(k)] += l[k]; return out; };
   const biomeAt = (x, z) => { const b = lands(x, z); return BIOMES.reduce((a, c) => (b[c] > b[a] ? c : a)); };
-  const nearest = (x, z) => { let best = sites[0], d = Infinity; for (const s of sites) { const e = Math.hypot(x - s.x, z - s.z); if (e < d) { d = e; best = s; } } return best; };
   // ---- Landmarks, where there is room for them
   const marks = [], spot = (r, suits, from = 92, to = 300) => {
     for (let i = 0; i < 400; i++) {
@@ -169,7 +170,7 @@ export function createLand(worldSeed) {
   }
   const resting = (x, z, more = 0) => places.some((p) => p.haven && Math.hypot(x - p.x, z - p.z) < p.r + 3 + more);
   /** What the land there is called. */
-  const regionAt = (x, z) => (Math.hypot(x, z) < 62 ? null : nearest(x, z).name);
+  const regionAt = (x, z) => (Math.hypot(x, z) < 62 ? null : coreOf(x, z).name);
 
   // ---- Heights
   const raw = (x, z) => {
@@ -511,6 +512,12 @@ export function createLand(worldSeed) {
       if (Math.hypot(x, z) > RIM - 14 || Math.hypot(x, z) < 78 || !roomy(x, z) || !free(x, z, 6) || biomeAt(x, z) !== s.biome) continue;
       pack(x, z, s.biome, { giant: true, size: 1 }); break;
     }
+    // The boss of every land: a giant out in the open, and if there was no room for one, in place of a camp
+    sections.list.slice(0, -1).forEach((c, i) => {
+      const own = packs.filter((p) => sections.at(p.x, p.z) === i), deep = (p) => sections.inside(p.x, p.z), giants = own.filter((p) => p.giant); let best = giants.sort((p, q) => deep(q) - deep(p))[0];
+      if (!best) { best = own.filter((p) => !p.hold).sort((p, q) => deep(q) - deep(p))[0]; Object.assign(best, { giant: true, size: 1, lord: cast.giants[best.biome] }); }
+      c.boss = { pack: best.id, lord: best.lord, x: best.x, z: best.z };
+    });
     for (const p of places) if (p.hold) settle(p);
   }
   /** What is left of a building, with walls to jump onto. */
@@ -548,7 +555,7 @@ export function createLand(worldSeed) {
     const beside = (near, out, own, firm = true) => { let best = null, much = 1e9; for (let i = 0; i < 260; i++) { const a = i * 2.4, r = Math.sqrt(i / 260) * out, x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r, road = trodden(x, z), d = r + (camps.some((c) => Math.hypot(c.x - x, c.z - z) < 15) ? 60 : 0) + (firm ? 0 : road * 2); if (d > much || (firm && (road < 2 || road > 3.8)) || sections.at(x, z) !== own || sections.inside(x, z) < 4 || Math.hypot(x, z) > RIM - 6 || steepness(x, z) > 0.5 || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.r ?? Math.max(c.w, c.d) / 2) + 1) || [...ponds, ...pools].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1.5) || folk.some((f) => Math.hypot(f.x - x, f.z - z) < 2.5)) continue; much = d; best = { x, z }; } return best; };
     const post = (id, role, spot, yaw, more) => { const q = { x: spot.x + Math.cos(yaw) * 1.5, z: spot.z - Math.sin(yaw) * 1.5 }; put({ kind: 'lantern', ...q }, { r: 0.18 }); person({ id, role, x: spot.x, z: spot.z, stays: true, ...more }, 0); folk.at(-1).yaw = yaw; take(spot.x, spot.z, 2); };
     // One quest giver for every land, who also opens the next one: just outside of the gate, or by the road on the near side
-    sections.list.forEach(({ cells: [s], name }, i) => { const a = s.near && V.GATES[s.gate] * RAD, want = s.near ? { x: Math.cos(a) * 60, z: Math.sin(a) * 60 } : away(s, -36), spot = beside(want, 20, i) ?? beside(want, 44, i) ?? beside(s, 60, i, false); post(`s${i}`, 'keeper', spot, Math.atan2(spot.x, spot.z), { section: i, biome: s.biome, land: name, kin: KINDS[s.biome].kin }); });
+    sections.list.forEach((s, i) => { const { name } = s, a = s.near && V.GATES.map((g) => g * RAD).filter((g) => sections.cell(Math.cos(g) * 60, Math.sin(g) * 60) === i).sort((p, q) => Math.cos(q - s.a) - Math.cos(p - s.a))[0], want = s.near ? { x: Math.cos(a) * 60, z: Math.sin(a) * 60 } : away(s, -36), spot = beside(want, 20, i) ?? beside(want, 44, i) ?? beside(s, 60, i, false); post(`s${i}`, 'keeper', spot, Math.atan2(spot.x, spot.z), { section: i, biome: s.biome, land: name, kin: KINDS[s.biome].kin }); });
     for (const d of dungeons) post(`w${d.id}`, d.under ? 'guide' : 'warden', { x: d.x - d.dx * 6.2 + d.dz * 3.9, z: d.z - d.dz * 6.2 - d.dx * 3.9 }, Math.atan2(d.dx, d.dz), { dungeon: d.id, section: d.section, biome: d.biome, kin: d.kin ?? { crypt: 'skeleton', magma: 'warforged', goldmine: 'dwarf', icecave: 'goat', grotto: 'frog', shrooms: 'mushroom', crystal: 'gnome', roots: 'mouse' }[d.kind] });
     for (const d of dungeons) d.cave.people.forEach((p, i) => person({ id: `u${d.id}${i}`, ...p, section: d.section, kin: d.kin, ...(p.role !== 'folk' && { dungeon: d.id, biome: d.biome }) }, i));
     // The masters, each of another part of the skill tree, in the villages and the other safe places. They have trials.
