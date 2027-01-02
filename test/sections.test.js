@@ -1,0 +1,54 @@
+// Lands that open one by one: what it takes, who pays, and that nobody gets past the walls.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { act } from '../src/net/logic.js';
+import { makeTables } from '../src/net/local.js';
+import { LANDS, QUESTS, split, wayOn } from '../src/rules/sections.js';
+import { FINDS, NEED } from '../src/rules/finds.js';
+import { foeById, membersOf } from '../src/rules/foes.js';
+import { createLand } from '../src/world/land.js';
+import { TOWN } from '../src/world/sections.js';
+
+/** Some friends in the world of the first one. */
+function together(...names) {
+  const db = makeTables(), go = names.map((name) => (kind, data) => act({ who: name, sure: true, now: 1e9, random: () => 0.5, db }, kind, data)), id = (i) => db.players.where('name', names[i])[0].id;
+  go.forEach((g, i) => { g('signup', { name: names[i] }); g('newHero', { name: names[i], look: { kind: 'fox' } }); if (i) { g('friend', { name: names[0] }); go[0]('friend', { name: names[i] }); } });
+  go[0]('newWorld', { name: 'Home', seed: 'abc' }); const world = [...db.worlds.rows.keys()][0]; const row = (i) => db.heroes.where('account', id(i))[0], hero = (i) => JSON.parse(row(i).data), purse = (i, gold) => db.heroes.put({ ...row(i), data: JSON.stringify({ ...hero(i), gold }) });
+  go.forEach((g, i) => g('enter', { world, zone: 'land', hero: row(i).id }));
+  /** Takes a job in a land, gets it done, and is paid. */
+  const quest = (i, section, kind, zone = '') => { go[i]('bounty', { kind, zone, name: 'x', level: 1, section }); const h = hero(i), j = h.jobs.at(-1); j.have = j.need; db.heroes.put({ ...row(i), data: JSON.stringify(h) }); go[i]('payday', { id: j.id }); return j.gold; };
+  return { db, go, world, hero, purse, quest, bought: () => db.marks.get(`${world}/lands`)?.value ?? 0, way: () => wayOn(db.marks.get(`${world}/lands`)?.value, db.marks.where('world', world)) };
+}
+
+test('three different quests of a land, and then half of what they paid opens the next', () => {
+  const t = together('Ann'), [go] = t.go; assert.throws(() => go('unlock', { land: 0 }), /Finish 3/);
+  let paid = t.quest(0, 0, 'raider'); t.quest(0, 0, 'raider'); assert.equal(t.way().done.length, 1, 'the same one counts once'); t.quest(0, 1, 'hexer'); go('bounty', { kind: 'trial', zone: 'mag.fire', section: 0 }); assert.equal(t.hero(0).jobs[0].section, undefined); go('dropBounty', { id: t.hero(0).jobs[0].id }); assert.equal(t.way().done.length, 1, 'only those of that land');
+  paid += t.quest(0, 0, 'wild', 'forest') + t.quest(0, 0, 'gather', 'mooncap'); assert.equal(t.way().price, Math.ceil(paid / 2)); t.quest(0, 0, 'boss', 'd1'); assert.equal(t.way().price, Math.ceil(paid / 2), 'more quests do not make it dearer');
+  t.purse(0, t.way().price - 1); assert.throws(() => go('unlock', { land: 0 }), /do not have/); assert.equal(t.bought(), 0); t.purse(0, t.way().price + 5); go('unlock', { land: 0 }); assert.equal(t.hero(0).gold, 5); assert.equal(t.bought(), 1); assert.equal(t.way().done.length, 0);
+  assert.throws(() => go('unlock', { land: 0 }), /already/); assert.throws(() => go('unlock', { land: 1 }), /Finish/); for (const m of t.db.marks.where('world', t.world)) assert.ok(!m.name.startsWith('quest:'));
+});
+
+test('friends do the quests together and split what it costs', () => {
+  const t = together('Ann', 'Ben', 'Cat'); t.quest(0, 0, 'raider'); t.quest(1, 0, 'raider'); t.quest(1, 0, 'hexer'); t.quest(2, 0, 'wild', 'forest'); const { price } = t.way(); assert.ok(price > 30);
+  for (const [i, g] of [[0, 500], [1, 4], [2, 500]]) t.purse(i, g); t.go[1]('unlock', { land: 0 }); assert.equal(t.hero(1).gold, 0, 'who has less gives what they have'); const spent = [0, 2].map((i) => 500 - t.hero(i).gold); assert.ok(Math.abs(spent[0] - spent[1]) <= 1); assert.equal(spent[0] + spent[1] + 4, price); assert.equal(t.bought(), 1);
+  assert.deepEqual(split(90, [100, 100, 100]), [30, 30, 30]); assert.equal(split(90, [10, 20]), null); assert.deepEqual(split(0, [0, 3]), [0, 0]); assert.equal(wayOn(LANDS - 1, []).land, null);
+});
+
+for (const seed of ['orion', '979300048', '7']) test(`the lands of the world ${seed}: closed ones stay closed, and there is enough to do in every open one`, () => {
+  const land = createLand(seed), { sections } = land; assert.equal(sections.list.length, LANDS); let was = 12345; const rand = () => (was = (was * 16807) % 2147483647) / 2147483647;
+  const size = 720, half = 360, h = new Float32Array(size * size), of = new Int8Array(size * size); for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) { const k = z * size + x, far = Math.hypot(x - half, z - half) > 326; of[k] = far ? 99 : sections.at(x - half, z - half); h[k] = far ? 0 : land.ground(x - half, z - half); }
+  const seen = new Uint8Array(size * size), edge = [(10 + half) * size + half]; seen[edge[0]] = 1; let waiting = []; const near = (x, z) => { for (let i = -2; i < 3; i++) for (let j = -2; j < 3; j++) if (seen[(Math.round(z) + half + j) * size + Math.round(x) + half + i]) return true; return false; };
+  for (let k = 0; k < LANDS; k++) {
+    sections.set(k);
+    // On foot, without ever going through a land that is still closed
+    for (const c of waiting) edge.push(c); waiting = []; while (edge.length) { const c = edge.pop(); for (const d of [1, -1, size, -size]) { const o = c + d; if (seen[o] || h[o] - h[c] > 1) continue; if (of[o] > k) { if (of[o] !== 99) waiting.push(c); continue; } seen[o] = 1; edge.push(o); } }
+    const keeper = land.folk.find((f) => f.role === 'keeper' && f.section === k); assert.ok(near(keeper.x, keeper.z) && Math.hypot(keeper.x, keeper.z) > TOWN, `the way to the quest giver of ${k}`);
+    const packs = land.packs.filter((p) => p.section === k && !p.cave && near(p.x, p.z)), kinds = new Set(packs.filter((p) => !p.giant).map((p) => membersOf(p)[0].kind)), finds = {}; for (const f of land.finds) if (f.section === k && !f.cave && near(f.x, f.z)) finds[f.kind] = (finds[f.kind] ?? 0) + 1;
+    const gather = Object.entries(finds).some(([id, n]) => n >= NEED[FINDS[id].tier]), giant = packs.some((p) => foeById(membersOf(p)[0].kind).big); assert.ok(packs.reduce((n, p) => n + membersOf(p).length, 0) >= 10, `foes in ${k}`); assert.ok(gather, `something to gather in ${k}`); assert.ok(Math.min(2, kinds.size) + 1 + gather + giant > QUESTS, `enough to do in ${k}`);
+    // However somebody moves: running, flying, pulled on a line, or from one spot to another at once
+    for (let i = 0; i < 12; i++) { const p = { x: 0, y: 5, z: 10 }; let free = { ...p }; const a = rand() * 6.28, v = [0.1, 0.4, 1, 9][i % 4]; for (let n = 0; n < 340 / v; n++) { p.x += Math.cos(a + Math.sin(n * v * 0.02)) * v; p.z += Math.sin(a + Math.sin(n * v * 0.02)) * v; const far = Math.hypot(p.x, p.z); if (far > 330) { p.x *= 330 / far; p.z *= 330 / far; } const by = sections.hold(p, free); assert.ok(sections.isOpen(p.x, p.z), `${k}: nobody gets in`); if (by === null) free = { ...p }; else assert.ok(!sections.open(by)); } }
+    for (const line of sections.walls()) for (const [x, z] of line) { let open = 0, shut = 0; for (let i = 0; i < 12; i++) { const q = [x + Math.cos(i * 0.524) * 1.2, z + Math.sin(i * 0.524) * 1.2]; if (sections.isOpen(...q)) open++; else shut++; } assert.ok(open && shut, `a wall of ${k} stands on a border`); }
+    if (k) { const p = sections.list[k]; assert.ok(sections.isOpen(p.x, p.z)); }
+  }
+  assert.equal(sections.walls().length, 0); assert.ok(land.caves.every((d) => d.section >= 0 && d.cave.packs.every((p) => p.section === d.section)));
+});

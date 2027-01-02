@@ -264,6 +264,7 @@ export class Me {
       if (floor < this.y - 0.5) { this.grounded = false; this.vy = 0; this.airTime = 0; } else this.y = floor > this.y ? Math.max(floor - TUNE.step, damp(this.y, floor, 22, dt)) : Math.max(floor, this.y - 14 * dt);
     }
     if (this.grounded && this.hp > 0) for (const d of [...(zone.drums ?? []), ...w.powers.pads]) if (Math.hypot(this.x - d.x, this.z - d.z) < d.r && Math.abs(this.y - d.y) < 0.45) {
+      if (d.ride && !zone.sections.open(d.ride.section)) { w.barred(d.ride.section); break; } // it leads into a land that is still closed
       if (d.ride) { this.cancel(); this.ride = { ...d.ride, from: { x: this.x, y: this.y, z: this.z }, t: 0 }; this.yaw = Math.atan2(this.x - d.ride.to.x, this.z - d.ride.to.z); } else { this.vy = d.speed * 0.86; this.thrown = true; d.web?.sink(); }
       this.grounded = false; this.airTime = 1; this.airJumps = 0; w.sound(d.ride ? 'jump' : 'bounce', this, { pitch: d.ride ? 0.7 : 1 }); effects.step(this); break;
     }
