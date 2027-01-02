@@ -2,7 +2,6 @@
 import { EASE, STEEP } from './trails.js';
 import { OPEN, closed } from '../rules/open.js';
 import { edgeOf, topOf } from '../art/shape.js';
-import { foeLevel } from '../rules/foes.js';
 
 const CELL = 8;
 const NONE = [];
@@ -20,12 +19,10 @@ export function seedOf(text) {
 const LEVEL = { much: 0, x: 0, z: 0 }, SLIDE = 1.08;
 
 export class Zone {
-  /** The levels of the weakest and the strongest hero in here. The foes are as strong as they are. */
-  span = [1, 1];
   /** How far into the wild a spot is, from 0 to 1. */
   deep = () => 0;
-  /** Foes near the way in are a match for the weakest hero, and those furthest away for the strongest. */
-  levelAt(x, z, y) { return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z, y)); }
+  /** How strong the foes around a spot are. */
+  levelAt() { return 1; }
   /** The cave that a point is in, if any. In there, everything goes by the cave: floor, walls, roof and what stands around. */
   within() { return null; }
   /** The height of the ground, or with y, of the floor of the cave at that height. */

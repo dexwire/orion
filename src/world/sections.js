@@ -1,5 +1,5 @@
 // The lands that a world is divided into, and the walls of light around those that are still closed. Every land is what lies closest to one of the wild places. The town in the middle belongs to none and is always open. No drawing here, see view/veil.js.
-import { LANDS } from '../rules/sections.js';
+import { LANDS, toughOf } from '../rules/sections.js';
 
 export const TOWN = 48; // metres from the well to where the lands begin, just outside of the walls
 const BODY = 0.55, DEEP = 3; // how far heroes stay from a wall, and how far behind one they can be and still just be pushed back
@@ -23,8 +23,8 @@ export function createSections(sites, radius) {
     isOpen: (x, z) => s.open(s.at(x, z)),
     /** Metres to the nearest edge of the land that a spot lies in. */
     inside(x, z) { const own = at(x, z); let least = Math.hypot(x, z) - TOWN; for (let i = 0; i < list.length; i++) if (i !== own) least = Math.min(least, apart(x, z, own, i)); return least; },
-    /** How much stronger foes are than the heroes: further along the spiral outside, up to two levels. */
-    tough: (i) => (i < inner.length ? 0 : i < inner.length + outer.length / 2 ? 1 : 2),
+    /** The level of every land, as the world has it: see rules/sections.js. Until somebody says, that for a beginner. */
+    levels: Array.from({ length: LANDS }, (_, i) => 1 + toughOf(i)),
     /** upto: the last land that is open. */
     set(upto) { if (upto === s.upto) return false; s.upto = upto; s.version++; return true; },
     /** Keeps somebody out of closed lands, however high up they are. was: a spot in an open one where they were before. Answers with the land that was in the way, or null. */
