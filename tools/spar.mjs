@@ -16,9 +16,9 @@ const nothing = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimi
  * One fight. skill: how often the player gets out of the way of a blow that is announced. kites: whether somebody with shots or spells backs away.
  * Returns { time, lost, fell }: lost is how much of all their health the hero was down at the worst moment.
  */
-export async function spar(hero, kinds, level, { skill = 0.6, kites = true, most = 90 } = {}) {
+export async function spar(hero, kinds, level, { skill = 0.6, kites = true, footing = 0, most = 90 } = {}) {
   const zone = new Zone({ ground: () => 0, spawn: { x: 0, z: 0, yaw: 0 }, caves: [], sections: { open: () => true, at: () => 0, levels: [level] } }), fresh = new Set(), input = { move: { x: 0, y: 0 }, pressed: (k) => fresh.has(k), held: (k) => fresh.has(k) }; let time = 0, yaw = 0, lock = null;
-  const w = { zone, scene: new THREE.Scene(), effects: nothing, me: null, talking: null, sound() {}, time: () => time, say() {}, deny: () => false, shake() {}, rumble() {}, text() {}, camYaw: () => yaw, camPitch: () => 0.1, cast() {}, row: () => null, near: () => false, others: () => [], spend: async () => {}, friend() {}, id: () => 'me', aim: () => lock, fell() {}, deed() {}, riding: () => false, fallen() {}, barred() {}, aura: () => 0, home() {}, petsNear: () => foes.pets.list.length > 0, bodyOf: () => ({ root: new THREE.Object3D(), pose() {}, dispose() {} }),
+  const w = { zone, scene: new THREE.Scene(), effects: nothing, me: null, talking: null, sound() {}, time: () => time, say() {}, deny: () => false, shake() {}, rumble() {}, text() {}, camYaw: () => yaw, camPitch: () => 0.1, cast() {}, row: () => null, near: () => false, others: () => [], spend: async () => {}, friend() {}, id: () => 'me', aim: () => lock, fell() {}, deed() {}, riding: () => false, fallen() {}, barred() {}, aura: () => 0, footing: () => footing, home() {}, petsNear: () => foes.pets.list.length > 0, bodyOf: () => ({ root: new THREE.Object3D(), pose() {}, dispose() {} }),
     target: (me, r) => (lock && lock.hp > 0 && Math.hypot(lock.x - me.x, lock.z - me.z) - lock.r < r ? lock : foes.closest(me.x, me.z, r)), ask(kind, data) { if (kind === 'hit') for (const [id] of data.list) { const f = foes.get(id); if (f && f.hp <= 0 && !f.gone) { foes.row({ id: `s/${id}`, zone: 's', dead: 1 }); const k = me.stat('killheal'); if (k) me.heal(k, true); } } } };
   const foes = (w.foes = createFoes(w)), powers = (w.powers = createPowers(w)), me = (w.me = new Me(w)); w.pets = foes.pets; me.become(hero); me.potions = 0; me.place(0, 0, 0, 0);
   kinds.forEach((kind, i) => { const most = healthOf(kind, level, 1, String(i)); foes.row({ id: `s/${i}`, zone: 's', kind, level, keeper: 'me', state: JSON.stringify([(i - 1) * 2.5, 0, -17 - (i % 2) * 2, Math.PI, 0]), hp: most, most }); foes.get(String(i)).pack = { reach: 60 }; });
@@ -42,5 +42,5 @@ export async function bout(build, level, { above = 0, packs = 12, ...more } = {}
 }
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [level = 4, above = 0, ...builds] = process.argv.slice(2), error = console.error; console.error = (...a) => { if (!/fetch|load/i.test(String(a[0]))) error(...a); };
-  for (const b of builds.length ? builds : Object.keys(BUILDS)) { const r = await bout(b, +level, { above: +above }); console.log(b.padEnd(28), `${r.time.toFixed(0)} s, ${(r.lost * 100).toFixed(0)}% lost, falls ${(r.fell * 100).toFixed(0)}%`); } process.exit(0);
+  for (const b of builds.length ? builds : Object.keys(BUILDS)) { const r = await bout(b, +level, { above: +above, footing: +(process.env.FOOTING ?? 0) }); console.log(b.padEnd(28), `${r.time.toFixed(0)} s, ${(r.lost * 100).toFixed(0)}% lost, falls ${(r.fell * 100).toFixed(0)}%`); } process.exit(0);
 }

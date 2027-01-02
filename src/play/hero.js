@@ -1,4 +1,5 @@
 // The hero at these controls: running, jumping, dashing, wings, and the blows of their weapon. The moves and their numbers follow the Dungeon game. A new hero can run, jump and strike. The rest is bought with XP.
+import { FOOTING } from '../rules/sections.js';
 import { ACTS, actOf } from '../art/manner.js';
 import { COMBOS, HOP } from '../art/shape.js';
 import { critOf, quickOf, tapered } from '../rules/might.js';
@@ -45,12 +46,16 @@ export class Me {
   guarded() { return this.free || this.buffs.some((b) => b.free); }
   buff(id, stats, time, more = {}) { const old = more.mount && this.buffs.find((b) => b.mount && b.id !== id); if (old) { this.buffs = this.buffs.filter((b) => b !== old); this.rest(MOVES.get(old.id)); } this.buffs = this.buffs.filter((b) => b.id !== id); this.buffs.push({ id, stats, left: time, time, ...more }); const m = this.stat('hp'); if (m > this.most) this.hp += m - this.most; this.most = m; }
 
+  /** How much stronger the quests done in this land make the hero here. */
+  footing(foe) { return foe?.kindOf?.world ? 0 : FOOTING * (this.world.footing?.() ?? 0); }
+
   /** All the ways damage grows. sort: melee, ranged or spell. */
   power(base, sort, foe) {
     let k = this.stat('might') + this.stat(sort) + (this.world.auraMight?.() ?? 0);
     if (foe) { if (foe.hp >= foe.most * 0.98) k += this.stat('first'); if (foe.hp < foe.most / 2) k += this.stat('finish'); if (foe.target !== this) k += this.stat('back'); if (foe.held()) k += this.stat('held'); }
     if (this.hurtT < 4) k += this.stat('revenge'); if (this.hp < this.most / 2) k += this.stat('grit'); k = 1 + tapered(k); const next = this.buffs.find((b) => b.next); if (next && foe) { k += next.next; next.next = 0; if (!next.shield && !next.blocks) next.left = 0; }
     const crit = Math.random() < 0.03 + critOf(this.stat('crit'));
+    k *= 1 + this.footing(foe);
     return { damage: base * k * (crit ? 2 : 1) * (0.94 + Math.random() * 0.12), crit };
   }
 
@@ -65,7 +70,7 @@ export class Me {
     const block = this.buffs.find((b) => b.blocks > 0); if (block) { block.blocks--; if (!block.blocks && !Object.keys(block.stats).length && !block.shield) block.left = 0; this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.hurtT = 0; return false; }
     const back = kind === 'near' && !at && foe ? this.stat('counter') : 0;
     if (Math.random() < this.stat('dodge') + (kind === 'shot' ? this.stat('shotproof') : 0)) { this.world.text(this, 'Missed', '#c8d4e8'); this.hurtT = 0.2; if (back) this.world.powers.strike(foe, back * this.base.scale, 'melee', { el: 'steel' }); return false; }
-    let d = amount * (ARMS[this.weapon].far ? 1 : CLOSE) * (this.ails.weak ? 1.2 : 1) * Math.max(0.15, 1 - this.stat('guard') - (this.charging() ? this.stat('brace') : 0) - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof'); if (kind === 'ground' || (at && kind !== 'shot')) d *= 1 - this.stat('wideproof');
+    let d = amount * (ARMS[this.weapon].far ? 1 : CLOSE) * (1 - this.footing(foe)) * (this.ails.weak ? 1.2 : 1) * Math.max(0.15, 1 - this.stat('guard') - (this.charging() ? this.stat('brace') : 0) - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof'); if (kind === 'ground' || (at && kind !== 'shot')) d *= 1 - this.stat('wideproof');
     d = Math.max(1, d - this.stat('armor') - (this.speed < 0.3 ? this.stat('still') : 0)); this.ward = this.base.ward ?? 0; if (this.base.cap) d = Math.min(d, this.most * this.base.cap);
     for (const b of this.buffs) if (b.shield > 0) { const took = Math.min(b.shield, d); b.shield -= took; d -= took; } if (d <= 0) { this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.quiet = this.hurtT = 0; return false; }
     this.quiet = this.hurtT = 0; this.hearts -= 0.01; this.flash = 1;
