@@ -365,6 +365,7 @@ dd { font-weight: 700; text-align: right; }
 .life i, .life s { position: absolute; inset: 2px 4px; transform-origin: left; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); background: linear-gradient(#ffb09a, #ef4d3c 45%, #a11f1a); }
 .life s { background: #ffe9c4; opacity: 0.7; }
 .life b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 0.85rem/1 'Alegreya Sans', sans-serif; }
+.life em { position: absolute; inset: 0 auto 0 0.95rem; display: grid; place-items: center; font: 800 0.78rem/1 'Alegreya Sans', sans-serif; opacity: 0.9; }
 .life.mp { width: 90%; height: 0.9rem; }
 .life.mp i { background: linear-gradient(#b8dcff, #4a8cf0 50%, #1f4aa8); transition: transform 0.12s; }
 .life.mp b { font-size: 0.72rem; }

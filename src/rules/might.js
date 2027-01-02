@@ -7,8 +7,10 @@ export const quickOf = tapered, critOf = (c) => (c > 0 ? c / (1 + c * 0.5) : c);
 const OPENS = ['stun', 'root', 'sleep', 'fear', 'charm', 'blind', 'lift'];
 export const exposed = (fx) => OPENS.some((k) => fx[k] > 0), OPENED = 1.3;
 /** Shots and spells lose strength on a long way: full up to this many metres, and down to this much from twice as far on. far: how much farther a hero reaches. */
-const NEAR = 9, FAINT = 0.55;
-export const overDistance = (d, far = 0) => { const n = NEAR * (1 + far); return 1 - (1 - FAINT) * Math.min(1, Math.max(0, d / n - 1)); };
+const NEAR = 7, FAINT = 0.4;
+/** The boss at the end of a world has its own answer to distance, see worldboss.js, and so shots and spells carry farther there. */
+const OPEN_NEAR = 9, OPEN_FAINT = 0.55;
+export const overDistance = (d, far = 0, open = false) => { const n = (open ? OPEN_NEAR : NEAR) * (1 + far); return 1 - (1 - (open ? OPEN_FAINT : FAINT)) * Math.min(1, Math.max(0, d / n - 1)); };
 /** Foes get used to being stunned, scared, charmed and the like: how much of the next one is left after so many seconds of it. It wears off again. Webs, vines and nets always hold in full. */
 export const WEARS = ['stun', 'sleep', 'fear', 'charm', 'lift', 'silence', 'blind'], usedTo = (n) => 1 / (1 + n * 0.2), FORGETS = 0.35;
 /** How often a blinded foe misses. */

@@ -143,7 +143,7 @@ const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1.3, 1.6, 2]; // four or more below, 
 /** How much of that somebody learns from it: the full amount at their own level or one above, more above that, and nothing from those far below. */
 export const learnsFrom = (hero, foe, top = 20) => TEACHES[clamp(foe - Math.min(hero, top), -4, 4) + 4];
 /** How much of all XP, from foes and from work, a hero of such a level gets. The first level goes by quickly, and from then on each takes longer. */
-const PACE = [1, 0.8, 0.6, 0.5, 0.45, 0.45, 0.43, 0.42, 0.41, 0.4];
+const PACE = [1, 0.68, 0.5, 0.41, 0.38, 0.38, 0.38, 0.38, 0.38, 0.38];
 export const paceAt = (level) => PACE[clamp(level, 1, PACE.length) - 1];
 /** The same for a hero. XP that is not spent yet counts, so that nobody learns faster by saving it up. */
 export const paceOf = (hero) => paceAt(levelFor(spentOn(hero) + hero.xp));

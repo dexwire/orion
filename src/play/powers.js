@@ -19,7 +19,7 @@ export function createPowers(w) {
   const hear = (s, at, k = 1) => { if (!s) return; const [name, pitch = 1, gain = 1] = [s].flat(); w.sound(name, at, { pitch, gain: gain * k }); };
   /** Hurts foes, as the hero here. as: what kind of attack it is, see hits.js. path: the path or paths it comes from, for the trials. */
   function strike(foe, base, sort, { fx, el = 'force', from = w.me, drain, share, path, as = hitOf(el, sort), plain, reel, single, full: whole } = {}) {
-    const { damage: full, crit } = w.me.power(base, sort, foe), damage = full * (w.me.ails.soft ? 0.75 : 1) * (sort === 'ranged' || sort === 'spell' ? overDistance(Math.hypot(foe.x - w.me.x, foe.z - w.me.z) - foe.r, w.me.stat('far')) : 1), more = { ...fx };
+    const { damage: full, crit } = w.me.power(base, sort, foe), damage = full * (w.me.ails.soft ? 0.75 : 1) * (sort === 'ranged' || sort === 'spell' ? overDistance(Math.hypot(foe.x - w.me.x, foe.z - w.me.z) - foe.r, w.me.stat('far'), foe.kindOf?.world) : 1), more = { ...fx };
     for (const k in more) if (!['push', 'pull', 'lift'].includes(k)) more[k] = round(more[k] * (1 + w.me.stat('lasting')));
     if (reel && more.pull) more.pull = round(Math.min(60, Math.max(0, Math.hypot(foe.x - from.x, foe.z - from.z) - (reel === true ? foe.r + 1.1 : 0.4)) * 2.75 * (reel === true ? 1 : reel))); // all the way, and no farther
     if (el === 'web' && more.root) effects.bind(foe, more.root * (foe.kindOf?.boss ? 0.25 : foe.kindOf?.big ? 0.45 : 1)); if (more.push) more.push = round(more.push * (1 + w.me.stat('push')));
