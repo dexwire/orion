@@ -140,6 +140,13 @@ function sheet(points) {
   points.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
   return new THREE.ShapeGeometry(s);
 }
+/** The same with a back to it, for finishes that only show their front. */
+function twoSided(points) {
+  const g = sheet(points), n = g.attributes.position.count, both = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = [...g.attributes[name].array]; both.setAttribute(name, new THREE.Float32BufferAttribute([...a, ...a.map((v, i) => (name === 'normal' ? -v : name === 'position' && i % 3 === 2 ? v - 0.003 : v))], size)); }
+  const at = [...g.index.array]; both.setIndex([...at, ...at.map((_, i) => n + at[i - (i % 3) + 2 - (i % 3)])]);
+  return both;
+}
 const WING = {
   feather(color) { const owl = modelOf(1); return [owl.wing, owl.wingTip].map((k) => (color ? dyeKit(k, color) : k)); },
   bat(color = '#6a2f3a') {
@@ -147,7 +154,7 @@ const WING = {
     wing.add(limb([[0, 0, 0], [0.16, 0.09, 0], [wx, wy, 0]], [0.045, 0.036, 0.03], 9), dark).add(limb([[0.02, -0.02, 0], [0.05, -0.28, 0.01], [0.08, -0.46, 0.02]], [0.02, 0.013, 0.004], 7), dark).add(limb([[wx, wy, 0], [0.33, -0.2, 0.01], [0.3, -0.52, 0.02]], [0.022, 0.014, 0.004], 7), dark);
     wing.add(sheet([[0, 0], [0.16, 0.09], [wx, wy], [0.33, -0.2], [0.3, -0.5], [0.23, -0.4], [0.16, -0.38], [0.08, -0.45], [0.05, -0.28]]), color, { at: [0, 0, 0.004], finish: 'cloth', top: dark });
     tip.add(limb([[0, 0, 0], [0.2, 0.08, 0], [0.5, 0.0, 0.01]], [0.028, 0.02, 0.003], 8), dark).add(limb([[0, 0, 0], [0.17, -0.22, 0.01], [0.3, -0.46, 0.02]], [0.02, 0.013, 0.003], 7), dark).add(limb([[-0.01, 0.02, 0], [0.0, 0.1, -0.01]], [0.02, 0.003], 7), BONE_TIP);
-    tip.add(sheet([[0, 0], [0.2, 0.08], [0.5, 0], [0.4, -0.16], [0.36, -0.3], [0.3, -0.45], [0.18, -0.42], [0.08, -0.48], [-0.02, -0.62], [0.01, -0.3]]), color, { at: [0, 0, 0.004], finish: 'cloth', top: dark });
+    tip.add(sheet([[0, 0], [0.2, 0.08], [0.5, 0], [0.4, -0.16], [0.36, -0.3], [0.3, -0.45], [0.18, -0.42], [0.08, -0.48], [-0.02, -0.62], [0.01, -0.3]]), color, { at: [0, 0, 0.012], finish: 'cloth', top: dark });
     return [wing, tip];
   },
   /** Like a bat's, but thick with fur, which hangs over the edges in tufts. */
@@ -162,10 +169,10 @@ const WING = {
   },
   /** Blades of beaten brass on rods, with a cog at each joint. */
   brass(color = '#c8883c') {
-    const wing = new Kit(), tip = new Kit(), dark = `#${new THREE.Color(color).multiplyScalar(0.5).getHexString()}`, pale = `#${new THREE.Color(color).lerp(new THREE.Color('#fff0c8'), 0.45).getHexString()}`, metal = { finish: 'metal' }, blade = sheet([[-0.032, 0], [0.032, 0], [0.036, -0.34], [0.0, -0.43], [-0.032, -0.36]]);
+    const wing = new Kit(), tip = new Kit(), dark = `#${new THREE.Color(color).multiplyScalar(0.5).getHexString()}`, pale = `#${new THREE.Color(color).lerp(new THREE.Color('#fff0c8'), 0.45).getHexString()}`, metal = { finish: 'metal' }, blade = twoSided([[-0.032, 0], [0.032, 0], [0.036, -0.34], [0.0, -0.43], [-0.032, -0.36]]);
     const cog = (kit, x, y, r) => { kit.add(ring(r, r * 0.3), pale, { at: [x, y, 0], ...metal }).add(ball(12, 8), dark, { at: [x, y, 0], scale: [r * 0.6, r * 0.6, r * 0.5], ...metal }); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; kit.add(ball(6, 4), pale, { at: [x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35, 0], scale: r * 0.24, ...metal }); } };
     wing.add(limb([[0, 0, 0], [0.16, 0.09, 0], [WRIST[0], WRIST[1], 0]], [0.026, 0.022, 0.02], 10), dark, metal); tip.add(limb([[0, 0, 0], [0.18, 0.06, 0], [0.4, 0.0, 0]], [0.019, 0.015, 0.006], 10), dark, metal); cog(wing, 0.02, 0.01, 0.04); cog(wing, 0.17, 0.095, 0.03); cog(tip, 0, 0, 0.038);
-    const put = (kit, x, y, turn, long, i) => { kit.add(blade, i % 2 ? color : pale, { at: [x, y, (i % 3) * 0.008 - 0.008], rot: [0.0, 0.16, turn], scale: [1, long, 1], top: dark, ...metal }); for (const q of [0.05, 0.12]) kit.add(ball(6, 4), '#fff0c8', { at: [x + Math.sin(turn) * q * long, y - Math.cos(turn) * q * long, 0.012], scale: 0.006, ...metal }); };
+    const put = (kit, x, y, turn, long, i) => { kit.add(blade, i % 2 ? color : pale, { at: [x, y, 0], rot: [0, 0.3, turn], order: 'ZYX', scale: [1, long, 1], top: dark, ...metal }); for (const q of [0.05, 0.12]) kit.add(ball(6, 4), '#fff0c8', { at: [x + Math.sin(turn) * q * long, y - Math.cos(turn) * q * long, 0.012], scale: 0.006, ...metal }); };
     for (let i = 0; i < 6; i++) { const t = i / 5; put(wing, 0.02 + t * 0.29, 0.03 + Math.sin(t * 2) * 0.07, t * 0.15, 1 + t * 0.2, i); }
     for (let i = 0; i < 7; i++) { const t = i / 6; put(tip, 0.02 + t * 0.35, 0.02 + Math.sin(t * 2.6) * 0.03, 0.15 + t * 1.15, 1.3 - t * 0.4, i); }
     return [wing, tip];
@@ -174,7 +181,7 @@ const WING = {
     const pale = `#${new THREE.Color(color).lerp(new THREE.Color('#fff'), 0.6).getHexString()}`, wing = new Kit(), tip = new Kit();
     const lobe = (kit, at, turn, long, wide) => {
       const pts = [], n = 18; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([t * long, wide * Math.sin(Math.PI * t ** 0.75) * (0.4 + 0.6 * t)]); } for (let i = n - 1; i > 0; i--) { const t = i / n; pts.push([t * long, -wide * 0.6 * Math.sin(Math.PI * t ** 0.75) * (0.4 + 0.6 * t)]); }
-      kit.add(sheet(pts), color, { at, rot: [0, 0, turn], finish: 'crystal', top: pale });
+      kit.add(twoSided(pts), color, { at, rot: [0, 0, turn], finish: 'crystal', top: pale });
       for (const [k, b] of [[0.55, 0.5], [0, 0], [-0.35, -0.4]]) kit.add(limb([[0, 0, 0.004], [long * 0.5, wide * k * 0.8, 0.006], [long * 0.94, wide * b * 0.7, 0.004]], [0.009, 0.006, 0.002], 5), pale, { at, rot: [0, 0, turn], finish: 'glow' });
     };
     lobe(wing, [0, 0, 0], 0.42, 0.86, 0.2); lobe(wing, [0, -0.02, 0.012], -0.62, 0.56, 0.17);
@@ -184,8 +191,8 @@ const WING = {
   leaf(color = '#7aa83c') {
     const leafy = plume(0.05), wing = new Kit(), tip = new Kit(), dark = `#${new THREE.Color(color).multiplyScalar(0.5).getHexString()}`, autumn = `#${new THREE.Color(color).lerp(new THREE.Color('#e0a03c'), 0.55).getHexString()}`;
     wing.add(limb([[0, 0, 0], [0.17, 0.08, 0], [WRIST[0], WRIST[1], 0]], [0.03, 0.026, 0.02], 8), '#6a4a30'); tip.add(limb([[0, 0, 0], [0.14, 0.02, 0], [0.32, -0.04, 0]], [0.022, 0.016, 0.004], 8), '#6a4a30');
-    for (let i = 0; i < 6; i++) { const t = i / 5; wing.add(leafy, i % 2 ? color : dark, { at: [0.03 + t * 0.28, 0.04 + Math.sin(t * 2) * 0.07, (i % 2) * 0.014], rot: [0, 0, t * 0.5 - 0.1], scale: [0.2, 0.5 + t * 0.1, 0.2], finish: 'cloth', skin: 'vane', top: autumn }); }
-    for (let i = 0; i < 6; i++) { const t = i / 5; tip.add(leafy, i % 2 ? color : dark, { at: [0.02 + t * 0.3, 0.01 - t * 0.04, (i % 2) * 0.014], rot: [0, 0, 0.35 + t * 1.15], scale: [0.2, 0.62 - t * 0.12, 0.2], finish: 'cloth', skin: 'vane', top: autumn }); }
+    for (let i = 0; i < 6; i++) { const t = i / 5; wing.add(leafy, i % 2 ? color : dark, { at: [0.03 + t * 0.28, 0.04 + Math.sin(t * 2) * 0.07, 0], rot: [0, 0.3, t * 0.5 - 0.1], order: 'ZYX', scale: [0.2, 0.5 + t * 0.1, 0.06], finish: 'cloth', skin: 'vane', top: autumn }); }
+    for (let i = 0; i < 6; i++) { const t = i / 5; tip.add(leafy, i % 2 ? color : dark, { at: [0.02 + t * 0.3, 0.01 - t * 0.04, 0], rot: [0, 0.3, 0.35 + t * 1.15], order: 'ZYX', scale: [0.2, 0.62 - t * 0.12, 0.06], finish: 'cloth', skin: 'vane', top: autumn }); }
     return [wing, tip];
   },
 };
@@ -213,8 +220,9 @@ export function createCharacter(some) {
   const to = measure(body), from = measure(modelOf(ARM_POSES[look.weapon][0])), k = (to.shoulder / from.shoulder) ** 0.75, scale = look.health ? growthOf(look.health, look.bulk) : SIZES[look.size];
   let wings = {};
   if (look.wings) {
-    const [wing, wingTip] = WING[wingsOf(look)](look.wingColor ?? (['bat', 'fur'].includes(wingsOf(look)) ? look.skin : undefined)), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
-    wings = { wing, wingTip, wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth + (body.back ?? 0)], wingScale: w };
+    const [wing, wingTip] = WING[wingsOf(look)](look.wingColor ?? (['bat', 'fur'].includes(wingsOf(look)) || look.kind === 'raven' || (look.kind === 'owl' && look.skin !== SPECIES.owl.tones[0]) ? look.skin : undefined)), c = clay.bones.chest.at, w = (to.shoulder / 1.2) ** 0.6;
+    wings = { wing, wingTip, wingDrop: wingsOf(look) === 'fairy' ? 0.75 : 0, // gauzy ones hang down below the hair
+       wingAt: [0.1, mix(c[1], to.shoulder, 0.85), c[2] + 0.145 * body.girth + (body.back ?? 0)], wingScale: w };
   }
   const rig = createRig(Math.max(0, ORDER.indexOf(look.kind)), look.cloth, {
     size: body.size * scale, clay, geometry, extras: extras.filter(Boolean), hatGeometry: body.hatGeometry, hatRigid: body.hatRigid, rigid, lids: body.lids, fit: body.fit, ...wings,

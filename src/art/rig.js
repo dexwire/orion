@@ -223,7 +223,7 @@ export function createRig(index, color, model) {
   // Arms and legs that swing: see gait.js
   const TURN = Math.PI * 2, moves = { ahead: 0, down: 0, toe: 0, load: 0, arm: 0, elbow: 0 }, upperArm = V(), lowerArm = V(), elbows = V(), legSize = legs[0].length;
   const splay = ['x', 'lx'].map((k, i) => clamp((Math.abs(poses.idle[N[k]]) - Math.abs(clay.bones[i ? 'armL' : 'armR'].at[0])) / arms[i].length, 0.06, 0.34));
-  let walk = 0, lastSide = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, level = 0, bank = 0, beat = 0, charge = 0;
+  let walk = 0, lastSide = 0, gait = 0, stride = 0, heading = 0, guard = 0, air = 0, flip = 0, airJumps = 1, fly = 0, open = 0, level = 0, bank = 0, beat = 0, charge = 0;
   let talk = 0, low = 0;
   let fight = 0; // seconds left on guard
   let hearts = null, blink = 2, wince = 0, wasGrounded = true, fallSpeed = 0;
@@ -568,18 +568,20 @@ export function createRig(index, color, model) {
       // ---- Gear
       if (wings) {
         // Strong strokes while climbing, slow and shallow ones while gliding.
-        beat = fly < 0.05 ? 0 : beat + dt * mix(17, 3.2, level);
+        beat = fly < 0.05 ? 0 : beat + dt * mix(14, 3.2, level);
         const depth = mix(0.85, 0.16, level);
         const up = Math.cos(beat);
         const falling = Math.sin(beat); // the tips trail behind the stroke
         // A plain jump half opens them, for balance. So does a heavy swing.
-        const hop = Math.max(air * (1 - fly), LOUD.has(f.act) || (attacking && f.combo === 2) ? 0.8 : attacking ? 0.3 : 0);
+        open = ease(open, Math.max(air, LOUD.has(f.act) || (attacking && f.combo === 2) ? 0.8 : attacking ? 0.25 : 0), dt, 7);
+        // Folded, half open, and in flight: the whole way between them is one smooth movement.
+        const pose = (folded, half, flown) => mix(mix(folded, half, open), flown, fly);
+        const flutter = Math.sin(time * 9) * 0.1, fold = (1 - open) * (1 - fly);
         for (const { arm, tip } of wings) {
-          const to = [0.12 * (1 - air), -0.55 + hop * 0.35 + fly * (0.38 - up * depth), -0.92 - breathe * 0.02 + hop * (0.75 + Math.sin(time * 9) * 0.12) + fly * 1.2];
-          const k = 1 - Math.exp(-(fly > 0.3 ? 40 : 12) * dt);
-          arm.rotation.set(mix(arm.rotation.x, to[0], k), mix(arm.rotation.y, to[1], k), mix(arm.rotation.z, to[2], k));
-          tip.rotation.set(0, -fly * falling * depth * 0.75, hop * 0.15 + fly * (0.2 - Math.max(0, -falling) * depth * 0.7));
-          arm.scale.setScalar(1 + fly * 0.5 + hop * 0.15);
+          arm.rotation.set(pose(-0.14, 0, 0), pose(-0.8, -0.4, -0.17 - up * depth), pose(0.22 - breathe * 0.02 - (model.wingDrop ?? 0), 0.05 + flutter, 0.26));
+          tip.rotation.set(-0.12 * fold, -fly * falling * depth * 0.75, pose(-1.3, -0.15, 0.2 - Math.max(0, -falling) * depth * 0.7));
+          tip.position.z = WRIST[2] + 0.05 * fold;
+          arm.scale.setScalar(pose(0.86, 1.1, 1.5));
         }
         middle.position.y += fly * falling * depth * 0.1;
       }
