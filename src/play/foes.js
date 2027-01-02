@@ -68,8 +68,8 @@ export function createFoes(w) {
   function wake() {
     const list = [], me = w.me, now = Date.now();
     for (const p of packs) {
-      if (Math.hypot(p.x - me.x, p.z - me.z) > WAKE || !open(p.cave ? caves.get(p.cave) : null)) continue;
-      const level = foeLevel(zone.levelAt(p.x, p.z, p.y === undefined ? p.y : p.y + 1) + (p.boss || p.giant ? 1 : 0)), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && (r.level !== level || r.kind !== m.kind) && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
+      if (!zone.sections.open(p.section) || Math.hypot(p.x - me.x, p.z - me.z) > WAKE || !open(p.cave ? caves.get(p.cave) : null)) continue;
+      const level = foeLevel(Math.min(zone.span[1] + 2, zone.levelAt(p.x, p.z, p.y === undefined ? p.y : p.y + 1) + (p.boss || p.giant ? 1 : 0))), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && (r.level !== level || r.kind !== m.kind) && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
       for (const m of p.members) { const r = w.row(m.id); if (r && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
     }
     for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper, where(r)) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }

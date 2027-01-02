@@ -4,12 +4,13 @@ import { layTrails } from './trails.js';
 import { OPEN } from '../rules/open.js';
 import { CAP, ISLE, KEEP, MIRROR, OAK_FORT, PYRAMID, SNOW_ISLE, WALL, WELL } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
-import { castOf, insideOf, kinOf, membersOf } from '../rules/foes.js';
+import { castOf, foeLevel, insideOf, kinOf, membersOf } from '../rules/foes.js';
 import { Zone, seedOf, turned } from './zone.js';
 import { BASE, BELOW, KINDS, climateOf, likeOf } from './biomes.js';
 import { homeOf } from './homes.js';
 import { createDungeon } from './dungeon.js';
 import { layFinds } from './finds.js';
+import { createSections } from './sections.js';
 import { MASTERS } from '../rules/quests.js';
 import { dungeonName, freshName, placeName, regionName } from './names.js';
 import * as V from './valley.js';
@@ -46,6 +47,7 @@ export function createLand(worldSeed) {
   for (const s of sites) if (s.what === 'village' && sites.some((q) => q !== s && q.what === 'village' && q.biome === s.biome)) {
     const other = sites.find((q) => q.near === s.near && q.what !== 'village' && !sites.some((o) => o.what === 'village' && o.biome === q.biome)); if (other) [s.what, other.what] = [other.what, s.what]; else s.what = 'dungeon';
   }
+  const sections = createSections(sites, RADIUS);
   const mouth = (s, x, z, dx, dz) => { const kind = pick(KINDS[s.biome].deep), d = { id: `d${dungeons.length}`, name: dungeonName(rand, kind), kind, look: KINDS[s.biome].mouth, biome: s.biome, level: s.level + 1, x, z, dx, dz, r: 6 }; dungeons.push(d); return d; };
   const goals = sites.map((s) => {
     const dx = Math.cos(s.a), dz = Math.sin(s.a);
@@ -218,6 +220,8 @@ export function createLand(worldSeed) {
     d.cave = cave; if (cave) { d.dx = cave.mouth.dx; d.dz = cave.mouth.dz; } if (cave) for (const c of cave.dug) dug.push({ ...c, of: d });
   }
   for (let i = dungeons.length - 1; i >= 0; i--) if (!dungeons[i].cave) dungeons.splice(i, 1);
+  // A dungeon belongs to the land that its way in lies in, and to the later one if that reaches into two
+  for (const d of dungeons) d.section = d.cave.section = sections.most([-12, -8, -4, 0, 4, 8].map((k) => ({ x: d.x + d.dx * k, z: d.z + d.dz * k })));
   // Level ground for camps and lawns
   const flats = [...marks, ...sites.filter((s) => s.what === 'ruins').map((s) => ({ x: s.x, z: s.z, r: 11 })), ...places.map((p) => ({ x: p.x, z: p.z, r: p.r }))].map(level);
   const map = new Float32Array(n * n);
@@ -303,7 +307,7 @@ export function createLand(worldSeed) {
   const isles = [];
   for (const [at, isle, kind, out, ride] of [[spring, ISLE, 'hotspring', 9, [6.6, -11.6, 3.4, 24]], [landing, SNOW_ISLE, 'landing', 4, [-5.4, -6.6, 4.4, 18]]]) {
     if (!at) continue; const a = Array.from({ length: 24 }, (_, i) => i * 0.262).map((a) => ({ a, x: at.x + Math.cos(a) * 64, z: at.z + Math.sin(a) * 64 })).reduce((p, q) => { const free = (o) => Math.min(...[...peaks, ...cones, ...isles].map((c) => Math.hypot(c.x - o.x, c.z - o.z)), 150, (RIM - 40 - Math.hypot(o.x, o.z)) * 3, Math.hypot(o.x, o.z)); return free(q) > free(p) ? q : p; });
-    isles.push(layIsle(isle, a.x, a.z)); drum(at.x, at.z, 0, { kind, ride: { to: { x: a.x + ride[0], y: isle.top, z: a.z + ride[1] }, time: ride[2], arc: ride[3] } }); take(at.x, at.z, out);
+    isles.push(layIsle(isle, a.x, a.z)); drum(at.x, at.z, 0, { kind, ride: { section: sections.most([at, ...Array.from({ length: 12 }, (_, i) => ({ x: a.x + Math.cos(i * 0.524) * 24, z: a.z + Math.sin(i * 0.524) * 24 }))]), to: { x: a.x + ride[0], y: isle.top, z: a.z + ride[1] }, time: ride[2], arc: ride[3] } }); take(at.x, at.z, out);
   }
   for (const p of places) buildPlace(p);
   layCamps();
@@ -314,15 +318,20 @@ export function createLand(worldSeed) {
   // Which cave lies below a spot, looked up in squares of eight metres
   const below = new Map(); for (const { cave } of dungeons) for (const c of cave.dug) for (let i = Math.floor((c.x - c.r - 4) / 8); i <= (c.x + c.r + 4) / 8; i++) for (let j = Math.floor((c.z - c.r - 4) / 8); j <= (c.z + c.r + 4) / 8; j++) { const k = i * 1000 + j; if (!below.has(k)) below.set(k, []); if (!below.get(k).includes(cave)) below.get(k).push(cave); }
   const depth = (x, z) => Math.min(1, Math.max(0, (Math.hypot(x, z) - 64) / (RIM - 94)));
+  for (const p of packs) p.section = sections.at(p.x, p.z); for (const d of dungeons) for (const p of d.cave.packs) p.section = d.section;
+  for (const f of folk) f.section ??= sections.at(f.x, f.z);
   const land = new Zone({
-    kind: 'land', seed: worldSeed, size: SIZE, radius: RADIUS, rim: RIM, ground: height, biomes, lands, kinds: BIOMES, biomeAt, regionAt, places, marks, climate, sky, cast, clan: cast.clan, trodden, props, colliders, folk, packs: [...packs, ...dungeons.flatMap((d) => d.cave.packs)], chests, drums, camps, town, villages, dungeons: dungeons.filter((d) => !d.under), unders: dungeons.filter((d) => d.under), caves: dungeons, sites, pools, ponds, waters, roads, isles,
+    kind: 'land', sections, seed: worldSeed, size: SIZE, radius: RADIUS, rim: RIM, ground: height, biomes, lands, kinds: BIOMES, biomeAt, regionAt, places, marks, climate, sky, cast, clan: cast.clan, trodden, props, colliders, folk, packs: [...packs, ...dungeons.flatMap((d) => d.cave.packs)], chests, drums, camps, town, villages, dungeons: dungeons.filter((d) => !d.under), unders: dungeons.filter((d) => d.under), caves: dungeons, sites, pools, ponds, waters, roads, isles,
     within(x, y, z) { const all = below.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); if (all) for (const c of all) if (c.holds(x, y, z)) return c; return null; },
     /** How far into the wild a spot is, from 0 to 1. A dungeon goes on from where its opening is. */
     deep(x, z, y) { const cave = y === undefined ? null : this.within(x, y, z); if (!cave) return depth(x, z); const from = Math.min(0.55, depth(cave.mouth.x, cave.mouth.z)); return from + (1 - from) * cave.deep(x, z); },
+    /** Foes are as strong as the heroes near the town, and up to two levels above them in the lands that open last. */
+    levelAt(x, z, y) { const cave = y === undefined ? null : this.within(x, y, z); return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z, y) + sections.tough(cave ? cave.section : sections.at(x, z))); },
     spawn: { x: 0, z: 10, yaw: 0 },
     haven(x, z, y) { const cave = y === undefined ? null : land.within(x, y, z); if (cave) return !!cave.town && Math.hypot(x - cave.town.x, z - cave.town.z) < cave.town.r + 1; return (Math.hypot(x, z) < 44 || villages.some((v) => Math.hypot(x - v.x, z - v.z) < v.r + 2) || resting(x, z)); },
   });
   layFinds(land, { free, steep: steepness, trodden, rim: RIM });
+  for (const f of [...land.finds, ...land.loot]) f.section = f.cave ? dungeons.find((d) => d.id === f.cave).section : sections.at(f.x, f.z);
   return land;
 
   // ---------------------------------------------------------------- Kingshearth, as it always was
@@ -533,11 +542,13 @@ export function createLand(worldSeed) {
 
   /** Those who know the wild: one at the road into every biome, and one at the mouth of every dungeon. They all have work. */
   function postFolk() {
-    const beside = (near, out) => { let best = null, much = 1e9; for (let i = 0; i < 260; i++) { const a = i * 2.4, d = Math.sqrt(i / 260) * out, x = near.x + Math.cos(a) * d, z = near.z + Math.sin(a) * d, road = trodden(x, z); if (road < 2 || road > 3.8 || d > much || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.r ?? Math.max(c.w, c.d) / 2) + 1) || steepness(x, z) > 0.5) continue; much = d; best = { x, z }; } return best; };
+    /** The best spot beside a road, close to where somebody is wanted, well inside of one land and not in the middle of a camp. firm: it has to be all of that. */
+    const beside = (near, out, own, firm = true) => { let best = null, much = 1e9; for (let i = 0; i < 260; i++) { const a = i * 2.4, r = Math.sqrt(i / 260) * out, x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r, road = trodden(x, z), d = r + (camps.some((c) => Math.hypot(c.x - x, c.z - z) < 15) ? 60 : 0) + (firm ? 0 : road * 2); if (d > much || (firm && (road < 2 || road > 3.8)) || sections.at(x, z) !== own || sections.inside(x, z) < 4 || Math.hypot(x, z) > RIM - 6 || steepness(x, z) > 0.5 || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < (c.r ?? Math.max(c.w, c.d) / 2) + 1) || [...ponds, ...pools].some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 1.5) || folk.some((f) => Math.hypot(f.x - x, f.z - z) < 2.5)) continue; much = d; best = { x, z }; } return best; };
     const post = (id, role, spot, yaw, more) => { const q = { x: spot.x + Math.cos(yaw) * 1.5, z: spot.z - Math.sin(yaw) * 1.5 }; put({ kind: 'lantern', ...q }, { r: 0.18 }); person({ id, role, x: spot.x, z: spot.z, stays: true, ...more }, 0); folk.at(-1).yaw = yaw; take(spot.x, spot.z, 2); };
-    sites.forEach((s, i) => { if (s.what === 'village' && !s.near) return; const a = s.near && V.GATES[s.gate] * RAD, spot = s.near ? beside({ x: Math.cos(a) * 52, z: Math.sin(a) * 52 }, 16) : beside(away(s, -36), 22); if (spot) post(`s${i}`, 'scout', spot, Math.atan2(spot.x, spot.z), { biome: s.biome, land: s.name, kin: KINDS[s.biome].kin }); });
-    for (const d of dungeons) post(`w${d.id}`, d.under ? 'guide' : 'warden', { x: d.x - d.dx * 6.2 + d.dz * 3.9, z: d.z - d.dz * 6.2 - d.dx * 3.9 }, Math.atan2(d.dx, d.dz), { dungeon: d.id, biome: d.biome, kin: d.kin ?? { crypt: 'skeleton', magma: 'warforged', goldmine: 'dwarf', icecave: 'goat', grotto: 'frog', shrooms: 'mushroom', crystal: 'gnome', roots: 'mouse' }[d.kind] });
-    for (const d of dungeons) d.cave.people.forEach((p, i) => person({ id: `u${d.id}${i}`, ...p, kin: d.kin, ...(p.role !== 'folk' && { dungeon: d.id, biome: d.biome }) }, i));
+    // One quest giver for every land, who also opens the next one: just outside of the gate, or by the road on the near side
+    sections.list.forEach((s, i) => { const a = s.near && V.GATES[s.gate] * RAD, want = s.near ? { x: Math.cos(a) * 60, z: Math.sin(a) * 60 } : away(s, -36), spot = beside(want, 20, i) ?? beside(want, 44, i) ?? beside(s, 60, i, false); post(`s${i}`, 'keeper', spot, Math.atan2(spot.x, spot.z), { section: i, biome: s.biome, land: s.name, kin: KINDS[s.biome].kin }); });
+    for (const d of dungeons) post(`w${d.id}`, d.under ? 'guide' : 'warden', { x: d.x - d.dx * 6.2 + d.dz * 3.9, z: d.z - d.dz * 6.2 - d.dx * 3.9 }, Math.atan2(d.dx, d.dz), { dungeon: d.id, section: d.section, biome: d.biome, kin: d.kin ?? { crypt: 'skeleton', magma: 'warforged', goldmine: 'dwarf', icecave: 'goat', grotto: 'frog', shrooms: 'mushroom', crystal: 'gnome', roots: 'mouse' }[d.kind] });
+    for (const d of dungeons) d.cave.people.forEach((p, i) => person({ id: `u${d.id}${i}`, ...p, section: d.section, kin: d.kin, ...(p.role !== 'folk' && { dungeon: d.id, biome: d.biome }) }, i));
     // The masters, each of another part of the skill tree, in the villages and the other safe places. They have trials.
     const homes = [...villages, ...places.filter((p) => p.haven)].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)), crowd = (x, z) => folk.some((f) => Math.hypot(f.x - x, f.z - z) < 2.2);
     Object.entries(MASTERS).sort(() => rand() - 0.5).forEach(([disc, [, kin]], i) => {
