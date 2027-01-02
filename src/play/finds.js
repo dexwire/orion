@@ -44,6 +44,11 @@ export function createFinds(w, { hero, world, now, act, toast, progress }) {
       const list = jobs(), out = []; if (!list.length) return out; const mouth = (id) => zone.caves.find((d) => d.id === id);
       for (const o of all) if (wants(o, list) && there(o) && open_(o)) { if (cave ? o.cave === zone.caves.find((d) => d.cave === cave)?.id : !o.cave) out.push({ x: o.x, z: o.z, kind: o.loot ? 'steal' : 'gather' }); else if (!cave && o.loot) { const d = mouth(o.cave); out.push({ x: d.x, z: d.z, kind: 'steal' }); } }
       for (const j of list) if (j.kind === 'spy') { const p = zone.packs.find((q) => q.id === j.zone); if (!p) continue; const d = p.cave && mouth(p.cave); if (cave ? d?.cave === cave : true) out.push(d && !cave ? { x: d.x, z: d.z, kind: 'spy' } : { x: p.x, z: p.z, kind: 'spy' }); }
+      // Those to fight: the closest camps where somebody is left, or will be again by the time the hero gets there. Bosses are shown by their dungeon
+      for (const j of list) if (!j.deed && !['gather', 'steal', 'trial', 'boss'].includes(j.kind) && w.foes.prey) {
+        const { left, gone } = w.foes.prey(j), camps = left.length ? left.map(([p]) => p) : [...new Set(gone.map((id) => w.foes.packs.find((p) => p.members.some((m) => m.id === id))))].filter((p) => !p.cave);
+        for (const p of camps.sort((a, b) => Math.hypot(a.x - w.me.x, a.z - w.me.z) - Math.hypot(b.x - w.me.x, b.z - w.me.z)).slice(0, 5)) { const d = p.cave && mouth(p.cave); if (d ? cave === d.cave : !cave) out.push({ x: p.x, z: p.z, kind: 'hunt' }); else if (d && !cave && j.kind !== 'any') out.push({ x: d.x, z: d.z, kind: 'hunt' }); }
+      }
       return out;
     },
     update(dt) {
