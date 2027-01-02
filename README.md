@@ -56,6 +56,8 @@ In other menus, the stick or the pad moves, A picks, B goes back and LB and RB c
 
 ## Running it
 
+The live game updates itself: every opening asks GitHub for the date of the newest version, and if it is not the one this browser played last, the page gets every file that changed and loads once more before the title (the last script in `index.html`). The same happens on coming back to the title screen after a while in the background. Nobody is interrupted while playing, and without a connection the version at hand starts.
+
 It is plain JavaScript without a build step. `npm start` and open http://127.0.0.1:8080. `npm test` runs the tests.
 
 | Folder | What it holds |

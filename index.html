@@ -45,6 +45,32 @@ addEventListener('error', (e) => {
   if (Date.now() - before > 60000) refetch().then(() => location.reload()); else document.querySelector('#loading p').textContent = 'That did not load. Refresh the page to try again.';
 }, true);
 </script>
-<script type="module" src="src/main.js"></script>
+<script>
+// Every opening starts the newest version. GitHub lets a browser keep files for ten minutes, and the files of one version carry dates only seconds apart there, also from one of its servers to the next.
+{
+  const ask = (path, how, ms = 60000) => fetch(path, { ...how, signal: AbortSignal.timeout?.(ms) }), dateOf = (r) => (r.ok && r.headers.get('last-modified')) || '', kept = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  /** The date of the version that is online now, or nothing without a connection or on a server of one's own. */
+  const online = () => ask('./', { method: 'HEAD', cache: 'no-store' }, 4000).then(dateOf, () => '');
+  const together = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 15000;
+  /** Asks again for the page, its looks and every script the game is made of. A file that did not change is not sent again. Says whether all are of this version. */
+  async function renew(version) {
+    const seen = new Set(), all = [];
+    const get = (url, how = 'no-cache') => { if (!seen.has(url)) { seen.add(url); all.push(url); return ask(url, { cache: how }).then(async (r) => { const same = together(dateOf(r), version), text = await r.text(); if (!url.endsWith('.js')) return same; return (await Promise.all([same, ...partsOf(text, url).map((u) => get(u))])).every(Boolean); }); } return true; };
+    const at = (path) => new URL(path, location.href.split(/[?#]/)[0]).href;
+    return (await Promise.all([at('./'), at('style.css'), at('src/main.js'), at('vendor/three/three.module.js')].map((u) => get(u)))).every(Boolean);
+  }
+  const partsOf = (text, url) => [...text.matchAll(/\b(?:from|import)\s*\(?\s*(['"])(\.\.?\/[^'"\n]+\.js)\1/g)].map((m) => new URL(m[2], url).href);
+  const start = () => document.body.append(Object.assign(document.createElement('script'), { type: 'module', src: 'src/main.js' }));
+  (async () => {
+    const version = await online(), had = kept('orion.version'); if (!version || together(version, had)) return start();
+    const known = had || kept('orion.settings') || kept('orion.alone') || kept('orion.self') || kept('orion.account'); if (known) document.querySelector('#loading p').textContent = 'Getting the newest version';
+    try { if (!(await renew(version))) return start(); localStorage.setItem('orion.version', version); } catch { return start(); } // next time then
+    // This page and its looks came before that, and may be old themselves. Someone new has nothing old
+    if (known || !together(document.lastModified, version)) location.reload(); else start();
+  })();
+  /** For a game that stayed open in the background: loads it again if there is a newer version. */
+  window.renewed = async (may) => { const version = await online(); if (version && kept('orion.version') && !together(version, kept('orion.version')) && may()) location.reload(); };
+}
+</script>
 </body>
 </html>
