@@ -6,10 +6,12 @@ const MINUTE = 60e3, BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINU
 export const backOf = (kind, id) => { const k = foeById(kind); return k.boss ? BACK.boss : k.big ? BACK.big : denOf(id) ? BACK.cave : BACK.foe; };
 /** How long ago a foe has to have fallen before a job can call it back, and how far from everybody it then stands up: in the same place, and with rock between. */
 export const EARLY = 20e3, ALOOF = 30, APART = 12;
-/** How many a hunt asks for: of one kind, and of anything that lives in a place. */
-export const SOME = 6, MANY = 10;
+/** How many a hunt asks for: of one kind, of anything that lives in a land, and of anything in a dungeon, where there can be fewer. */
+export const SOME = 8, MANY = 14, DEEP = 10;
+/** XP for a job of a land with such a level. As with foes, more the higher it is. what: a 'hunt' or anything else with a fight, a 'boss', 'gather', or 'quiet' work. */
+export const worthOf = (what, level) => Math.round((5 + 2.5 * level) * { hunt: 1, boss: 2, gather: 0.8, quiet: 0.9 }[what]);
 /** How many a job asks for that is done by fighting. */
-export const needOf = (kind) => { const foe = foeById(kind); return kind === 'boss' || kind === 'spy' || foe?.big || foe?.boss ? 1 : foe ? SOME : MANY; };
+export const needOf = (kind) => { const foe = foeById(kind); return kind === 'boss' || kind === 'spy' || foe?.big || foe?.boss ? 1 : foe ? SOME : kind === 'any' ? DEEP : MANY; };
 /** Whether a foe that fell counts for a job. gain: { foe: its kind, den: the dungeon it lived in, boss }. */
 export const counts = (j, gain) => (j.kind === 'boss' ? gain.boss && gain.den === j.zone : j.kind === 'any' ? gain.den === j.zone : j.kind === 'wild' ? !gain.den && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
 /** The kinds of foe of which these packs have enough for a hunt: a map of kind to how many. The big ones go alone. */

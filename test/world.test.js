@@ -3,7 +3,7 @@ import test from 'node:test';
 import { register } from 'node:module';
 import assert from 'node:assert/strict';
 import { guardsOf, spare, toGo } from '../src/rules/doors.js';
-import { toughOf } from '../src/rules/sections.js';
+import { LANDS, toughOf } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 import { BELOW, BIOMES } from '../src/world/biomes.js';
 import { KIN, homeOf } from '../src/world/homes.js';
@@ -22,7 +22,7 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   for (const p of land.packs) assert.ok(!land.haven(p.x, p.z, p.cave ? p.y + 1 : undefined), 'no foes in towns');
   land.sections.levels[3] = 9; for (const p of land.packs.filter((q) => q.section === 3)) assert.equal(land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined), 9, 'a land has one level, its dungeons too');
   assert.equal(land.folk.filter((f) => f.role === 'warden').length, land.dungeons.length); assert.ok(land.dungeons.length >= 10);
-  for (let i = 0; i < 17; i++) assert.equal(land.folk.filter((f) => f.role === 'keeper' && f.section === i).length, 1, `a quest giver in land ${i}`);
+  for (let i = 0; i < LANDS; i++) assert.equal(land.folk.filter((f) => f.role === 'keeper' && f.section === i).length, 1, `a quest giver in land ${i}`);
   // Below the ground there are towns in lands of their own, which are never met above
   assert.ok(land.unders.length >= 4); for (const b of Object.keys(BELOW)) assert.ok(!BIOMES.includes(b)); for (const b of ['fungal', 'shard']) assert.ok(!BIOMES.includes(b)); assert.ok(!land.props.some((p) => ['goldvein', 'icespikes', 'giantshroom'].includes(p.kind)), 'no mines, ice caves or giant mushrooms above');
   for (const d of land.unders) {

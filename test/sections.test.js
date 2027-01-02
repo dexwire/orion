@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
-import { INNER, LANDS, QUESTS, landLevel, split, toughOf, wayOn } from '../src/rules/sections.js';
+import { LANDS, PARTS, joined, landOf, QUESTS, landLevel, split, toughOf, wayOn } from '../src/rules/sections.js';
 import { FINDS, NEED } from '../src/rules/finds.js';
 import { foeById, membersOf } from '../src/rules/foes.js';
-import { HEAD, levelFor, levelOf } from '../src/rules/hero.js';
+import { HEAD, levelFor, levelOf, readHero } from '../src/rules/hero.js';
 import { learnsFrom, paceAt, teaches, xpOf } from '../src/rules/loadout.js';
+import { worthOf } from '../src/rules/hunts.js';
 import { PATHS } from '../src/rules/traits.js';
 import { createLand } from '../src/world/land.js';
 import { TOWN } from '../src/world/sections.js';
@@ -20,7 +21,7 @@ function together(...names) {
   go.forEach((g, i) => g('enter', { world, zone: 'land', hero: row(i).id }));
   /** Takes a job in a land, gets it done, and is paid. */
   const quest = (i, section, kind, zone = '') => { go[i]('bounty', { kind, zone, name: 'x', level: 1, section }); const h = hero(i), j = h.jobs.at(-1); j.have = j.need; db.heroes.put({ ...row(i), data: JSON.stringify(h) }); go[i]('payday', { id: j.id }); return j.gold; };
-  return { db, go, world, hero, purse, quest, bought: () => db.marks.get(`${world}/lands`)?.value ?? 0, way: () => wayOn(db.marks.get(`${world}/lands`)?.value, db.marks.where('world', world)) };
+  return { db, go, world, hero, purse, quest, bought: () => db.marks.get(`${world}/opened`)?.value ?? 0, way: () => wayOn(db.marks.get(`${world}/opened`)?.value, db.marks.where('world', world)) };
 }
 
 test('three different quests of a land, and then half of what they paid opens the next', () => {
@@ -63,18 +64,29 @@ test('whoever plays alone starts anew once, and what they do after that is kept'
 });
 
 test('a land gets its level when somebody first comes there, and keeps it', () => {
-  const t = together('Ann', 'Bob'), [go] = t.go, level = (i) => t.db.marks.get(`${t.world}/level:${i}`)?.value, grow = (i, xp) => { const row = t.db.heroes.get(t.db.actors.get([...t.db.actors.rows.keys()][i]).hero), h = JSON.parse(row.data), path = [...PATHS.values()].slice(0, xp).flatMap((p) => p.abilities.map((a) => a.id)); t.db.heroes.put({ ...row, data: JSON.stringify({ ...h, owned: path }) }); return levelOf(t.hero(i)); };
+  const t = together('Ann', 'Bob'), [go] = t.go, level = (i) => t.db.marks.get(`${t.world}/rank:${i}`)?.value, grow = (i, xp) => { const row = t.db.heroes.get(t.db.actors.get([...t.db.actors.rows.keys()][i]).hero), h = JSON.parse(row.data), path = [...PATHS.values()].slice(0, xp).flatMap((p) => p.abilities.map((a) => a.id)); t.db.heroes.put({ ...row, data: JSON.stringify({ ...h, owned: path }) }); return levelOf(t.hero(i)); };
   go('settle', { land: 0 }); assert.equal(level(0), 1); assert.throws(() => go('settle', { land: 1 }), /closed/); assert.throws(() => go('settle', { land: 0.5 }), /closed/);
-  const ann = grow(0, 3); assert.ok(ann > 4); go('settle', { land: 0 }); assert.equal(level(0), 1, 'it stays'); t.db.marks.put({ id: `${t.world}/lands`, world: t.world, name: 'lands', value: 3 });
+  const ann = grow(0, 3); assert.ok(ann > 4); go('settle', { land: 0 }); assert.equal(level(0), 1, 'it stays'); t.db.marks.put({ id: `${t.world}/opened`, world: t.world, name: 'opened', value: 3 });
   t.go[1]('settle', { land: 2 }); assert.equal(level(2), Math.round((ann + 1) / 2), 'between the two of them'); grow(0, 0); go('settle', { land: 3 }); assert.equal(level(3), level(2), 'never below the one before'); grow(0, 9); go('settle', { land: 1 }); assert.equal(level(1), level(2), 'nor above the one after');
-  const marks = {}, fixed = (i) => marks[i] ?? 0; assert.equal(landLevel(INNER, fixed, [4]), 5); assert.equal(landLevel(LANDS - 1, fixed, [4]), 6); assert.equal(landLevel(16, fixed, [30]), 20); assert.equal(toughOf(0), 0);
+  const marks = {}, fixed = (i) => marks[i] ?? 0; assert.equal(landLevel(3, fixed, [4]), 5); assert.equal(landLevel(LANDS - 1, fixed, [4]), 6); assert.equal(landLevel(LANDS - 1, fixed, [30]), 20); assert.equal(toughOf(0), 0);
+});
+
+test('a world from when every wild place was a section of its own goes on where it was', () => {
+  const of = (o) => Object.fromEntries(joined(Object.entries(o).map(([name, value]) => ({ name, value })))?.marks.map((m) => [m.name, m.value]) ?? []); assert.equal(joined([{ name: 'opened', value: 2 }, { name: 'cleared:d1', value: 1 }, { name: 'done:2:raider:', value: 9 }]), null); assert.equal(PARTS.reduce((a, b) => a + b), 17);
+  assert.deepEqual(of({ 'quest:0:raider:': 40, 'level:0': 1 }), { 'done:0:raider:': 40, 'rank:0': 1 }); assert.deepEqual(of({ lands: 1, 'level:0': 2, 'level:1': 4, 'quest:1:wild:snow': 30 }), { 'rank:0': 2, 'done:0:wild:snow': 30, 'done:0:before:0': 0, 'done:0:before:1': 0 }); assert.equal(of({ lands: 16 }).opened, LANDS - 1); assert.equal(of({ lands: 5 }).opened, landOf(5));
+  const t = together('Ann'), [go] = t.go, row = [...t.db.heroes.rows.values()][0], h = JSON.parse(row.data); delete h.joined; h.jobs = [{ id: 'j1', kind: 'raider', zone: '', world: t.world, section: 5, have: 0, need: 6, gold: 20, xp: 5 }]; t.db.heroes.put({ ...row, data: JSON.stringify(h) }); t.db.marks.put({ id: `${t.world}/lands`, world: t.world, name: 'lands', value: 5 });
+  go('enter', { world: t.world, zone: 'land', hero: row.id }); assert.equal(t.bought(), landOf(5)); assert.ok(!t.db.marks.get(`${t.world}/lands`)); assert.equal(readHero(t.db.heroes.get(row.id).data).jobs[0].section, landOf(5)); go('enter', { world: t.world, zone: 'land', hero: row.id }); assert.equal(t.bought(), landOf(5), 'once only');
+});
+
+test('friends who split up learn from each other', () => {
+  const t = together('Ann', 'Bob'), { xp } = t.hero(1), had = t.hero(1).gold; t.quest(0, 0, 'raider'); assert.ok(t.hero(1).xp > xp + 2); assert.equal(t.hero(1).gold, had, 'the gold is for whoever did it');
 });
 
 test('work in a land far below a hero teaches less and less, and the newest land is always worth it', () => {
   const pay = (hero, level) => teaches({ section: 0, level, xp: 10 }, hero); assert.deepEqual([1, 5, 6, 7, 8, 9, 15].map((h) => pay(h, 5)), [10, 10, 7.5, 5, 2.5, 0, 0]); assert.equal(teaches({ xp: 10, level: 1 }, 15), 10, 'trials');
   // somebody who does no more than they have to: three quests in every land, and the foes for them
   let xp = HEAD; const marks = {}, seen = []; for (let land = 0; land < LANDS; land++) {
-    const level = marks[land] = landLevel(land, (i) => marks[i] ?? 0, [levelFor(xp)]), before = xp; for (let q = 0; q < QUESTS; q++) { for (let n = 0; n < 8; n++) xp += xpOf('raider', level) * learnsFrom(levelFor(xp), level) * paceAt(levelFor(xp)); xp += teaches({ section: land, level, xp: 5 }, levelFor(xp)) * paceAt(levelFor(xp)); }
+    const level = marks[land] = landLevel(land, (i) => marks[i] ?? 0, [levelFor(xp)]), before = xp; for (let q = 0; q < QUESTS; q++) { for (let n = 0; n < 12; n++) xp += xpOf('raider', level) * learnsFrom(levelFor(xp), level) * paceAt(levelFor(xp)); xp += teaches({ section: land, level, xp: worthOf('hunt', level) }, levelFor(xp)) * paceAt(levelFor(xp)); }
     seen.push(level); assert.ok(level >= (seen.at(-2) ?? 1)); assert.ok(learnsFrom(levelFor(xp), level) >= 0.5, `land ${land}, level ${level}, hero ${levelFor(xp)}`); assert.ok(xp > before + 5);
   }
   assert.ok(seen.at(-1) >= seen[0] + 5, seen.join());
