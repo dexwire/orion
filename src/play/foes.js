@@ -5,7 +5,7 @@ import { createRockMonster } from '../art/rockmonster.js';
 import { SPIRIT, veil } from '../art/veil.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
 import { foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
-import { hurtsOf, loadoutOf, wayOf } from '../rules/loadout.js';
+import { hasteOf, hurtsOf, loadoutOf, playersFor, wayOf } from '../rules/loadout.js';
 import { biteOf, hitOf } from '../rules/hits.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
 
@@ -41,7 +41,7 @@ export function createFoes(w) {
     const state = parse(r.state), m = members.get(id) ?? { x: state?.[0] ?? 0, z: state?.[2] ?? 0, biome: zone.biomeAt?.(state?.[0] ?? 0, state?.[2] ?? 0) ?? 'forest', seed: 7 };
     if (f && (f.gone || f.type !== r.kind)) { retire(f); f = null; }
     if (!f) { f = new Foe(id, r.kind, r.level, m, zone.clan); f.pack = m.pack; if (state) { f.x = state[0]; f.z = state[2]; } f.y = zone.floor(f.x, f.z, (state?.[1] ?? m.pack?.y ?? zone.height(f.x, f.z)) + 1); f.den = zone.within(f.x, f.y + 0.6, f.z); foes.set(id, f); f.hp = r.hp; making.push(f); }
-    f.most = r.most; if (f.level !== r.level) f.grows(r.level); f.mine = r.keeper === w.id();
+    f.most = r.most; if (f.level !== r.level) f.grows(r.level); f.crowd = playersFor(f.type, f.level, f.most, f.way); f.haste = hasteOf(f.level, f.crowd); f.mine = r.keeper === w.id();
     f.hp = f.owed > 0 ? Math.min(r.hp, f.hp) : r.hp;
     if (!f.mine && state) f.to = { x: state[0], y: state[1], z: state[2], yaw: state[3], speed: state[4] }; f.eyes = state?.[5] ?? null; // whom it is after, or * for a helper
   }
@@ -117,7 +117,7 @@ export function createFoes(w) {
     if (f.fx.fear > 0 && t) go = { x: f.x * 2 - t.x, z: f.z * 2 - t.z };
     else if (f.attack) return move(f, dt, null, 0);
     else if (t) {
-      const dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) - f.r, far = f.kindOf.far; f.rest -= dt * (f.fx.slow > 0 ? 0.6 : 1) * (1 + f.knows.quick + (f.boon?.quick ?? 0));
+      const dx = t.x - f.x, dz = t.z - f.z, d = Math.hypot(dx, dz) - f.r, far = f.kindOf.far; f.rest -= dt * (f.fx.slow > 0 ? 0.6 : 1) * (1 + f.knows.quick + (f.haste ?? 0) + (f.boon?.quick ?? 0));
       if (f.rest <= 0 && !(f.fx.silence > 0)) { const can = f.moves.map((m, i) => [m, i]).filter(([m, i]) => useful(f, m, i, d)), learned = can.filter(([m]) => m[5]?.id), from = learned.length && Math.random() < 0.6 ? learned : can, last = from.filter(([, i]) => i !== f.last), list = last.length ? last : from; if (list.length) { const [m, i] = list[Math.floor(Math.random() * list.length)]; f.last = i; if (m[5]?.cool) f.cools[i] = w.time() + m[5].cool; return begin(f, i, t); } }
       f.face = Math.atan2(-dx, -dz);
       if (far && d < far * 0.55) go = { x: f.x - dx, z: f.z - dz }; else if (!far && d < 1.1 && f.rest > 0) { f.side = f.side ?? (Math.random() < 0.5 ? 1 : -1); go = { x: f.x + dz * f.side, z: f.z - dx * f.side }; fast = sp * 0.35; } else if (d > (far ? far * 0.85 : 0.9)) go = t; else if (far) { f.side = f.side ?? (Math.random() < 0.5 ? 1 : -1); go = { x: f.x + dz * f.side, z: f.z - dx * f.side }; fast = sp * 0.3; }
@@ -163,7 +163,7 @@ export function createFoes(w) {
   function wind(d) {
     const f = foes.get(d.id); if (!f || f.hp <= 0 || !f.moves[d.i]) return;
     const [move, dmg, wait, rest, reach, more = {}] = f.moves[d.i] ?? [], colors = more.el ? ELEMENTS[more.el] : ['#ff5a3c', '#ffd0a0'];
-    f.attack?.marks?.forEach((m) => m.end()); f.yaw = d.yaw; const a = f.attack = { move, dmg: dmg * hurtsOf(f.type, f.level, f.way) * (1 + (f.boon?.might ?? 0)), wait, rest, reach, more, t: 0, to: d.to, spots: [d.to, ...(d.spots ?? [])], from: { x: f.x, z: f.z }, marks: [] }, warn = (x, z, r) => a.marks.push(effects.circles.add(x, z, zone.floor(x, z, f.y + 1.5), r, colors));
+    f.attack?.marks?.forEach((m) => m.end()); f.yaw = d.yaw; const a = f.attack = { move, dmg: dmg * hurtsOf(f.type, f.level, f.way, f.crowd) * (1 + (f.boon?.might ?? 0)), wait, rest, reach, more, t: 0, to: d.to, spots: [d.to, ...(d.spots ?? [])], from: { x: f.x, z: f.z }, marks: [] }, warn = (x, z, r) => a.marks.push(effects.circles.add(x, z, zone.floor(x, z, f.y + 1.5), r, colors));
     if (move === 'slam') warn(f.x - Math.sin(f.yaw) * f.r * 0.6, f.z - Math.cos(f.yaw) * f.r * 0.6, reach); if (move === 'leap') warn(d.to[0], d.to[1], more.r); a.rs = a.spots.map((_, n) => (move === 'cone' ? reach * [0.16, 0.24, 0.34][n] : move === 'line' ? 1.15 : more.r)); if (SPOTS.includes(move)) a.spots.forEach(([x, z], n) => warn(x, z, a.rs[n])); if (more.id) { if (Math.hypot(f.x - w.me.x, f.z - w.me.z) < 26) w.text({ x: f.x, y: f.y + f.tall + 0.5, z: f.z, tall: 0 }, MOVES.get(more.id).name, colors[1]); f.shown = Math.max(f.shown ?? 0, 3); } if (move === 'charge') { a.marks.push(effects.circles.add(f.x - Math.sin(f.yaw) * 1.6, f.z - Math.cos(f.yaw) * 1.6, f.y, 1.1 + f.r * 0.5, colors)); } if (move === 'ring') warn(f.x, f.z, f.r + 1.2);
     f.combo = move === 'slam' || move === 'leap' || move === 'ring' ? 2 : f.combo === 0 ? 1 : 0; f.stats = { downTime: 1.6, windup: wait, active: 0.18, recover: 0.4 }; f.rest = rest;
     f.act = foeAct(move, more, f.weapon ?? 0); f.actOut = -1; if (!f.act || f.kindOf.rock) f.attackTime = 0;

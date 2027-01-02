@@ -20,7 +20,7 @@ import { drawMap } from './map.js';
 import { creator, faceOf } from './creator.js';
 import { createWeb } from './web.js';
 import { GROUPS, TOTAL, foeIcon, pageOf } from './codex.js';
-import { WAYS } from '../rules/loadout.js';
+import { WAYS, paceOf } from '../rules/loadout.js';
 import { NAMES } from '../play/input.js';
 import { BELOW } from '../world/biomes.js';
 
@@ -134,7 +134,7 @@ export function createPanels({ input, net, audio, game, focus, stage, settings, 
           const path = PATHS.get(id), t = trialOf(id, h), rank = h.trials?.[id] ?? 0, on = mine.find((j) => j.kind === 'trial' && j.zone === id), needs = t && /^(by\.|use\.|pocket)/.test(t.deed) && !known(id), stars = `<span class="pips">${'●'.repeat(rank)}${'○'.repeat(3 - rank)}</span>`, top = `<h3>${icon(id)}${esc(path.name)} ${stars}</h3>`;
           if (on) { const away = on.world !== game.world.id; return [on.have >= on.need && !away ? 0 : 1, `<article class="card trial ${on.have >= on.need && !away ? 'done' : ''}" style="--hue:${path.hue}">${top}<p><b>${esc(on.name)}</b> ${esc(on.hint ?? '')}</p><p>${away ? 'You began this in another world.' : `${Math.floor(on.have)} of ${on.need} done.`}</p>${on.have >= on.need && !away ? btn('payday', 'Take the reward', { cls: 'main', data: `data-id="${on.id}"` }) : btn('dropBounty', 'Give up on it', { cls: 'quiet', data: `data-id="${on.id}"` })}</article>`]; }
           if (!t) return [4, `<article class="card trial done" style="--hue:${path.hue}">${top}<p>You have passed all three. There is nothing left to teach you here.</p></article>`];
-          const n = offers.push({ kind: 'trial', zone: id, name: t.name, level: 1 }) - 1; return [known(id) ? 2 : needs ? 3.5 : 3, `<article class="card trial" style="--hue:${path.hue}">${top}<p><b>${esc(t.name)}</b> ${esc(t.text)}</p><p>Pays ${t.xp} XP and ${20 * (t.rank + 1)} gold.</p>${needs ? `<p class="why">Learn something of ${esc(path.name)} first.</p>` : btn('job', 'I will do it', { cls: 'main', off: mine.length >= JOBS, data: `data-n="${n}"` })}</article>`];
+          const n = offers.push({ kind: 'trial', zone: id, name: t.name, level: 1 }) - 1; return [known(id) ? 2 : needs ? 3.5 : 3, `<article class="card trial" style="--hue:${path.hue}">${top}<p><b>${esc(t.name)}</b> ${esc(t.text)}</p><p>Pays ${Math.max(1, Math.round(t.xp * paceOf(h)))} XP and ${20 * (t.rank + 1)} gold.</p>${needs ? `<p class="why">Learn something of ${esc(path.name)} first.</p>` : btn('job', 'I will do it', { cls: 'main', off: mine.length >= JOBS, data: `data-n="${n}"` })}</article>`];
         };
         return `${top(more.said ?? (mine.length >= JOBS ? 'You have your hands full. Finish something first.' : line))}<div class="body"><div class="cards">${paths.map(card).sort((a, b) => a[0] - b[0]).map((c) => c[1]).join('')}</div></div>${done(mine)}`;
       }
