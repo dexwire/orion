@@ -1,4 +1,5 @@
 // What a hero is worth: their numbers from what they have learned and wear, what they can learn next, and the things they find. Used by the page and by the server.
+import { landOf } from './sections.js';
 import { ARMS, dress, givenBy, inHand } from './arms.js';
 import { ABILITIES, DISCIPLINES, MASTERY_NEEDS } from './traits.js';
 import { NODES, wayTo } from './tree.js';
@@ -28,6 +29,7 @@ export function modern(hero) {
   if (hero.tech) { for (const t of hero.tech) for (const id of MOVED[t] ?? []) if (!hero.owned.includes(id)) hero.owned.push(id); delete hero.tech; }
   if (!hero.items) { hero.items = { heal: 3 }; hero.wear.push('usual'); if (hero.look.cloth) hero.wear.push(`dye-${hero.look.cloth.slice(1)}`); } // they keep the clothes they came in
   if (!hero.jobs) { hero.jobs = jobsOf(hero); delete hero.bounty; }
+  if (!hero.joined) { hero.joined = true; for (const j of hero.jobs) if (j.section !== undefined) j.section = landOf(j.section); } // worlds once had as many sections as wild places
   if (!hero.nodes && OPEN.nodes) { hero.nodes = wayTo(hero.owned); hero.earned = (hero.earned ?? hero.xp) + hero.nodes.length * NODE_COST; if (!hero.owned.length && hero.xp < START_XP) { hero.earned += START_XP - hero.xp; hero.xp = START_XP; } } // what leads to what they know is theirs already
   while (hero.slots.length < SLOTS) hero.slots.push(null);
   if (!hero.moves) { hero.moves = true; for (const id of ['dex.mobility.dash', 'dex.wings.flight', ...hero.owned]) if (hero.owned.includes(id) && MOVES.get(id)?.move && !hero.slots.includes(id) && sameMove(hero, id) < 0) toButton(hero, id); } // dashing, sneaking and the like once had keys of their own
@@ -36,7 +38,7 @@ export function modern(hero) {
 export const readHero = (text) => modern(JSON.parse(text));
 
 /** Nobody starts with a weapon, or with anything nicer to wear than old shorts. */
-export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], nodes: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, jobs: [], kills: 0 });
+export const newHero = (name, look) => dress({ name, look: { ...look, outfit: 'sack', cloth: UNDYED }, items: { heal: 3 }, xp: START_XP, earned: START_XP, owned: [], nodes: [], slots: Array(SLOTS).fill(null), gold: 25, gear: { weapon: null, armor: null, charm: null }, bag: [], wear: [], best: 1, chests: {}, jobs: [], joined: true, kills: 0 });
 
 /** Whether something is a choice on the way to abilities, and no ability. */
 export const isNode = (a) => !!a && a === NODES.get(a.id) && a.id !== 'start';

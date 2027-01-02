@@ -12,10 +12,10 @@ export function layFinds(land, { free, steep, trodden, rim }) {
   const add = (list, zone, row, prop) => { list.push(row); zone.props.push({ ...prop, x: row.x, y: row.y, z: row.z, find: row.id }); };
   const clear = (x, z, r = 1) => land.near(x, z).every((c) => c.off || Math.hypot(c.x - x, c.z - z) > (c.r ?? Math.hypot(c.w, c.d) / 2) + r);
   // On the hills: as many in every land, and enough of what is common there for a job. Those behind the gates have some close to the town and its roads
-  const { sections } = land, much = sections.list.map(() => 0);
-  for (let i = 0; i < LAND; i++) { const own = i % sections.list.length, site = sections.list[own], [usual] = GROWS[site.biome]; for (let tries = 0; tries < 400; tries++) {
+  const { sections } = land, much = sections.cells.map(() => 0);
+  for (let i = 0; i < LAND; i++) { const own = i % sections.cells.length, site = sections.cells[own], [usual] = GROWS[site.biome]; for (let tries = 0; tries < 400; tries++) {
     const a = rand() * TURN, close = site.near && i < 30, d = Math.sqrt(rand()) * (close ? 60 : 85), x = site.x * (close ? 0.5 : 1) + Math.cos(a) * d, z = site.z * (close ? 0.5 : 1) + Math.sin(a) * d, road = trodden(x, z);
-    if (sections.at(x, z) !== own || sections.inside(x, z) < 3 || Math.hypot(x, z) > rim - 14 || road < 2.4 || (close && road > 16) || !free(x, z, 0.9) || steep(x, z) > 0.5 || !clear(x, z) || finds.some((f) => Math.hypot(f.x - x, f.z - z) < APART)) continue;
+    if (sections.cell(x, z) !== own || sections.inside(x, z) < 3 || Math.hypot(x, z) > rim - 14 || road < 2.4 || (close && road > 16) || !free(x, z, 0.9) || steep(x, z) > 0.5 || !clear(x, z) || finds.some((f) => Math.hypot(f.x - x, f.z - z) < APART)) continue;
     const y = land.ground(x, z), biome = land.biomeAt(x, z), needs = much[own] < ENOUGH; if (!GROWS[biome] || (needs && tries < 300 && biome !== site.biome) || land.within(x, y + 0.6, z) || land.wet(x, y, z) > 0.05 || land.burns(x, y, z)) continue;
     const [common, rare] = GROWS[biome], kind = !needs && rand() < 0.3 + 0.35 * land.deep(x, z) ? rare : common; if (kind === usual) much[own]++;
     add(finds, land, { id: `g${i}`, kind, x, y, z, biome }, look(kind)); break;
