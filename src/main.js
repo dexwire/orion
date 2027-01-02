@@ -110,6 +110,8 @@ let last = performance.now();
 /** Out of the game nothing else reads the controls. */
 function idle(now) { requestAnimationFrame(idle); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (playing) return; input.open = true; input.update(dt); if (making) return making.input(dt); if (panels.gazing()) return panels.input(dt); if (page !== 'title' && Math.abs(input.look.x) > 0 && input.device === 'gamepad') stage.turn(-input.look.x); focus.update(dt, { back: () => { if (busy) return; if (page === 'worlds') show('heroes'); else if (page === 'sign' || page === 'name' || page === 'bye') show('title'); } }); }
 addEventListener('pageshow', (e) => { if (e.persisted && busy) location.reload(); }); // back from the sign-in page with the browser's own button
+// Left open in the background, as an app on a phone often is: coming back to the title is an opening too
+document.addEventListener('visibilitychange', () => { const may = () => !document.hidden && !playing && !making && !busy && !panels.gazing() && (page === 'title' || page === 'bye'); if (may()) window.renewed?.(may); });
 requestAnimationFrame(idle); show('title'); if (mail.returning()) during('Signing in', async () => { await mail.finish(); await arrive(); });
 // The goat runs until someone stands on the title screen, or for a few seconds more if they take too long
 Promise.race([stage.ready, new Promise((r) => setTimeout(r, 6000))]).finally(() => { if (!playing) ui.loaded(); });

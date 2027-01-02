@@ -90,7 +90,7 @@ export const loadBodies = (names) => Promise.all(names.map((name) => {
   if (!coming.has(name)) coming.set(name, (async () => {
     if (typeof document === 'undefined') return; // tests and tools
     try {
-      const file = await fetch(new URL(`./bodies/${fileOf(name)}`, import.meta.url));
+      const file = await fetch(new URL(`./bodies/${fileOf(name)}`, import.meta.url), { cache: 'no-cache' }); // never one of an older version
       if (!file.ok) throw new Error(`${fileOf(name)}: ${file.status}`);
       Object.assign(ready, unpack(new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())).geometries);
     } catch (error) { console.warn('Making a body from scratch.', error); }
