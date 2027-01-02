@@ -10,6 +10,7 @@ import { BASE, BELOW, KINDS, climateOf, likeOf } from './biomes.js';
 import { homeOf } from './homes.js';
 import { createDungeon } from './dungeon.js';
 import { layFinds } from './finds.js';
+import { layArena } from './arena.js';
 import { createSections } from './sections.js';
 import { MASTERS } from '../rules/quests.js';
 import { dungeonName, freshName, placeName, regionName } from './names.js';
@@ -332,6 +333,7 @@ export function createLand(worldSeed) {
   });
   layFinds(land, { free, steep: steepness, trodden, rim: RIM });
   for (const f of [...land.finds, ...land.loot]) f.section = f.cave ? dungeons.find((d) => d.id === f.cave).section : sections.at(f.x, f.z);
+  layArena(land, { map, n, half: HALF, trodden });
   return land;
 
   // ---------------------------------------------------------------- Kingshearth, as it always was

@@ -9,6 +9,7 @@ import { grounded } from '../art/surface.js';
 import { createFrame, createLava, createProps, createWater, seeThrough, still } from './frame.js';
 import { BASE, KINDS, likeOf } from '../world/biomes.js';
 import { caveMaker } from './cave.js';
+import { createArena } from './arena.js';
 
 const tone = (hex) => new THREE.Color(hex);
 const GROUND = {
@@ -70,9 +71,10 @@ function surveyGround(land) {
       c.lerp(GROUND.ember, heat * 0.55);
       c.lerp(GROUND.shore, icy);
       c.lerp(GROUND.mud, Math.max(wet * 0.8, pool * 0.6));
+      const end = land.arena ? smooth(land.arena.r + 9 + (patch - 0.5) * 6, land.arena.r + 1, Math.hypot(x - land.arena.x, z - land.arena.z)) : 0; if (end > 0) c.lerp(d.copy(GROUND.volcano[0]).multiplyScalar(0.45 + fine * 0.3), end * 0.94); // scorched around the end of the world
       c.toArray(colors, k * 3);
 
-      const bare = Math.max(path, steep, heat, icy, wet, pool, smooth(land.rim - 1, land.rim + 3, out), smooth(41, 39, r) * smooth(33, 35, r));
+      const bare = Math.max(path, steep, end, heat, icy, wet, pool, smooth(land.rim - 1, land.rim + 3, out), smooth(41, 39, r) * smooth(33, 35, r));
       const lush = smooth(0.25, 0.55, patch);
       const rest = (1 - steep) * (1 - path) * (1 - icy), paved = path * town, sandy = desert + canyon * 0.45, muddy = Math.max(wet, pool);
       kinds.set([
@@ -405,13 +407,14 @@ const NEAR = 100, FAR = 190; // metres from the opening where a cave is made rea
 
 /** warm(what, camera, scene): gets materials ready, see post.js. */
 export function createLandView(renderer, land, warm = () => {}) {
-  const { biomes, lands } = land;
+  const { biomes, lands } = land; let arena = null, last = 0;
   const frame = createFrame(renderer, {
     sky: land.sky,
     moodAt(x, y, z) {
       const cave = land.within(x, y, z), c = cave?.caves.sample(x, z), under = cave ? smooth(-1, 8, c.inside) : 0, high = cave ? 0 : smooth(14, 34, y - land.height(x, z)), open = (1 - under) * (1 - high), share = lands(x, z), b = biomes(x, z);
       for (const name in share) share[name] *= open;
       if (high) share.sky = high;
+      if (arena && !cave) { const [k, mood] = arena.mood(x, z); if (k) { for (const name in share) share[name] *= 1 - k; share[mood] = k; } }
       if (cave) { const own = cave.caves.shares(x, z)[cave.look]; share[cave.look] = own * under; share.tunnel = (1 - own) * under; }
       return { share, under, snowing: b.snow * open + (cave?.look === 'icecave' ? under * 0.12 : 0), burning: b.volcano * open + (cave?.look === 'magma' ? under * 0.7 : 0), leaves: b.forest * open + (lands(x, z).blossom ?? 0) * open, dust: (b.desert + b.canyon * 0.4) * open };
     },
@@ -419,7 +422,7 @@ export function createLandView(renderer, land, warm = () => {}) {
   const { scene, time } = frame, survey = surveyGround(land), plants = createPlants(land, survey, time), gone = new Set(), things = createProps(land.props, gone), hills = new THREE.Group();
   const smokes = land.pools.filter((p) => p.r > 8).map(createSmoke);
   hills.add(createGround(land, survey), things.group, plants.group, createLava({ pools: land.pools }, time), createWater(land.waters.slice(1).map((w) => ({ ...w, r: w.r + 0.9 })), time, false), ...land.ponds.filter((p) => p.ice).map(createIce), ...smokes.map((s) => s.mesh));
-  still(hills);
+  still(hills); if (land.arena) arena = createArena(hills, land.arena, time);
   scene.add(hills);
   for (const s of land.sites) if (likeOf(s.biome) === 'swamp') hills.add(createMist(land, s, time));
   const mills = land.props.filter((p) => p.kind === 'windmill').map((mill) => {
@@ -450,7 +453,8 @@ export function createLandView(renderer, land, warm = () => {}) {
   }
   return {
     ...frame, survey,
-    update(seconds) { time.value = seconds; for (const s of mills) s.rotation.z = seconds * 0.55; for (const s of smokes) s.update(seconds); },
+    arena,
+    update(seconds) { time.value = seconds; arena?.update(seconds, Math.min(0.1, Math.max(0, seconds - last))); last = seconds; for (const s of mills) s.rotation.z = seconds * 0.55; for (const s of smokes) s.update(seconds); },
     prepare(camera, focus, dt, pixels, hidden = 0) {
       const { x, y, z } = focus, cave = land.within(x, y, z), inside = cave ? cave.caves.sample(x, z).inside : 0;
       dig(focus, dt); frame.prepare(camera, focus, dt, pixels, hidden);
@@ -469,6 +473,6 @@ export function createLandView(renderer, land, warm = () => {}) {
     /** Takes something out of the picture that was picked up, or puts it back. */
     hide(id, off) { if (gone.has(id) === off) return; if (off) gone.add(id); else gone.delete(id); things.changed(id); for (const part of caves.values()) part.changed(id); },
     setGrass(share) { plants.setShare(share); },
-    dispose() { for (const part of caves.values()) part.dispose(); round.dispose(); gloom.dispose(); things.dispose(); frame.dispose(); },
+    dispose() { arena?.dispose(); for (const part of caves.values()) part.dispose(); round.dispose(); gloom.dispose(); things.dispose(); frame.dispose(); },
   };
 }

@@ -52,6 +52,13 @@ const HATS = {
       kit.add(ball(10, 8), ['#d83a52', '#3f8fd8', '#4bb36a'][i % 3], { at: [x * 1.02, 0.16, z * 1.02], scale: 0.13, finish: 'gloss' });
     }
   },
+  halo(kit) { // won from the boss at the end of a world: a thin band, and a sun that rises behind the head
+    kit.add(rod(1.01, 0.98, 0.2, 32), GOLD, { at: [0, 0.1, 0], finish: 'metal' }); for (const y of [0, 0.2]) kit.add(ring(1.01, 0.035), '#fff0b0', { at: [0, y, 0], rot: tilt, finish: 'metal' });
+    kit.add(ball(14, 10), '#ff6a1c', { at: [0, 0.14, -1.03], scale: [0.17, 0.17, 0.08], finish: 'crystal', top: '#ffe27a' });
+    const sun = new Kit().add(ring(1.15, 0.06), '#ffd45c', { finish: 'glow' }).add(ring(1.02, 0.035), '#fff4c8', { finish: 'glow' });
+    for (let i = 0; i < 13; i++) { const a = (i / 12) * Math.PI - 0.0, long = i % 2 ? 0.4 : 0.72; sun.add(cone(0.1, long, 4), '#ffb43c', { at: [Math.cos(a) * (1.2 + long / 2), Math.sin(a) * (1.2 + long / 2), 0], rot: [0, 0, a - Math.PI / 2], scale: [1, 1, 0.45], top: '#fff6c8', finish: 'glow' }); }
+    kit.include(sun, { at: [0, 0.35, 0.95], rot: [0.12, 0, 0] });
+  },
   wizard(kit) {
     const cloth = '#3a3f9a', light = '#7a7ae0';
     kit.add(lathe([[0.9, 0], [1.4, -0.04], [1.85, 0.05]], 32), cloth, { finish: 'cloth', top: light });
@@ -285,6 +292,7 @@ export const ITEMS = [
   { id: 'cowboy', slot: 'hat', icon: '🤠', price: 40, build: hat('cowboy') },
   { id: 'tophat', slot: 'hat', icon: '🎩', price: 60, build: hat('tophat') },
   { id: 'crown', slot: 'hat', icon: '👑', price: 120, build: hat('crown') },
+  { id: 'halo', slot: 'hat', icon: '☀️', price: 2000, build: hat('halo') },
   { id: 'bunny', slot: 'hat', icon: '🐰', price: 30, build: hat('bunny') },
   { id: 'chef', slot: 'hat', icon: '🍳', price: 35, build: hat('chef') },
   { id: 'santa', slot: 'hat', icon: '🎅', price: 45, build: hat('santa') },

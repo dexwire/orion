@@ -1,9 +1,9 @@
 // What the jobs of a hero count, and how nobody ever has to wait to finish one: a land only asks for what it has enough of, and foes that were beaten already come back early for a job that would run short.
 import { denOf, foeById, livesIn, membersOf } from './foes.js';
 
-const MINUTE = 60e3, BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINUTE, boss: 25 * MINUTE };
+const MINUTE = 60e3, BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINUTE, boss: 25 * MINUTE, world: 30 * MINUTE };
 /** How long a foe stays away once it is beaten. id: which one, as in its pack. */
-export const backOf = (kind, id) => { const k = foeById(kind); return k.boss ? BACK.boss : k.big ? BACK.big : denOf(id) ? BACK.cave : BACK.foe; };
+export const backOf = (kind, id) => { const k = foeById(kind); return k.world ? BACK.world : k.boss ? BACK.boss : k.big ? BACK.big : denOf(id) ? BACK.cave : BACK.foe; };
 /** How long ago a foe has to have fallen before a job can call it back, and how far from everybody it then stands up: in the same place, and with rock between. */
 export const EARLY = 20e3, ALOOF = 30, APART = 12;
 /** How many a hunt asks for: of one kind, of anything that lives in a land, and of anything in a dungeon, where there can be fewer. */

@@ -16,6 +16,7 @@ import { EARLY, worthOf, backOf, counts, needOf } from '../rules/hunts.js';
 import { healthOf, learnsFrom, paceOf, teaches, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
+import { COUNTED, PRIZE, WON, resized } from '../rules/worldboss.js';
 import { LANDS, OPENED, QUESTS, joined, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
@@ -72,6 +73,7 @@ const tell = (ctx, zone, from, data) => {
 const sweep = (ctx, zone) => { for (const c of ctx.db.casts.where('zone', zone)) if (ctx.now - c.at > KEEP) ctx.db.casts.del(c.id); };
 const markOf = (ctx, world, name) => ctx.db.marks.get(`${world}/${name}`)?.value ?? 0;
 const here = (ctx, zone) => ctx.db.actors.where('zone', zone).filter((a) => ctx.now - a.at < STALE);
+const nearBy = (list, at, r) => list.filter((o) => { const s = spotOf(o); return Math.hypot(s.x - at.x, s.z - at.z) < r; }).length;
 const spotOf = (row) => { try { const s = JSON.parse(row.state); return { x: s[0], z: s[2] }; } catch { return { x: 0, z: 0 }; } };
 
 function goHome(ctx, account) {
@@ -108,20 +110,22 @@ function reward(ctx, account, gain) {
   if (gain.xp) { const part = (hero.part ?? 0.5) + gain.xp * paceOf(hero) * (gain.foe || gain.part ? 1 + (s.study ?? 0) : 1); gain.xp = Math.floor(part + 1e-6); hero.part = Math.max(0, Math.round((part - gain.xp) * 100) / 100); } // what is less than one is kept for the next
   hero.xp += gain.xp ?? 0; hero.earned += gain.xp ?? 0; hero.gold += gold;
   for (const id of gain.finds ?? []) give(hero, id);
+  if (gain.prize && hero.wear.includes(gain.prize)) gain.prize = undefined; else if (gain.prize) hero.wear.push(gain.prize);
   if (gain.foe) {
     hero.kills++; (hero.slain ??= {})[gain.foe] = (hero.slain[gain.foe] ?? 0) + 1; hero.best = Math.max(hero.best, gain.level);
     for (const j of jobsOf(hero)) if (!j.deed && j.have < j.need && j.world === actor.world && counts(j, gain)) j.have++;
   }
   save(ctx, row, hero);
-  sweep(ctx, `@${account}`); tell(ctx, `@${account}`, account, { k: 'gain', to: account, xp: gain.xp, gold, finds: gain.finds, at: gain.at, got: gain.got });
+  sweep(ctx, `@${account}`); tell(ctx, `@${account}`, account, { k: 'gain', to: account, xp: gain.xp, gold, finds: gain.finds, at: gain.at, got: gain.got, prize: gain.prize });
 }
 
 /** A foe has fallen, and this player had a hand in it. share: { id, kind, level, at, first }. first: the last blow was theirs. */
 function slain(ctx, account, { id, kind, level, at, first }) {
   const a = ctx.db.actors.get(account), foe = foeById(kind), den = denOf(id), own = a && ctx.db.heroes.get(a.hero); if (!own || !foe) return;
   if (first && foe.boss && den) { const name = `cleared:${den}`; ctx.db.marks.put({ id: `${a.world}/${name}`, world: a.world, name, value: markOf(ctx, a.world, name) + 1 }); }
+  if (first && foe.world) ctx.db.marks.put({ id: `${a.world}/${WON}`, world: a.world, name: WON, value: markOf(ctx, a.world, WON) + 1 });
   const mind = readHero(own.data), worth = id.includes('+') ? 0 : xpOf(kind, level), lucky = ctx.random() < (foe.boss ? 1 : foe.big ? 0.8 : 0.1) * (1 + (derive(mind).loot ?? 0)); // those who were called to help teach nothing
-  reward(ctx, account, { xp: worth * learnsFrom(levelOf(mind), level, TOP), gold: Math.round((2 + level * 1.6) * (0.6 + ctx.random() * 0.8) * (foe.boss ? 12 : foe.big ? 5 : 1)), finds: lucky ? [...(foe.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: kind, den, boss: foe.boss, level, at });
+  reward(ctx, account, { xp: worth * learnsFrom(levelOf(mind), level, TOP), gold: Math.round((2 + level * 1.6) * (0.6 + ctx.random() * 0.8) * (foe.world ? 40 : foe.boss ? 12 : foe.big ? 5 : 1)), finds: foe.world ? ['feather', 'great', 'great', ...Array.from({ length: 4 }, () => findOf(ctx.random()))] : lucky ? [...(foe.boss ? [ctx.random() < 0.35 ? 'feather' : 'great', findOf(ctx.random())] : []), findOf(ctx.random())] : undefined, foe: kind, den, boss: foe.boss, level, at, ...(foe.world && { prize: PRIZE }) });
 }
 
 /** The jobs that can be done without a fight, and whether what they name can exist. */
@@ -220,7 +224,7 @@ const ACTS = {
   claim(ctx, { list }) {
     const a = ctx.db.actors.get(me(ctx));
     if (!a || !Array.isArray(list)) return;
-    const around = here(ctx, a.zone), own = spotOf(a), much = around.filter((o) => { const s = spotOf(o); return Math.hypot(s.x - own.x, s.z - own.z) < REACH; }).length; // those far away fight foes of their own
+    const around = here(ctx, a.zone), own = spotOf(a), much = nearBy(around, own, REACH); // those far away fight foes of their own
     for (const w of list.slice(0, 40)) {
       const kind = foeById(w?.kind), id = `${a.zone}/${text(w?.id, 24)}`, was = ctx.db.foes.get(id);
       if (!kind) continue;
@@ -247,8 +251,9 @@ const ACTS = {
     if (!a || !Array.isArray(list)) return;
     const fx = [];
     for (const [id, damage, more, x, z] of list.slice(0, 60)) {
-      const f = ctx.db.foes.get(`${a.zone}/${id}`);
+      let f = ctx.db.foes.get(`${a.zone}/${id}`);
       if (!f || f.dead) continue;
+      if (foeById(f.kind).world) { const [now, most] = resized(f.hp, f.most, healthOf(f.kind, f.level, Math.max(1, nearBy(here(ctx, a.zone), spotOf(f), COUNTED)), text(id, 24))); f = { ...f, hp: now, most }; } // it goes by how many stand around it at any time
       const hp = Math.max(0, f.hp - num(damage, 0, 4000)), hitters = f.hitters.split(',').includes(a.id) ? f.hitters : [...f.hitters.split(',').filter(Boolean), a.id].join(',');
       if (more || damage > 0) fx.push([id, more ?? 0, Math.round(num(x, -999, 999) * 10) / 10, Math.round(num(z, -999, 999) * 10) / 10]);
       if (hp > 0) { ctx.db.foes.put({ ...f, hp, hitters }); continue; }
@@ -328,7 +333,7 @@ const ACTS = {
   wear(ctx, { id }) {
     if (!OPEN.shops) no('The shops are closed.');
     const { row, hero } = mine(ctx), good = LOOKS.get(id), price = good && priceOf(good, hero, market(ctx, row));
-    if (!good) no('Nobody sells that.');
+    if (!good || (good.prize && !ownsLook(hero, id))) no('Nobody sells that.');
     if (ownsLook(hero, id)) no('You have that already.');
     if (hero.gold < price) no('You need more gold.');
     hero.gold -= price; hero.wear.push(id); hero.look = fitting(hero, putOn(hero, id)); dress(hero); save(ctx, row, hero); face(ctx, hero);

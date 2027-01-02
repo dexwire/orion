@@ -14,7 +14,7 @@ const WHO = {
   dodge: 'slinger wolfkin ratling strawman antlered snowhunter hareblade leafblade stalker nightfang',
 };
 const TAKES = Object.fromEntries(Object.entries(WHO).flatMap(([d, l]) => l.split(' ').map((id) => [id, d])));
-for (const id of FOE_IDS) if (foeById(id).big || foeById(id).boss) TAKES[id] = 'ward';
+for (const id of FOE_IDS) if ((foeById(id).big || foeById(id).boss) && !foeById(id).world) TAKES[id] = 'ward'; // the one at the end of a world needs none: it opens itself up, see worldboss.js
 /** What a foe of this kind does to defend itself at a level, or null. Some just hit. */
 export const defenceOf = (kind, level) => { const d = TAKES[kind]; return d && level >= DEFENCES[d].from ? d : null; };
 /** Seconds until it can do that again. Those of higher levels are quicker about it. */

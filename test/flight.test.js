@@ -33,3 +33,8 @@ test('sneaking, gliding, flying and diving are switched from their buttons', () 
   go(null, 30); go('s2', 10); me.act = 'cast'; me.held = { m: {}, t: -99, power: 0, slot: 9 }; const wind = me.wind; for (let i = 0; i < 20 && me.flying; i++) { me.act = 'cast'; me.update(1 / 30, { ...input, held: () => true }, 0); } assert.ok(me.wind < wind - 5, 'also while busy'); me.cancel(); go('s2', 90);
   go('s2', 40); go('s3', 3); assert.equal(on()[3], '1'); go(null, 60); assert.ok(me.grounded && me.wait(ids[3]) > 0);
 });
+
+test('what is in the bag can be drunk once the belt is empty, also by someone who has rested their wings', () => {
+  const spent = [], zone = { floor: () => 0 }, world = { zone, effects: quiet, sound() {}, deed() {}, deny() {}, say() {}, text() {}, spend: async (id) => { spent.push(id); } }, me = new Me(world), hero = newHero('Ann', { kind: 'human' }); hero.items = { heal: 2 }; me.become(hero);
+  me.potions = 0; me.winded = false; me.hp = 5; assert.ok(me.useItem('heal')); assert.deepEqual(spent, ['heal']); assert.ok(me.hp > 5); assert.equal(me.count('heal'), 1);
+});

@@ -153,7 +153,7 @@ export class Me {
     if (m.move === 'dive') { if (this.grounded || this.y - w.zone.floor(this.x, this.z, this.y) < 1.5) return no('This works from up in the air.'); this.startDive(m); return; }
     if (this.on(m.id)) return this.fold();
     if (this.buffs.some((b) => b.mount)) return no('Get off first.');
-    if (m.move === 'glide') { if (this.grounded) return no('Jump first, and then glide.'); this.gliding = true; this.flying = false; } else { if (this.wind < 8 || this.spent) return no('Your wings are tired. They rest on the ground.'); if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 1; } this.gliding = this.flying = true; }
+    if (m.move === 'glide') { if (this.grounded) return no('Jump first, and then glide.'); this.gliding = true; this.flying = false; } else { if (this.wind < 8 || this.winded) return no('Your wings are tired. They rest on the ground.'); if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 1; } this.gliding = this.flying = true; }
     this.sneak = false; w.sound('wings', this);
   }
   /** An ability goes on its way, or starts to charge. */
@@ -226,13 +226,13 @@ export class Me {
     // Wings. Staying up takes breath, whatever else one does up there. Without any left, one falls.
     if (this.flying) {
       const climbs = input.held('jump') && !this.busy() && this.dash <= 0; this.wind -= ((climbs ? TUNE.windClimb : TUNE.windUse) / (1 + this.stat('lungs'))) * dt;
-      if (this.wind <= 0) { this.wind = 0; this.spent = true; this.fold(); this.world.say('Out of breath.'); }
+      if (this.wind <= 0) { this.wind = 0; this.winded = true; this.fold(); this.world.say('Out of breath.'); }
     }
     if (!this.grounded && !this.busy() && this.dash <= 0) {
       this.held2 = input.held('jump') ? (this.held2 ?? 0) + dt : 0;
       if (this.flying) this.vy = damp(this.vy, this.held2 > 0 ? TUNE.climb : 0, 4, dt); else if (this.gliding) { this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt); }
     }
-    if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); if (this.wind > 30) this.spent = false; this.airJumps = 0; }
+    if (this.grounded) { this.wind = Math.min(TUNE.wind, this.wind + 45 * dt); if (this.wind > 30) this.winded = false; this.airJumps = 0; }
     const wet = zone.wet(this.x, this.y, this.z), pace = (1 + this.stat('speed') + (this.fast > 0 ? 0.3 : 0)) * (wet > 0.25 && !this.has('wade') ? 0.72 : 1) * (this.sneak && this.grounded ? 0.5 + this.stat('speed') * 0.3 : 1) * slow, high = zone.under(this) ? 12 : TUNE.ceiling;
     const top = this.gliding ? (this.flying ? TUNE.flySpeed * (this.has('swift') ? 1.3 : 1) : TUNE.glideSpeed) : this.grounded ? TUNE.run : TUNE.airSpeed, goal = (this.gliding && !this.flying ? Math.max(0.55, mag) : mag) * top * pace;
     const gx = this.gliding && !this.flying ? -Math.sin(this.yaw) * goal : (mag > 0 ? dir.x / Math.max(mag, 0.001) : 0) * goal, gz = this.gliding && !this.flying ? -Math.cos(this.yaw) * goal : (mag > 0 ? dir.z / Math.max(mag, 0.001) : 0) * goal, grip = this.grounded ? 14 : 5;
