@@ -120,7 +120,7 @@ export const loadoutOf = cached((kind, level, way) => {
 
 // How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay as they are for a beginner, or get a little harder.
 //   at these levels, how many times what it takes at level 1, and how many times harder it hits
-const GROWS = [[1, 1, 1], [2, 1.6, 1.3], [3, 2.2, 1.6], [5, 3.2, 1.9], [7, 4.6, 2.2], [10, 7.0, 2.7], [14, 9.2, 3.1], [20, 9.8, 3.0]];
+const GROWS = [[1, 0.9, 0.8], [2, 1.5, 1.4], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.2, 3.3], [10, 8, 4], [14, 11, 5], [20, 13, 5.6]];
 const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
 /** How much more a foe can take for every further hero near it. From level 4 on it takes nearly as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.1 * clamp(level - 1, 0, 3);
@@ -128,7 +128,7 @@ const shared = (level) => 0.55 + 0.1 * clamp(level - 1, 0, 3);
 export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (1 + shared(level) * (players - 1)));
 export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) * (1 + 0.07 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
 /** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
-export const hasteOf = (level, players = 1) => clamp((level - 2) * 0.06, 0, 0.6) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
+export const hasteOf = (level, players = 1) => clamp((level - 1) * 0.1, 0, 0.9) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
 /** How many players a foe was made for, from how much it can take. */
 export const playersFor = (kind, level, most, id) => clamp(Math.round(1 + (most / healthOf(kind, level, 1, id) - 1) / shared(level)), 1, 5);
 
