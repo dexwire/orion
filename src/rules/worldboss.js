@@ -24,6 +24,13 @@ export const NIGHT = 'night', AGAIN = 34, SPENT = 4.6, OPEN = 1.5;
 export const NEAR = 10, FAR = 17, LEAST = 0.6;
 export const carried = (d) => (d <= NEAR ? 1 : d >= FAR ? LEAST : 1 - (1 - LEAST) * ((d - NEAR) / (FAR - NEAR)));
 
+/** Its stone hardens when it loses health too fast, so that no kind of hero melts it away before it has shown what it can do. STEADY: the share of its health a second that one hero takes off without that. lost: how much it loses now. heroes: how many there are, friends do not count against each other. */
+export const STEADY = 1 / 200;
+export const hardened = (lost, heroes = 1) => 1 / Math.max(1, lost / ((STEADY * heroes) / crowdOf(heroes)));
+/** Its light burns everyone: half of every blow goes by how much health the hero has who gets hit, so that it is as dangerous for the strong as for the frail. */
+export const USUAL = 230;
+export const scorch = (most) => 0.5 + (0.5 * most) / USUAL;
+
 const TAU = Math.PI * 2;
 /**
  * Whether a spot is in the light of one of its great attacks. shape:

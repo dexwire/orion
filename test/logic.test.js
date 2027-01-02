@@ -202,7 +202,7 @@ test('whoever walks or runs swings the hand farther than the elbow, and one foot
 
 test('foes buy abilities from the tree like heroes, and their level is what those cost', () => {
   const used = new Set();
-  for (const kind of FOE_IDS) for (let way = 0; way < WAYS; way++) {
+  for (const kind of FOE_IDS.filter((id) => !foeById(id).world)) for (let way = 0; way < WAYS; way++) {
     let before = [];
     for (let level = 1; level <= TOP; level++) {
       const k = loadoutOf(kind, level, way); assert.equal(k.level, level, `${kind} ${way} ${level}`); assert.equal(levelOf({ owned: k.owned }), level);

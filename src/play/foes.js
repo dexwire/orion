@@ -10,7 +10,7 @@ import { DEFENCES, GUARDED, WARDED, breaksGuard, coolOf, defenceOf, wardOf } fro
 import { BLIND, FORGETS, OPENED, WEARS, exposed, tapered, usedTo } from '../rules/might.js';
 import { hasteOf, hurtsOf, loadoutOf, playersFor, wayOf } from '../rules/loadout.js';
 import { biteOf, hitOf } from '../rules/hits.js';
-import { AGAIN, HURRY, NIGHT, OPEN, SPENT, beatsOf, burnt, carried, partOf, poolsOf } from '../rules/worldboss.js';
+import { AGAIN, HURRY, NIGHT, OPEN, SPENT, beatsOf, burnt, carried, hardened, partOf, poolsOf, scorch } from '../rules/worldboss.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
 import { createOmen } from './omen.js';
 
@@ -19,6 +19,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SEEN = 62, WAKE = 46, SIGHT = 13, HEARS = [1.2, 6, 7], LEASH = 34, STEER = 0.12;
 const SPOTS = ['pool', 'cone', 'line'];
 const IMMUNE = ['fear', 'charm', 'sleep', 'silence', 'lift', 'blind']; // what the boss at the end of a world shrugs off
+const PACE = 8; // seconds over which it is counted how fast that boss loses health
 const LEAVES = ['leap', 'charge']; // moves that take a foe somewhere else, blinks too: none of them works while something holds it
 const DUST = { snow: 'ice', icecave: 'ice', volcano: 'fire', magma: 'fire', crypt: 'shadow', gloom: 'shadow', crystal: 'shadow', shard: 'shadow', swamp: 'poison', fungal: 'poison', shrooms: 'poison' }; // what is left of a foe, by where it lived
 
@@ -59,7 +60,7 @@ export function createFoes(w) {
     const state = parse(r.state), m = members.get(id) ?? { x: state?.[0] ?? 0, z: state?.[2] ?? 0, biome: zone.biomeAt?.(state?.[0] ?? 0, state?.[2] ?? 0) ?? 'forest', seed: 7 };
     if (f && (f.gone || f.type !== r.kind)) { retire(f); f = null; }
     if (!f) { f = new Foe(id, r.kind, r.level, m, zone.clan); f.pack = m.pack; if (state) { f.x = state[0]; f.z = state[2]; } f.y = zone.floor(f.x, f.z, (state?.[1] ?? m.pack?.y ?? zone.height(f.x, f.z)) + 1); f.den = zone.within(f.x, f.y + 0.6, f.z); foes.set(id, f); f.hp = r.hp; making.push(f); }
-    f.most = r.most; if (f.level !== r.level) f.grows(r.level); f.crowd = playersFor(f.type, f.level, f.most, f.way); f.haste = f.kindOf.world ? HURRY[partOf(r.hp / r.most) - 1] : hasteOf(f.level, f.crowd); f.mine = r.keeper === w.id();
+    if (f.most !== r.most && f.most) f.hp *= r.most / f.most; f.most = r.most; if (f.level !== r.level) f.grows(r.level); f.crowd = playersFor(f.type, f.level, f.most, f.way); f.haste = f.kindOf.world ? HURRY[partOf(r.hp / r.most) - 1] : hasteOf(f.level, f.crowd); f.mine = r.keeper === w.id();
     f.hp = f.owed > 0 ? Math.min(r.hp, f.hp) : r.hp;
     if (!f.mine && state) f.to = { x: state[0], y: state[1], z: state[2], yaw: state[3], speed: state[4] }; f.eyes = state?.[5] ?? null; // whom it is after, or * for a helper
   }
@@ -111,7 +112,7 @@ export function createFoes(w) {
   /** How much of a blow gets through to the boss at the end of a world: nothing from outside its arena, little from afar, and more while it is spent. */
   function through(f, from, damage) {
     if (!arena.holds(w.me, 2.5)) { if (damage > 0) word(f, 'Step inside', '#9aa8b8'); return 0; }
-    const k = carried(Math.hypot(from.x - f.x, from.z - f.z, (from.y ?? f.y) - f.y)); if (k < 0.9 && damage > 0) word(f, 'Too far away', '#9aa8b8'); return k * (f.spent > 0 ? OPEN : 1);
+    const k = carried(Math.hypot(from.x - f.x, from.z - f.z, (from.y ?? f.y) - f.y)); if (k < 0.9 && damage > 0) word(f, 'Too far away', '#9aa8b8'); return k * (f.spent > 0 ? OPEN : hardened(f.losing ?? 0, f.crowd));
   }
   /** Jumps aside from one blow or shot, if it sees it coming and nothing holds it. Whoever strikes decides, and everyone sees it. */
   function dodges(f, from) {
@@ -138,7 +139,7 @@ export function createFoes(w) {
     for (let [k, v] of Object.entries(fx)) {
       if (f.kindOf.world && IMMUNE.includes(k)) continue;
       if (WEARS.includes(k) && v > 0) { const all = v; v *= usedTo(f.inured ?? 0); f.inured = (f.inured ?? 0) + all; }
-      if (k === 'push') { if (fixed) continue; f.vx += (f.pushX / l) * v * 2.6 * firm; f.vz += (f.pushZ / l) * v * 2.6 * firm; } else if (k === 'pull') { f.vx -= (f.pushX / l) * v * 2.2 * firm; f.vz -= (f.pushZ / l) * v * 2.2 * firm; } else if (k === 'lift') { if (firm === 1) { f.vy = 8; f.grounded = false; } f.fx.stun = Math.max(f.fx.stun ?? 0, v * firm); } else if (k === 'taunt') { f.taunt = { who, left: v }; } else if (k === 'burn' || k === 'venom' || k === 'bleed') { f.fx.burn = Math.max(f.fx.burn ?? 0, v); f.burner = who; f.burnEl = k === 'burn' ? 'fire' : k === 'venom' ? 'poison' : 'blood'; } else f.fx[k] = Math.max(f.fx[k] ?? 0, v * (k === 'weak' || k === 'soft' ? 1 : firm));
+      if (k === 'push') { if (fixed) continue; f.vx += (f.pushX / l) * v * 2.6 * firm; f.vz += (f.pushZ / l) * v * 2.6 * firm; } else if (k === 'pull') { f.vx -= (f.pushX / l) * v * 2.2 * firm; f.vz -= (f.pushZ / l) * v * 2.2 * firm; } else if (k === 'lift') { if (firm === 1) { f.vy = 8; f.grounded = false; } f.fx.stun = Math.max(f.fx.stun ?? 0, v * firm); } else if (k === 'taunt') { f.taunt = { who, left: v }; } else if (k === 'burn' || k === 'venom' || k === 'bleed') { f.fx.burn = Math.max(f.fx.burn ?? 0, v); f.burner = who; f.burnEl = k === 'burn' ? 'fire' : k === 'venom' ? 'poison' : 'blood'; } else f.fx[k] = Math.max(f.fx[k] ?? 0, v * (k === 'weak' || k === 'soft' ? (f.kindOf.world ? 0.4 : 1) : firm));
       if (k === 'charm') { f.target = null; f.look = 0; }
     }
     if ((f.fx.stun > 0 || f.fx.sleep > 0 || fx.charm || f.fx.fear > 0 || f.fx.silence > 0) && f.attack && !f.attack.done && !f.kindOf.boss) f.halt();
@@ -148,7 +149,8 @@ export function createFoes(w) {
   function shake(list, who) { if (who === w.id()) return; for (const [id, fx, x, z] of list) { const f = foes.get(id); if (f && f.hp > 0) { if (f.warded()) { if (fx?.weak || fx?.silence) f.shell = 0; else f.shell--; } if (breaksGuard(fx)) f.guardT = 0; struck(f, fx || null, { x, z }, who, true); effects.hit({ x: f.x, y: f.y + f.tall * 0.6, z: f.z }, 'force'); f.shown = 4; } } }
 
   // ---------------------------------------------------------------- Thinking
-  function targetsFor(f) { if (f.kindOf.world) return [w.me, ...w.others()].filter((o) => o.hp > 0 && arena.holds(o, 1.5) && !(o === w.me && o.hidden())).concat(pets.list.filter((p) => p.hp > 0 && arena.holds(p) && (!p.still || p.bait))); if (f.fx.charm > 0) return near(f.x, f.z, 16, f).filter((o) => o !== f); const all = []; if (w.me.hp > 0 && !w.me.hidden()) all.push(w.me); for (const o of w.others()) if (o.hp > 0) all.push(o); for (const p of pets.list) if (p.hp > 0 && (!p.still || p.bait)) all.push(p); return all; }
+  /** Whom it could go after. Nobody else follows a hero onto the floor where the world ends. */
+  function targetsFor(f) { if (f.kindOf.world) return [w.me, ...w.others()].filter((o) => o.hp > 0 && arena.holds(o, 1.5) && !(o === w.me && o.hidden())).concat(pets.list.filter((p) => p.hp > 0 && arena.holds(p) && (!p.still || p.bait))); if (f.fx.charm > 0) return near(f.x, f.z, 16, f).filter((o) => o !== f); const all = [], safe = (o) => !!arena?.holds(o, 2); if (w.me.hp > 0 && !w.me.hidden() && !safe(w.me)) all.push(w.me); for (const o of w.others()) if (o.hp > 0 && !safe(o)) all.push(o); for (const p of pets.list) if (p.hp > 0 && (!p.still || p.bait)) all.push(p); return all; }
   function think(f, dt) {
     const weak = f.level <= Math.max(1, w.me.hero.best - 3) && !f.kindOf.boss, all = targetsFor(f), from = Math.hypot(f.x - f.home.x, f.z - f.home.z), leash = f.pack?.reach ? f.pack.reach + 5 : LEASH, bold = w.me.hero.bounty ? 1 : 1;
     f.look = (f.look ?? 0) - dt; if (f.taunt && (f.taunt.left -= dt) <= 0) f.taunt = null;
@@ -203,7 +205,7 @@ export function createFoes(w) {
     if (more.n && move === 'pool') d.spots = Array.from({ length: more.n - 1 }, () => { const a = Math.random() * TAU, o = 3 + Math.random() * 6; return [round(t.x + Math.cos(a) * o), round(t.z + Math.sin(a) * o)]; });
     if (move === 'cone' || move === 'line') { const out = (o) => [round(f.x - Math.sin(yaw) * (f.r + o)), round(f.z - Math.cos(yaw) * (f.r + o))], at = move === 'cone' ? [0.14, 0.42, 0.76].map((k) => out(reach * k)) : Array.from({ length: Math.round(reach / 2) }, (_, n) => out(1 + n * 2)); d.to = at[0]; d.spots = at.slice(1); }
     if (move === 'leap') { const l = Math.hypot(to[0] - f.x, to[1] - f.z), k = Math.min(1, reach / l); d.to = [round(f.x + (to[0] - f.x) * k), round(f.z + (to[1] - f.z) * k)]; }
-    if (move === NIGHT) d.spots = poolsOf(arena, f, arena.r, Math.random); if (f.kindOf.world && move === 'leap') { const l = Math.hypot(d.to[0] - arena.x, d.to[1] - arena.z), k = Math.min(1, (arena.r - 3) / (l || 1)); d.to = [round(arena.x + (d.to[0] - arena.x) * k), round(arena.z + (d.to[1] - arena.z) * k)]; }
+    if (move === NIGHT) d.spots = poolsOf(arena, f, arena.r, Math.random); if (f.kindOf.world && move === 'leap') { const l = Math.hypot(d.to[0] - arena.x, d.to[1] - arena.z), k = Math.min(1, (arena.r - 4) / (l || 1)); d.to = [round(arena.x + (d.to[0] - arena.x) * k), round(arena.z + (d.to[1] - arena.z) * k)]; }
     wind(d); w.cast(d);
   }
   /** What a foe lets out. Stone and the very big growl, everyone else grunts. Never a whole pack at once, and never the same one over and over. */
@@ -225,7 +227,7 @@ export function createFoes(w) {
     a.beats = beatsOf(f.moves[d.i], d); if (a.beats && omen) { a.beat = 0; omen.show(a.beats[0].shape); a.marks.push({ fill() {}, end: omen.hide }); w.sound(move === NIGHT ? 'dark' : 'charge', f, { pitch: move === NIGHT ? 0.5 : 0.7, gain: 1.4 }); if (move === NIGHT) { w.sound('roar', f, { pitch: 0.6, gain: 1.4 }); w.nightfall?.(); } }
     cry(f, 0.55);
   }
-  const harm = (f, a, o) => !(f.fx.charm > 0) && w.me.hurt(a.dmg * (f.fx.soft > 0 ? 0.5 : 1) * (0.9 + Math.random() * 0.2), o.at ?? f, { el: a.more.el, foe: f, ...o, ...(a.more.fx && { fx: a.more.fx, ...(a.more.fx.push && { shove: a.more.fx.push }) }) }) && (a.more.drain && f.mine && mend(f, 0.05), true);
+  const harm = (f, a, o) => !(f.fx.charm > 0) && w.me.hurt(a.dmg * (f.kindOf.world ? scorch(w.me.stat('hp')) : 1) * (f.fx.soft > 0 ? 0.5 : 1) * (0.9 + Math.random() * 0.2), o.at ?? f, { el: a.more.el, foe: f, ...o, ...(a.more.fx && { fx: a.more.fx, ...(a.more.fx.push && { shove: a.more.fx.push }) }) }) && (a.more.drain && f.mine && mend(f, 0.05), true);
   /** It gets some of its health back. */
   function mend(f, share) { const more = Math.min(f.most - f.hp, Math.round(f.most * share)); if (more <= 0) return; f.hp += more; f.healed = (f.healed ?? 0) + more; w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, `+${more}`, '#7ae07a'); }
   function bitePets(f, a, x, z, r) { if (f.mine) for (const p of pets.list) if (Math.hypot(p.x - x, p.z - z) < r + 0.4) { p.hp -= a.dmg; p.hearts -= 0.5; } }
@@ -265,8 +267,10 @@ export function createFoes(w) {
   }
   /** What the boss at the end of a world goes through: it changes twice on the way down, and is spent for a moment after every night. */
   function changing(f, dt) {
-    if (f.mine) { if ([w.me, ...w.others()].some((o) => o.hp > 0 && arena.holds(o, 2))) f.left = 0; else if ((f.left = (f.left ?? 0) + dt) > 1.8 && f.hp < f.most) { f.full = true; f.hp = f.most; f.spent = 0; f.angry = null; f.halt(); } } // as soon as nobody is left in there, the fight is over
-    const part = partOf(f.hp / f.most); if (f.part === undefined || part < f.part) { f.part = part; f.night = w.time() + AGAIN; f.due = false; }
+    if (f.mine) { const dx = f.x - arena.x, dz = f.z - arena.z, k = (arena.r - 4) / (Math.hypot(dx, dz) || 1); if (k < 1) { f.x = arena.x + dx * k; f.z = arena.z + dz * k; } } // it stays away from the edge, so that nobody has to step outside to reach it
+    if (f.mine) { if ([w.me, ...w.others()].some((o) => o.hp > 0 && arena.holds(o, 4))) f.left = 0; else if ((f.left = (f.left ?? 0) + dt) > 4 && f.hp < f.most) { f.full = true; f.hp = f.most; f.spent = 0; f.angry = null; f.halt(); } } // as soon as nobody is left in there, the fight is over
+    const share = f.hp / f.most, over = Math.max(0, (f.share ?? share) - share); f.share = share; f.losing = (f.losing ?? 0) * Math.exp(-dt / PACE) + over / PACE; // how fast it loses health, over the last few seconds
+    const part = partOf(share); if (f.part === undefined || part < f.part) { f.part = part; f.night = w.time() + AGAIN; f.due = false; }
     if (part > f.part) { f.part = part; f.due = true; f.haste = HURRY[part - 1]; effects.wide(f, 12, 'light'); effects.lift(f, 'light'); w.sound('roar', f, { pitch: 0.5, gain: 1.6 }); w.shake(1); w.changed?.(f, part); }
     if (f.spent > 0) { f.spent -= dt; f.stun = Math.max(f.stun, 0.1); f.shown = 3; if (Math.random() < dt * 20) effects.trail({ x: f.x + (Math.random() - 0.5) * f.r * 2, y: f.y + Math.random() * f.tall, z: f.z + (Math.random() - 0.5) * f.r * 2 }, 'light', 2); }
   }
