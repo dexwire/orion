@@ -717,3 +717,4 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 /* Quit is the last line of the menu: all nine have to fit */
 @media (max-height: 34rem) { .hub h2 { font-size: clamp(1.5rem, 8vh, 2.4rem); } .hub .menu-list { gap: 0; } .hub .menu-list button { min-height: clamp(1.7rem, calc((100vh - 6.5rem) / 9), 2.35rem); padding-block: 0; line-height: 1; } .hub .menu-list svg { height: 1.5rem; } }
 @media (orientation: portrait) and (min-height: 34.01rem) { .panel.game[data-page='pause'] { padding-bottom: 4rem; } .hub .menu-list button { min-height: clamp(2.4rem, 6vh, 3.7rem); } }
+@media (max-height: 34rem) { .leave { position: absolute; right: 1.5rem; top: 5rem; gap: 0.6rem; } .leave button { min-height: 2rem; padding-block: 0.2rem; } .leave ~ *, .says { padding-right: 16rem; } }

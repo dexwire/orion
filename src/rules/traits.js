@@ -228,8 +228,8 @@ Pounce | Pull yourself onto a creature and land on it with everything you have. 
 Trip Threads | Leave three threads on the ground that wrap up whoever touches them. | 2/rest, save:Dex
 Round Up | Throw a net of lines over a crowd and draw it into one heap. | 2/rest, save:Str, dmg:2d6 silk
 Swing Them Round | Catch a creature on a line, swing it once and let go. | 2/rest, save:Str, dmg:4d6 silk
-Wall Crawler | Walk up walls as a spider does, and fall on your feet. |
-Long Silk | Your silk is longer and there is always more of it. |
+Wall Crawler | Walk up walls as a spider does, fall on your feet, and throw your silk farther. |
+Web Trampoline | Spin a web right under your feet and be thrown high into the air. Anyone can bounce on it while it lasts. | 3/rest
 Stuck Fast | Whatever is caught is easy to hit, and stays caught for longer. |
 Spider Bite | A bite that numbs and goes on hurting. | 3/rest, save:Con, dmg:2d8 poison
 The Great Web | Once a day, a web drops over everything near you. Nothing in it goes anywhere. | 1/day, save:Dex, dmg:8d6 silk
