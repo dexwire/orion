@@ -3,9 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
-import { LANDS, QUESTS, split, wayOn } from '../src/rules/sections.js';
+import { INNER, LANDS, QUESTS, landLevel, split, toughOf, wayOn } from '../src/rules/sections.js';
 import { FINDS, NEED } from '../src/rules/finds.js';
 import { foeById, membersOf } from '../src/rules/foes.js';
+import { HEAD, levelFor, levelOf } from '../src/rules/hero.js';
+import { learnsFrom, paceAt, teaches, xpOf } from '../src/rules/loadout.js';
+import { PATHS } from '../src/rules/traits.js';
 import { createLand } from '../src/world/land.js';
 import { TOWN } from '../src/world/sections.js';
 
@@ -57,4 +60,22 @@ test('whoever plays alone starts anew once, and what they do after that is kept'
   const { createLocal } = await import('../src/net/local.js'), kept = new Map([['orion.alone', JSON.stringify({ heroes: [{ id: 'h1', account: 'p1', name: 'Old', data: '{}', made: 1 }] })], ['orion.settings', '{}']]), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   const first = createLocal(store); assert.equal(first.db.heroes.rows.size, 0); assert.ok(!kept.has('orion.alone') && kept.has('orion.settings')); await first.act('signup', { name: 'Traveller' }); await first.act('newHero', { name: 'New', look: { kind: 'fox' } }); first.close();
   const next = createLocal(store); assert.equal([...next.db.heroes.rows.values()][0].name, 'New'); next.close();
+});
+
+test('a land gets its level when somebody first comes there, and keeps it', () => {
+  const t = together('Ann', 'Bob'), [go] = t.go, level = (i) => t.db.marks.get(`${t.world}/level:${i}`)?.value, grow = (i, xp) => { const row = t.db.heroes.get(t.db.actors.get([...t.db.actors.rows.keys()][i]).hero), h = JSON.parse(row.data), path = [...PATHS.values()].slice(0, xp).flatMap((p) => p.abilities.map((a) => a.id)); t.db.heroes.put({ ...row, data: JSON.stringify({ ...h, owned: path }) }); return levelOf(t.hero(i)); };
+  go('settle', { land: 0 }); assert.equal(level(0), 1); assert.throws(() => go('settle', { land: 1 }), /closed/); assert.throws(() => go('settle', { land: 0.5 }), /closed/);
+  const ann = grow(0, 3); assert.ok(ann > 4); go('settle', { land: 0 }); assert.equal(level(0), 1, 'it stays'); t.db.marks.put({ id: `${t.world}/lands`, world: t.world, name: 'lands', value: 3 });
+  t.go[1]('settle', { land: 2 }); assert.equal(level(2), Math.round((ann + 1) / 2), 'between the two of them'); grow(0, 0); go('settle', { land: 3 }); assert.equal(level(3), level(2), 'never below the one before'); grow(0, 9); go('settle', { land: 1 }); assert.equal(level(1), level(2), 'nor above the one after');
+  const marks = {}, fixed = (i) => marks[i] ?? 0; assert.equal(landLevel(INNER, fixed, [4]), 5); assert.equal(landLevel(LANDS - 1, fixed, [4]), 6); assert.equal(landLevel(16, fixed, [30]), 20); assert.equal(toughOf(0), 0);
+});
+
+test('work in a land far below a hero teaches less and less, and the newest land is always worth it', () => {
+  const pay = (hero, level) => teaches({ section: 0, level, xp: 10 }, hero); assert.deepEqual([1, 5, 6, 7, 8, 9, 15].map((h) => pay(h, 5)), [10, 10, 7.5, 5, 2.5, 0, 0]); assert.equal(teaches({ xp: 10, level: 1 }, 15), 10, 'trials');
+  // somebody who does no more than they have to: three quests in every land, and the foes for them
+  let xp = HEAD; const marks = {}, seen = []; for (let land = 0; land < LANDS; land++) {
+    const level = marks[land] = landLevel(land, (i) => marks[i] ?? 0, [levelFor(xp)]), before = xp; for (let q = 0; q < QUESTS; q++) { for (let n = 0; n < 8; n++) xp += xpOf('raider', level) * learnsFrom(levelFor(xp), level) * paceAt(levelFor(xp)); xp += teaches({ section: land, level, xp: 5 }, levelFor(xp)) * paceAt(levelFor(xp)); }
+    seen.push(level); assert.ok(level >= (seen.at(-2) ?? 1)); assert.ok(learnsFrom(levelFor(xp), level) >= 0.5, `land ${land}, level ${level}, hero ${levelFor(xp)}`); assert.ok(xp > before + 5);
+  }
+  assert.ok(seen.at(-1) >= seen[0] + 5, seen.join());
 });

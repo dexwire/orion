@@ -3,6 +3,7 @@ import test from 'node:test';
 import { register } from 'node:module';
 import assert from 'node:assert/strict';
 import { guardsOf, spare, toGo } from '../src/rules/doors.js';
+import { toughOf } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 import { BELOW, BIOMES } from '../src/world/biomes.js';
 import { KIN, homeOf } from '../src/world/homes.js';
@@ -17,10 +18,9 @@ for (const seed of ['orion', '979300048']) test(`the world of the seed ${seed}`,
   assert.equal(new Set(land.folk.map((f) => f.name)).size, land.folk.length, 'everybody has a name of their own');
   assert.ok(Math.hypot(land.town.glass.x, land.town.glass.z + 25) < 8); assert.equal(land.chests.length, 0); assert.ok(!land.props.some((q) => q.kind === 'treasure') && land.props.some((q) => q.kind === 'stall')); // the mirror hangs in the castle, and chests are out for now
   for (const role of ['steward', 'crier']) assert.ok(land.folk.some((f) => f.role === role), role);
-  for (const p of land.packs) assert.equal(land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined), 1 + land.sections.tough(p.section), 'easy for somebody new, and a little less so in the lands that open last');
+  for (const p of land.packs) assert.equal(land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined), 1 + toughOf(p.section), 'easy for somebody new, and a little less so in the lands that open last');
   for (const p of land.packs) assert.ok(!land.haven(p.x, p.z, p.cave ? p.y + 1 : undefined), 'no foes in towns');
-  land.span = [3, 9]; const rim = Math.max(...land.packs.map((p) => land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined))), near = Math.min(...land.packs.map((p) => land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined)));
-  assert.deepEqual([near, rim], [3, 11], 'the levels of the heroes, the lowest near the town, and two above the highest far out');
+  land.sections.levels[3] = 9; for (const p of land.packs.filter((q) => q.section === 3)) assert.equal(land.levelAt(p.x, p.z, p.cave ? p.y + 1 : undefined), 9, 'a land has one level, its dungeons too');
   assert.equal(land.folk.filter((f) => f.role === 'warden').length, land.dungeons.length); assert.ok(land.dungeons.length >= 10);
   for (let i = 0; i < 17; i++) assert.equal(land.folk.filter((f) => f.role === 'keeper' && f.section === i).length, 1, `a quest giver in land ${i}`);
   // Below the ground there are towns in lands of their own, which are never met above

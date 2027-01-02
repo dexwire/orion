@@ -17,7 +17,7 @@ import { createFoes } from './foes.js';
 import { createPings } from './pings.js';
 import { createBeacon } from './beacon.js';
 import { createVeils } from '../view/veil.js';
-import { OPENED, QUESTS, wayOn } from '../rules/sections.js';
+import { LANDS, OPENED, QUESTS, landLevel, levelMark, wayOn } from '../rules/sections.js';
 import { createFolk, createOthers, packState } from './people.js';
 import { createPowers } from './powers.js';
 import { Reticle } from './reticle.js';
@@ -115,8 +115,13 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
     const color = me.hp > 0 && !me.gliding ? me.buffs.find((b) => b.mount)?.mount : null; if (mount && mount.color !== color) { place.scene.remove(mount.root); mount.dispose(); mount = null; } if (!color) return 0;
     if (!mount) { mount = Object.assign(createMount(color), { color }); place.scene.add(mount.root); } const size = me.big ?? 1, up = (mount.pose(me.speed, dt, me.grounded) + SADDLE) * size; mount.root.scale.setScalar(size); mount.root.position.set(me.x, me.y, me.z); mount.root.rotation.y = me.yaw; fadeTo(mount.root, me.hidden() ? 0.42 : 1, dt); me.hooves = mount.hooves; return up;
   }
-  /** The levels of everyone in here. The foes go by them. */
-  function spread() { const all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)]; place.zone.span = [Math.min(...all), Math.max(...all)]; }
+  const settling = new Map(); // by mark: when it was last asked for
+  /** What level every land has. The first time somebody comes into one, it is written down and stays. */
+  function spread() {
+    const { zone, me } = place, { id } = game.world, { sections } = zone, all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)], fixed = (i) => net.row('marks', `${id}/${levelMark(i)}`)?.value ?? 0; for (let i = 0; i < LANDS; i++) sections.levels[i] = landLevel(i, fixed, all);
+    const cave = zone.within(me.x, me.y + 0.6, me.z), land = cave ? cave.section : sections.at(me.x, me.z), key = `${id}/${levelMark(land)}`; if (land < 0 || me.hp <= 0 || !sections.open(land) || fixed(land) || time - (settling.get(key) ?? -99) < 5) return;
+    settling.set(key, time); net.act('settle', { land }).catch((e) => console.warn(e));
+  }
   const beat = new Map(); // by world: everyone in its dungeons who fell since the page was opened
   /** The way to the boss opens once most of a dungeon has fallen. Who fell stays counted, also when others take their place. told: ids that a friend has counted. */
   function gates(told) {
