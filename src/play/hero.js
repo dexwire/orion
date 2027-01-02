@@ -1,4 +1,5 @@
 // The hero at these controls: running, jumping, dashing, wings, and the blows of their weapon. The moves and their numbers follow the Dungeon game. A new hero can run, jump and strike. The rest is bought with XP.
+import { FOOTING } from '../rules/sections.js';
 import { ACTS, actOf } from '../art/manner.js';
 import { COMBOS, HOP } from '../art/shape.js';
 import { critOf, quickOf, tapered } from '../rules/might.js';
@@ -14,7 +15,10 @@ export const TUNE = {
   dive: 30, tap: 0.22, charge: 0.95, charged: 2.3, wider: 1.4, mercy: 0.6, regen: 5, regenWait: 6, combo: 0.55, revive: 3,
 };
 export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature. Only giants need more room, see wide
-const SHOOTS = 0.55; // how fast somebody is on foot while they shoot or cast. Those who swing something are a bit faster
+// How fast somebody is on foot while they shoot or cast, and for a moment after it, so that nobody wins just by walking backwards. Dashing is as fast as ever. Those who swing something are a bit faster.
+const SHOOTS = 0.3, AFTER = 0.5, STILL = 0.8;
+/** How much of a blow reaches somebody with a weapon for close up. They take far more of them than those who keep away. */
+const CLOSE = 0.75;
 const HURTS = [1, 1.2, 1.9], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 let quick = 'heal', w_ = (me) => me.world.foes.near(me.x, me.z, 7); try { quick = itemById(localStorage.getItem('orion.item'))?.id ?? 'heal'; } catch { /* nothing kept */ }
@@ -42,12 +46,16 @@ export class Me {
   guarded() { return this.free || this.buffs.some((b) => b.free); }
   buff(id, stats, time, more = {}) { const old = more.mount && this.buffs.find((b) => b.mount && b.id !== id); if (old) { this.buffs = this.buffs.filter((b) => b !== old); this.rest(MOVES.get(old.id)); } this.buffs = this.buffs.filter((b) => b.id !== id); this.buffs.push({ id, stats, left: time, time, ...more }); const m = this.stat('hp'); if (m > this.most) this.hp += m - this.most; this.most = m; }
 
+  /** How much stronger the quests done in this land make the hero here. */
+  footing(foe) { return foe?.kindOf?.world ? 0 : FOOTING * (this.world.footing?.() ?? 0); }
+
   /** All the ways damage grows. sort: melee, ranged or spell. */
   power(base, sort, foe) {
     let k = this.stat('might') + this.stat(sort) + (this.world.auraMight?.() ?? 0);
     if (foe) { if (foe.hp >= foe.most * 0.98) k += this.stat('first'); if (foe.hp < foe.most / 2) k += this.stat('finish'); if (foe.target !== this) k += this.stat('back'); if (foe.held()) k += this.stat('held'); }
     if (this.hurtT < 4) k += this.stat('revenge'); if (this.hp < this.most / 2) k += this.stat('grit'); k = 1 + tapered(k); const next = this.buffs.find((b) => b.next); if (next && foe) { k += next.next; next.next = 0; if (!next.shield && !next.blocks) next.left = 0; }
     const crit = Math.random() < 0.03 + critOf(this.stat('crit'));
+    k *= 1 + this.footing(foe);
     return { damage: base * k * (crit ? 2 : 1) * (0.94 + Math.random() * 0.12), crit };
   }
 
@@ -62,7 +70,7 @@ export class Me {
     const block = this.buffs.find((b) => b.blocks > 0); if (block) { block.blocks--; if (!block.blocks && !Object.keys(block.stats).length && !block.shield) block.left = 0; this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.hurtT = 0; return false; }
     const back = kind === 'near' && !at && foe ? this.stat('counter') : 0;
     if (Math.random() < this.stat('dodge') + (kind === 'shot' ? this.stat('shotproof') : 0)) { this.world.text(this, 'Missed', '#c8d4e8'); this.hurtT = 0.2; if (back) this.world.powers.strike(foe, back * this.base.scale, 'melee', { el: 'steel' }); return false; }
-    let d = amount * (this.ails.weak ? 1.2 : 1) * Math.max(0.15, 1 - this.stat('guard') - (this.charging() ? this.stat('brace') : 0) - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof'); if (kind === 'ground' || (at && kind !== 'shot')) d *= 1 - this.stat('wideproof');
+    let d = amount * (ARMS[this.weapon].far ? 1 : CLOSE) * (1 - this.footing(foe)) * (this.ails.weak ? 1.2 : 1) * Math.max(0.15, 1 - this.stat('guard') - (this.charging() ? this.stat('brace') : 0) - this.world.aura() - (this.world.petsNear() ? this.stat('petguard') : 0)); if (el && el !== 'force') d *= 1 - this.stat('eproof'); if (kind === 'ground' || (at && kind !== 'shot')) d *= 1 - this.stat('wideproof');
     d = Math.max(1, d - this.stat('armor') - (this.speed < 0.3 ? this.stat('still') : 0)); this.ward = this.base.ward ?? 0; if (this.base.cap) d = Math.min(d, this.most * this.base.cap);
     for (const b of this.buffs) if (b.shield > 0) { const took = Math.min(b.shield, d); b.shield -= took; d -= took; } if (d <= 0) { this.world.effects.dome(this, 1.4); this.world.sound('dome', this); this.quiet = this.hurtT = 0; return false; }
     this.quiet = this.hurtT = 0; this.hearts -= 0.01; this.flash = 1;
@@ -184,7 +192,7 @@ export class Me {
     for (const id in this.cool) this.cool[id] = Math.max(0, this.cool[id] - dt);
     for (const b of this.buffs) { b.left -= dt; if (b.pulse && (b.beat = (b.beat ?? 0) - dt) <= 0) { b.beat = b.pulse.every; w.powers.burst(this, b.pulse.r, b.pulse.dmg * this.base.scale, b.el ?? 'shadow', b.pulse.fx); } } const over = this.buffs.filter((b) => b.left <= 0); if (over.length) { this.buffs = this.buffs.filter((b) => b.left > 0); for (const b of over) if (b.mount) this.getOff(b); }
     this.most = this.stat('hp'); this.hp = Math.min(this.hp, this.most);
-    for (const k of ['hurtT', 'quiet', 'since', 'airTime', 'jumpT', 'foeT']) this[k] += dt; this.rested = (this.rested ?? 9) + dt; this.flash = Math.max(0, this.flash - dt * 4);
+    for (const k of ['hurtT', 'quiet', 'since', 'airTime', 'jumpT', 'foeT']) this[k] += dt; this.rested = (this.rested ?? 9) + dt; this.flash = Math.max(0, this.flash - dt * 4); this.settle = this.act || (this.attackTime >= 0 && ARMS[this.weapon].far) ? STILL : Math.max(0, (this.settle ?? 0) - dt);
     for (const k of ['rooted', 'ward', 'lastWait', 'dashRest', 'safe', 'spin', 'stun', 'domeless', 'freeze', 'fast', 'itemRest']) this[k] = Math.max(0, (this[k] ?? 0) - dt);
     if (this.rested > TUNE.breathWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.breath * (1 + this.stat('breath')) * dt);
     for (const [k, a] of Object.entries(this.ails)) { a.left -= dt * (this.has('free') ? 3 : 1); if (a.hurts && (a.beat = (a.beat ?? a.every) - dt) <= 0) { a.beat = a.every; if (this.hp > 0) this.lose(a.hurts); } if (a.left <= 0) delete this.ails[k]; }
@@ -219,7 +227,7 @@ export class Me {
     this.aimAt(dt); this.strike(dt, input);
 
     // Which way
-    const slow = (this.ails.root && this.grounded ? 0.02 : 1) * (this.ails.ice && !this.guarded() && !this.has('steady') ? 0.6 : 1) * (this.held?.power > 0 && !this.has('chargemove') ? 0.45 : 1) * ((this.attackTime >= 0 || this.act) && this.grounded && !this.has('runhit') && !(this.charging() && this.has('chargemove')) ? (ARMS[this.weapon].far || this.act ? SHOOTS : 0.7) : 1), locked = w.aim();
+    const slow = (this.ails.root && this.grounded ? 0.02 : 1) * (this.ails.ice && !this.guarded() && !this.has('steady') ? 0.6 : 1) * (this.held?.power > 0 && !this.has('chargemove') ? 0.45 : 1) * ((this.attackTime >= 0 || this.act) && this.grounded && !this.has('runhit') && !(this.charging() && this.has('chargemove')) ? (ARMS[this.weapon].far || this.act ? SHOOTS : 0.7) : this.settle > 0 && this.grounded && !this.has('runhit') ? AFTER : 1), locked = w.aim();
     const facing = this.attackTime >= 0 || this.act, rate = this.gliding ? 3 : 13; let want = null;
     if (facing && locked) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (facing && (this.act || ARMS[this.weapon].far)) want = this.wantYaw ?? null; else if (facing) want = mag > 0.05 ? Math.atan2(-dir.x, -dir.z) : w.camYaw(); else if (locked && this.dash <= 0 && !this.gliding && mag < 0.05) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (mag > 0.05) want = Math.atan2(-dir.x, -dir.z);
     if (want !== null && this.dash <= 0) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * (1 - Math.exp(-rate * dt)));

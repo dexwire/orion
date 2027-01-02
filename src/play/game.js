@@ -17,7 +17,7 @@ import { createFoes } from './foes.js';
 import { createPings } from './pings.js';
 import { createBeacon } from './beacon.js';
 import { createVeils } from '../view/veil.js';
-import { LANDS, OPENED, QUESTS, bossMark, landLevel, levelMark, wayOn } from '../rules/sections.js';
+import { FOOTING, LANDS, OPENED, QUESTS, bossMark, footingOf, landLevel, levelMark, wayOn } from '../rules/sections.js';
 import { foeById } from '../rules/foes.js';
 import { WON } from '../rules/worldboss.js';
 import { createFolk, createOthers, packState } from './people.js';
@@ -71,7 +71,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
       cast: (d) => net.send('cast', { d }), ask: (kind, data) => net.send(kind, data), row: (id) => net.row('foes', `${game.world.id}/${zoneId}/${id}`), near: (keeper, at) => { const a = net.row('actors', keeper); return !!a && a.zone === `${game.world.id}/${zoneId}` && (keeper === net.account || (others.get(keeper) && Date.now() - others.get(keeper).at < 4500 && !(at && Math.hypot(others.get(keeper).x - at.x, others.get(keeper).z - at.z) > LEND))); },
       others: () => others.list(), jobs: () => jobsOf(net.hero).filter((j) => j.world === game.world.id), ease, spend: (id) => net.act('useItem', { id }), friend: (id) => others.get(id), aim: () => game.locked, target, fell, deed, riding: () => !!mount, fallen: (f) => { gates(); beaten(f); if (f.kindOf.world) { ui.big('The sun is back', `${f.kindOf.name} has fallen`); audio.ui('rise'); audio.ui('pay'); w.shake(1); for (let i = 0; i < 5; i++) setTimeout(() => { if (place === w) effects.gold({ x: f.x + Math.cos(i * 1.26) * 3, y: f.y, z: f.z + Math.sin(i * 1.26) * 3 }, 12); }, i * 220); } else if (f.kindOf.boss) { ui.big(`${f.kindOf.name} has fallen`); audio.ui('pay'); w.shake(1); } },
       nightfall: () => ui.toast('Night falls. Stand in one of the blue lights.'), worn: (f) => w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, 'It is spent. Strike now', '#ffe08a', true), changed: (f, part) => ui.big(part > 2 ? 'The last light' : 'The sun turns black', part > 2 ? 'It burns twice in a row now' : 'Wherever the floor is blue, you are safe'),
-      aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null, barred,
+      footing: () => place?.footing_ ?? 0, aura: () => (others.list().some((o) => Math.hypot(o.x - w.me.x, o.z - w.me.z) < 12) ? 0.04 : 0), home, petsNear: () => foes.pets.list.length > 0, pets: null, barred,
     };
     w.id = () => net.account; const me = game.me && !game.me.dead ? game.me : new Me(w); me.world = w; me.reset(); w.me = game.me = me; me.blessing = 0; me.become(net.hero); me.place(spot.x, spot.y, spot.z, spot.yaw ?? 0); if (me.hp <= 0) me.hp = me.stat('hp') * 0.6;
     const others = (w.people = createOthers(scene, w)), foes = (w.foes = createFoes(w)), pings = (w.pings = createPings(scene, w)), veils = (w.veils = createVeils(scene, zone)), beacon = (w.beacon = createBeacon(scene)), folk = (w.folk = createFolk(scene, zone, w)); w.pets = foes.pets; w.powers = createPowers(w); w.reticle = new Reticle(scene); w.finds = createFinds(w, { hero: () => net.hero, world: () => game.world.id, now: net.now, act: net.act, toast: (t) => ui.toast(t), progress: (k) => ui.help(k) }); game.locked = game.soft = null; w.blows = 0; w.since = time; w.tell = 0; w.opened = new Set((net.hero.chests[game.world.id] ?? []).filter((k) => k.startsWith(`${zoneId}.`)).map((k) => k.slice(zoneId.length + 1)));
@@ -143,7 +143,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   function spread() {
     const { zone, me } = place, { id } = game.world, { sections } = zone, all = [levelOf(net.hero), ...place.people.list().map((o) => o.level ?? 1)], fixed = (i) => net.row('marks', `${id}/${levelMark(i)}`)?.value ?? 0; for (let i = 0; i < LANDS; i++) sections.levels[i] = landLevel(i, fixed, all);
     fallen();
-    const cave = zone.within(me.x, me.y + 0.6, me.z), land = cave ? cave.section : sections.at(me.x, me.z), key = `${id}/${levelMark(land)}`; if (land < 0 || me.hp <= 0 || !sections.open(land) || fixed(land) || time - (settling.get(key) ?? -99) < 5) return;
+    const cave = zone.within(me.x, me.y + 0.6, me.z), land = cave ? cave.section : sections.at(me.x, me.z); const knew = place.footing_, was = place.land_; place.land_ = land; place.footing_ = footingOf(land, sections.upto, net.rows('marks').filter((m) => m.world === id)); if (was === land && place.footing_ > knew) ui.toast(`You know this land better now. Everyone here hits ${Math.round(FOOTING * 100 * place.footing_)}% harder and is hurt less.`); const key = `${id}/${levelMark(land)}`; if (land < 0 || me.hp <= 0 || !sections.open(land) || fixed(land) || time - (settling.get(key) ?? -99) < 5) return;
     settling.set(key, time); net.act('settle', { land }).catch((e) => console.warn(e));
   }
   const beat = new Map(); // by world: everyone in its dungeons who fell since the page was opened

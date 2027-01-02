@@ -69,10 +69,10 @@ test('whoever plays alone starts anew once, and what they do after that is kept'
 
 test('a land gets its level when somebody first comes there, and keeps it', () => {
   const t = together('Ann', 'Bob'), [go] = t.go, level = (i) => t.db.marks.get(`${t.world}/tier:${i}`)?.value, grow = (i, xp) => { const row = t.db.heroes.get(t.db.actors.get([...t.db.actors.rows.keys()][i]).hero), h = JSON.parse(row.data), path = [...PATHS.values()].slice(0, xp).flatMap((p) => p.abilities.map((a) => a.id)); t.db.heroes.put({ ...row, data: JSON.stringify({ ...h, owned: path }) }); return levelOf(t.hero(i)); };
-  go('settle', { land: 0 }); assert.equal(level(0), 1); assert.throws(() => go('settle', { land: 1 }), /closed/); assert.throws(() => go('settle', { land: 0.5 }), /closed/);
-  const ann = grow(0, 3); assert.ok(ann > 4); go('settle', { land: 0 }); assert.equal(level(0), 1, 'it stays'); t.db.marks.put({ id: `${t.world}/open`, world: t.world, name: 'open', value: 3 });
-  t.go[1]('settle', { land: 2 }); assert.equal(level(2), Math.round((ann + 1) / 2), 'between the two of them'); grow(0, 0); go('settle', { land: 3 }); assert.equal(level(3), level(2), 'never below the one before'); grow(0, 9); go('settle', { land: 1 }); assert.equal(level(1), level(2), 'nor above the one after');
-  const marks = {}, fixed = (i) => marks[i] ?? 0; assert.equal(landLevel(3, fixed, [4]), 4 + toughOf(3)); assert.equal(landLevel(LANDS - 1, fixed, [4]), 6); assert.equal(landLevel(LANDS - 1, fixed, [30]), 20); assert.equal(toughOf(0), 0);
+  go('settle', { land: 0 }); assert.equal(level(0), 1 + toughOf(0)); assert.throws(() => go('settle', { land: 1 }), /closed/); assert.throws(() => go('settle', { land: 0.5 }), /closed/);
+  const ann = grow(0, 3); assert.ok(ann > 4); go('settle', { land: 0 }); assert.equal(level(0), 1 + toughOf(0), 'it stays'); t.db.marks.put({ id: `${t.world}/open`, world: t.world, name: 'open', value: 3 });
+  t.go[1]('settle', { land: 2 }); assert.equal(level(2), Math.round((ann + 1) / 2) + toughOf(2), 'between the two of them'); grow(0, 0); go('settle', { land: 3 }); assert.equal(level(3), level(2), 'never below the one before'); grow(0, 9); go('settle', { land: 1 }); assert.equal(level(1), level(2), 'nor above the one after');
+  const marks = {}, fixed = (i) => marks[i] ?? 0; assert.equal(landLevel(3, fixed, [4]), 4 + toughOf(3)); assert.equal(landLevel(LANDS - 1, fixed, [4]), 4 + toughOf(LANDS - 1)); assert.equal(landLevel(LANDS - 1, fixed, [30]), 20); for (let i = 0; i < LANDS; i++) assert.ok(toughOf(i) >= 1, 'everyone feels weak at first');
 });
 
 test('a world that had other sections goes on where it was', () => {

@@ -124,7 +124,7 @@ export const loadoutOf = cached((kind, level, way) => {
 
 // How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay close to what they are at level 2. Level 1 is easier, because nobody has learned anything yet. Blows of the big ones grow less, or two of them would be the end of a hero who knows only spells.
 //   at these levels, how many times what it takes at level 1, and how many times harder it hits
-const GROWS = [[1, 0.85, 0.75], [2, 1.5, 1.4], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.2, 3.3], [10, 8, 4], [14, 11, 5.4], [20, 13, 5.9]];
+const GROWS = [[1, 0.85, 0.75], [2, 1.3, 1.15], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.3, 3.5], [10, 8.3, 4.4], [14, 11.5, 5.7], [20, 13.5, 6.2]];
 const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
 /** How much more a foe can take for every further hero near it. From level 4 on it takes about as much longer as they are faster together. */
 const shared = (level) => 0.55 + 0.12 * clamp(level - 1, 0, 3);
@@ -141,11 +141,11 @@ export const playersFor = (kind, level, most, id) => (foeById(kind).world ? 1 + 
 // ---------------------------------------------------------------- What beating one is worth
 /** XP for a fight against one of the own level: about 1 for a beginner, 4 for the strongest, and more for the big ones. */
 export const xpOf = (kind, level) => { const f = foeById(kind), one = Math.min(3.8, 0.85 + 0.24 * (level - 1)); return f.world ? 20 + one * 8 : f.boss ? 7 + one * 3 : f.big ? 3 + one : one; };
-const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1.3, 1.6, 2]; // four or more below, three, two, one below, the same, one above, two, three, four or more above
+const TEACHES = [0, 0.25, 0.5, 0.75, 1, 1, 1, 1.2, 1.5]; // four or more below, three, two, one below, the same, one above, two, three, four or more above
 /** How much of that somebody learns from it: the full amount at their own level or one above, more above that, and nothing from those far below. */
 export const learnsFrom = (hero, foe, top = 20) => TEACHES[clamp(foe - Math.min(hero, top), -4, 4) + 4];
 /** How much of all XP, from foes and from work, a hero of such a level gets. The first level goes by quickly, and from then on each takes longer. */
-const PACE = [1, 0.55, 0.38, 0.33, 0.31, 0.31, 0.31, 0.31, 0.31, 0.31];
+const PACE = [1, 0.34, 0.31, 0.29, 0.27, 0.25, 0.25, 0.25, 0.25, 0.25];
 export const paceAt = (level) => PACE[clamp(level, 1, PACE.length) - 1];
 /** The same for a hero. XP that is not spent yet counts, so that nobody learns faster by saving it up. */
 export const paceOf = (hero) => paceAt(levelFor(spentOn(hero) + hero.xp));

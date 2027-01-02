@@ -69,7 +69,7 @@ test('a foe that falls gives XP to everyone who fought it, once', () => {
   const id = `${world}/land/p1.0`, foe = db.foes.get(id); assert.equal(foe.keeper, a.account); assert.equal(foe.level, 4); assert.ok(foe.hp > 46);
   b.go('steer', { list: [['p1.0', '[9,9,9]']] }); assert.equal(db.foes.get(id).state, '[1,0,1]');
   b.go('hit', { list: [['p1.0', 10]] }); a.go('hit', { list: [['p1.0', 3000]] }); a.go('hit', { list: [['p1.0', 3000]] });
-  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 9); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
+  for (const p of [a, b]) { const h = heroOf(db, p); assert.equal(h.xp, 8); assert.ok(h.gold > 25); assert.deepEqual(h.slain, { raider: 1 }); }
   a.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.ok(db.foes.get(id).dead > 0, 'it stays down for a while');
   clock.now += 6 * 60e3; for (const p of [a, b]) p.go('move', { s: '[0,0,0,0]', hp: 100, most: 100 });
   b.go('claim', { list: [{ id: 'p1.0', kind: 'raider', level: 4 }] }); assert.equal(db.foes.get(id).dead, 0); assert.equal(db.foes.get(id).keeper, b.account);
@@ -219,7 +219,7 @@ test('foes buy abilities from the tree like heroes, and their level is what thos
 const foeMoves = ['bite', 'slam', 'shoot', 'charge', 'leap', 'pool', 'call', 'ring'];
 
 test('XP goes by how a foe compares with who beats it', () => {
-  assert.deepEqual([-9, -4, -3, -1, 0, 1, 2, 4, 9].map((d) => learnsFrom(10, 10 + d)), [0, 0, 0.25, 0.75, 1, 1, 1.3, 2, 2]); assert.equal(learnsFrom(40, TOP), 1, 'nobody runs out of foes to learn from');
+  assert.deepEqual([-9, -4, -3, -1, 0, 1, 2, 4, 9].map((d) => learnsFrom(10, 10 + d)), [0, 0, 0.25, 0.75, 1, 1, 1, 1.5, 1.5]); assert.equal(learnsFrom(40, TOP), 1, 'nobody runs out of foes to learn from');
   assert.ok(xpOf('denlair', 5) > xpOf('rockgiant', 5) && xpOf('rockgiant', 5) > xpOf('raider', 5));
   const { db, people: [a] } = server('Ann'), world = makeWorld(db, a); a.go('enter', { world, zone: 'land', hero: a.hero });
   const row = db.heroes.get(a.hero), path = ABILITIES.get('mag.fire.spark').path; db.heroes.put({ ...row, data: JSON.stringify({ ...JSON.parse(row.data), owned: path.abilities.map((q) => q.id) }) }); const level = levelOf(heroOf(db, a)); assert.equal(level, 5);

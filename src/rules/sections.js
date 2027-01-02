@@ -21,8 +21,11 @@ export function split(price, purses) {
   const order = purses.map((gold, i) => [gold, i]).sort((a, b) => a[0] - b[0]); order.forEach(([gold, i], k) => { out[i] = Math.min(gold, Math.ceil(left / (order.length - k))); left -= out[i]; });
   return out;
 }
-/** How much stronger the foes of a land are than the heroes who first come there: none around the town, and up to two levels in the lands that open last. */
-export const toughOf = (land) => Math.floor((land / LANDS) * 3);
+/** How many levels the foes of a land are above the heroes who first come there, so that everyone feels weak at first. Less in the first two, where nobody knows much yet, and in the last land, where the boss of the world is hard enough. */
+export const toughOf = (land) => (land < 2 || land === LANDS - 1 ? 1 : 2);
+/** How well heroes know their way in a land: one step for every quest done there, for everyone in that world. opened: how many lands are open beyond the first. Each step makes them deal this much more and take this much less there, but not against the boss at the end of the world. Together with what they learn meanwhile this is why a land is hard at first and fair at its end. */
+export const FOOTING = 0.05;
+export const footingOf = (land, opened, marks) => (land < 0 ? 0 : land < opened ? QUESTS : Math.min(QUESTS, marks.filter((m) => m.name.startsWith(`did:${land}:`)).length));
 /** The mark that says which level a land has. It is set when somebody first comes there, and stays. */
 export const levelMark = (land) => `tier:${land}`;
 /** What level a land gets, or has. fixed(land): the one it was given, or 0. levels: those of everyone in this world now, of which the mean counts. Never below a land that opens earlier, nor above one that opens later. */
