@@ -1,6 +1,7 @@
 // The hero at these controls: running, jumping, dashing, wings, and the blows of their weapon. The moves and their numbers follow the Dungeon game. A new hero can run, jump and strike. The rest is bought with XP.
 import { ACTS, actOf } from '../art/manner.js';
 import { COMBOS, HOP } from '../art/shape.js';
+import { critOf, quickOf, tapered } from '../rules/might.js';
 import { MOVES } from '../rules/moves.js';
 import { ARMS } from '../rules/arms.js';
 import { ITEMS, itemById } from '../rules/goods.js';
@@ -13,6 +14,7 @@ export const TUNE = {
   dive: 30, tap: 0.22, charge: 0.95, charged: 2.3, wider: 1.4, mercy: 0.6, regen: 5, regenWait: 6, combo: 0.55, revive: 3,
 };
 export const BODY = { r: 0.38, tall: 1.6 }; // the same for every creature. Only giants need more room, see wide
+const SHOOTS = 0.55; // how fast somebody is on foot while they shoot or cast. Those who swing something are a bit faster
 const HURTS = [1, 1.2, 1.9], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 let quick = 'heal', w_ = (me) => me.world.foes.near(me.x, me.z, 7); try { quick = itemById(localStorage.getItem('orion.item'))?.id ?? 'heal'; } catch { /* nothing kept */ }
@@ -42,10 +44,10 @@ export class Me {
 
   /** All the ways damage grows. sort: melee, ranged or spell. */
   power(base, sort, foe) {
-    let k = 1 + this.stat('might') + this.stat(sort) + (this.world.auraMight?.() ?? 0);
+    let k = this.stat('might') + this.stat(sort) + (this.world.auraMight?.() ?? 0);
     if (foe) { if (foe.hp >= foe.most * 0.98) k += this.stat('first'); if (foe.hp < foe.most / 2) k += this.stat('finish'); if (foe.target !== this) k += this.stat('back'); if (foe.held()) k += this.stat('held'); }
-    if (this.hurtT < 4) k += this.stat('revenge'); if (this.hp < this.most / 2) k += this.stat('grit'); const next = this.buffs.find((b) => b.next); if (next && foe) { k += next.next; next.next = 0; if (!next.shield && !next.blocks) next.left = 0; }
-    const crit = Math.random() < 0.03 + this.stat('crit');
+    if (this.hurtT < 4) k += this.stat('revenge'); if (this.hp < this.most / 2) k += this.stat('grit'); k = 1 + tapered(k); const next = this.buffs.find((b) => b.next); if (next && foe) { k += next.next; next.next = 0; if (!next.shield && !next.blocks) next.left = 0; }
+    const crit = Math.random() < 0.03 + critOf(this.stat('crit'));
     return { damage: base * k * (crit ? 2 : 1) * (0.94 + Math.random() * 0.12), crit };
   }
 
@@ -217,7 +219,7 @@ export class Me {
     this.aimAt(dt); this.strike(dt, input);
 
     // Which way
-    const slow = (this.ails.root && this.grounded ? 0.02 : 1) * (this.ails.ice && !this.guarded() && !this.has('steady') ? 0.6 : 1) * (this.held?.power > 0 && !this.has('chargemove') ? 0.45 : 1) * ((this.attackTime >= 0 || this.act) && this.grounded && !this.has('runhit') && !(this.charging() && this.has('chargemove')) ? 0.7 : 1), locked = w.aim();
+    const slow = (this.ails.root && this.grounded ? 0.02 : 1) * (this.ails.ice && !this.guarded() && !this.has('steady') ? 0.6 : 1) * (this.held?.power > 0 && !this.has('chargemove') ? 0.45 : 1) * ((this.attackTime >= 0 || this.act) && this.grounded && !this.has('runhit') && !(this.charging() && this.has('chargemove')) ? (ARMS[this.weapon].far || this.act ? SHOOTS : 0.7) : 1), locked = w.aim();
     const facing = this.attackTime >= 0 || this.act, rate = this.gliding ? 3 : 13; let want = null;
     if (facing && locked) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (facing && (this.act || ARMS[this.weapon].far)) want = this.wantYaw ?? null; else if (facing) want = mag > 0.05 ? Math.atan2(-dir.x, -dir.z) : w.camYaw(); else if (locked && this.dash <= 0 && !this.gliding && mag < 0.05) want = Math.atan2(this.x - locked.x, this.z - locked.z); else if (mag > 0.05) want = Math.atan2(-dir.x, -dir.z);
     if (want !== null && this.dash <= 0) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * (1 - Math.exp(-rate * dt)));
@@ -307,7 +309,7 @@ export class Me {
   /** The swing under way. Held back at the top of it, it charges, for someone who has learned that. */
   strike(dt, input) {
     if (this.attackTime < 0) return;
-    const s = COMBOS[this.weapon][this.combo], quick = 1 + this.stat('quick');
+    const s = COMBOS[this.weapon][this.combo], quick = 1 + quickOf(this.stat('quick'));
     this.attackHeld = input.held('attack') ? (this.attackHeld ?? 0) + dt : -1e9;
     const top = s.windup * 0.92, may = this.has('charge') && this.attackHeld > TUNE.tap * 0.6 && !this.shot && this.attackTime < s.windup;
     if (may && this.attackTime + dt * quick >= top) {

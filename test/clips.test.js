@@ -13,3 +13,8 @@ test('every ability has a clip that can be played', () => {
     if (!m.do) assert.ok(p.say.startsWith('Always on'), id); if (p.with) assert.ok(MOVES.get(p.with)?.do, id); if (!m.do && p.show === 'cast') assert.ok(p.with, id); for (const k of knownFor(id, p, p.arm)) assert.ok(ABILITIES.has(k), `${id}: ${k}`);
   }
 });
+
+test('the small field of the clips has all that fighting asks of a land', async () => {
+  const { readFileSync } = await import('node:fs'), read = (f) => readFileSync(new URL(`../src/play/${f}.js`, import.meta.url), 'utf8'), field = read('clip').match(/sections: \{(.*?)\} \}/)[1];
+  for (const f of ['foes', 'hero', 'powers', 'effects']) for (const [, name] of read(f).matchAll(/zone\??\.sections\??\.(\w+)/g)) assert.ok(new RegExp(`\\b${name}:`).test(field), `${f}.js needs sections.${name}`);
+});

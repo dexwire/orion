@@ -65,7 +65,7 @@ export function actOf(m) {
 export function foeAct(move, more = {}, weapon = 0) {
   if (move === 'bite') return null; if (move === 'charge') return 'spring'; if (move === 'leap') return more.blink ? 'cast' : null;
   const own = more.id && actOf(MOVES.get(more.id)); if (own && !['spring', 'strike', 'plant'].includes(own) && !(move === 'slam' && own === 'slam')) return own;
-  return { shoot: weapon === 3 ? 'cast' : 'toss', pool: 'raise', call: 'roar', ring: 'slam', cone: 'sweep', line: 'slam', boon: 'rally', mend: 'bless' }[move] ?? null;
+  return { shoot: weapon === 3 ? 'cast' : 'toss', pool: 'raise', call: 'roar', ring: 'slam', cone: 'sweep', line: 'slam', boon: 'rally', ward: 'bless', mend: 'bless' }[move] ?? null;
 }
 
 // ---------------------------------------------------------------- Sounds: [name, pitch, loudness], see sounds.js
