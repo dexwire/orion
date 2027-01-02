@@ -11,7 +11,7 @@ export const GUARDED = 0.8, WARDED = 0.9;
 const WHO = {
   guard: 'raider brute sandscale frosthorn restless shellback rustguard digger ashscale boneguard shardguard capbrute rocky perched',
   ward: 'hexer croaker sporeling cinderling mourner gloomhoot thornbark wrapped djinn petalwitch gravecaller',
-  dodge: 'slinger wolfkin ratling strawman antlered snowhunter hareblade leafblade stalker nightfang',
+  dodge: 'slinger wolfkin ratling strawman antlered snowhunter hareblade leafblade stalker nightfang meddler',
 };
 const TAKES = Object.fromEntries(Object.entries(WHO).flatMap(([d, l]) => l.split(' ').map((id) => [id, d])));
 for (const id of FOE_IDS) if ((foeById(id).big || foeById(id).boss) && !foeById(id).world) TAKES[id] = 'ward'; // the one at the end of a world needs none: it opens itself up, see worldboss.js

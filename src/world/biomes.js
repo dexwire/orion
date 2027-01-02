@@ -3,7 +3,7 @@ import { random } from '../art/noise.js';
 
 /**
  * like: the old biome that it takes its shape, sounds and textures from. ground: two colours that run into each other. deep: the kinds of dungeon below it. mouth: what grows around their openings.
- * kin: who lives in its villages, each in a home as its people build them, see homes.js. small: what stands in its small places. wild: what such land is called. map: its colour there.
+ * kin: who lives in its villages, each in a home as its people build them, see homes.js. also: a second people, who share the villages and the work with them. small: what stands in its small places. wild: what such land is called. map: its colour there.
  */
 export const KINDS = {
   meadow: { name: 'Meadows', deep: ['crypt', 'crystal'], mouth: 'forest', kin: 'goblin', small: ['farm', 'circle', 'hamlet', 'camp', 'grove'], wild: ['Downs', 'Meadows', 'Fells', 'Lea'], map: [124, 160, 82] },
@@ -17,7 +17,7 @@ export const KINDS = {
   autumn: { like: 'forest', name: 'Autumn woods', ground: ['#8a6a2c', '#b5803a'], deep: ['crypt', 'roots', 'goldmine'], mouth: 'forest', kin: 'fox', small: ['hamlet', 'farm', 'tower', 'graves', 'camp'], wild: ['Goldwood', 'Rustwood', 'Harvest Woods', 'Copperleaf'], map: [196, 122, 50] },
   jungle: { like: 'forest', name: 'Jungles', ground: ['#2f6a2a', '#5f8f34'], deep: ['grotto', 'shrooms'], mouth: 'marsh', kin: 'elephant', small: ['sunken', 'camp', 'hamlet', 'grove', 'tower'], wild: ['Jungle', 'Canopy', 'Wilds', 'Vinelands'], map: [34, 122, 62] },
   savanna: { like: 'meadow', name: 'Savannas', ground: ['#a08a3a', '#cdb060'], deep: ['roots', 'crypt'], mouth: 'desert', kin: 'cat', small: ['caravan', 'circle', 'camp', 'hamlet', 'grove', 'tower'], wild: ['Savanna', 'Plains', 'Long Grass', 'Veld'], map: [206, 176, 84] },
-  gloom: { like: 'swamp', name: 'Haunted moors', ground: ['#3f4648', '#6a6f62'], deep: ['crypt', 'icecave'], mouth: 'volcano', kin: 'raven', small: ['graves', 'tower', 'witch', 'circle', 'camp'], wild: ['Moors', 'Barrows', 'Hollows', 'Graves'], map: [104, 108, 116] },
+  gloom: { like: 'swamp', name: 'Haunted moors', ground: ['#3f4648', '#6a6f62'], deep: ['crypt', 'icecave'], mouth: 'volcano', kin: 'raven', also: 'gremlin', small: ['graves', 'tower', 'witch', 'circle', 'camp'], wild: ['Moors', 'Barrows', 'Hollows', 'Graves'], map: [104, 108, 116] },
 };
 /** What lies below ground: who has built towns there, and who is found in them. Crystal, ice, gold and mushrooms are never met above. */
 export const BELOW = {
@@ -27,6 +27,8 @@ export const BELOW = {
 /** The seven that everything else is made of. */
 export const BASE = ['meadow', 'forest', 'swamp', 'snow', 'desert', 'canyon', 'volcano'];
 export const BIOMES = Object.keys(KINDS);
+/** Who lives there, the i-th of them. Where two peoples share a land they take turns. */
+export const folkOf = (biome, i = 0) => (i % 2 && KINDS[biome].also) || KINDS[biome].kin;
 export const likeOf = (biome) => KINDS[biome]?.like ?? biome;
 /** What the living stone of a place is made of, where no stone is named after it. */
 const STONES = { meadow: 'forest', blossom: 'forest', autumn: 'forest', jungle: 'swamp', savanna: 'canyon', roots: 'forest', gloom: 'volcano', crypt: 'crystal', tomb: 'desert' };

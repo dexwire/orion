@@ -46,6 +46,7 @@ const LORE = {
   shardguard: ['mag.sound', 'Cut from one piece, and told to stand there. It is good at that.', 'Four splinters fly in a fan. Close to it you have only the blade to mind.'],
   nightfang: ['r.Wolffolk', 'The moor is quiet because this one is listening.', 'It comes out of the dark in one leap. Keep your back to a wall.'],
   gravecaller: ['mag.shadow', 'Knows everyone who is buried here by name, and wakes them one by one.', 'Go for the caller, not for the bones. It is frail.'],
+  meddler: ['r.Gremlin', 'If it worked yesterday and does not today, one of these has been by. It kept the screws.', 'What it throws sparks a moment after it lands. Step out of the circle, then catch it before it runs.'],
   oldpetal: ['mag.growth', 'Every spring begins with her. She has opinions on who gets to see it.', 'Five beds of flowers burst at once. Find the gap, then it is your turn.'],
   oldreaper: ['r.Scarecrow', 'Comes when the harvest is in, and counts what is left standing.', 'Five flames in a fan. Stand close to it, and leave when the scythe goes up.'],
   oldivory: ['r.Elephantfolk', 'Remembers every traveller. None of them fondly.', 'Get out of its way, let it pass, and jump when the ground shakes.'],
