@@ -726,3 +726,9 @@ body[data-device='gamepad'] .panel canvas.web:focus { outline: none; }
 .guide span:empty { display: none; }
 @keyframes guide { to { translate: 0 -0.35rem; } }
 @media (prefers-reduced-motion: reduce) { .guide b { animation: none; } }
+/* The clip of an ability, beside what it says */
+.clip { position: relative; aspect-ratio: 1.6; border-radius: 0.8rem; overflow: hidden; background: rgb(12 18 15 / 0.55); display: grid; place-items: center; }
+.clip > svg { width: 3rem; height: 3rem; opacity: 0.25; animation: waiting 1.2s ease-in-out infinite alternate; } .clip:has(canvas.on) > svg { visibility: hidden; animation: none; }
+.clip > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.18s; } .clip > canvas.on { opacity: 1; }
+.clip-note { margin-top: -0.35rem; opacity: 0.8; } .clip-note:empty { display: none; }
+@keyframes waiting { to { opacity: 0.5; } }

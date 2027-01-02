@@ -11,7 +11,7 @@ const round = (v) => Math.round(v * 100) / 100;
 export function createPowers(w) {
   const flying = [], fields = [], later = [], { effects, zone } = w;
   const ground = (x, z, y) => zone.floor(x, z, y + 1.2);
-  const after = (time, run) => later.push({ time, run });
+  const after = (time, run, mark) => later.push({ time, run, mark });
   const mid = (f) => ({ x: f.x, y: f.y + (f.tall ?? 1.5) * 0.55, z: f.z });
 
   const hear = (s, at, k = 1) => { if (!s) return; const [name, pitch = 1, gain = 1] = [s].flat(); w.sound(name, at, { pitch, gain: gain * k }); };
@@ -95,7 +95,7 @@ export function createPowers(w) {
     if (m.self && m.do !== 'buff') me.buff(m.id, m.self, m.time);
     switch (m.do) {
       case 'bolt': shoot({ ...m, s: said, path, as, dmg, sort, el, far: far || 20, r: (m.r ?? (power >= 1 ? 1.8 : 0)) * big, size: (m.look === 'rock' ? 1 : 1.15) + power * 0.8, pierce: (sort === 'ranged' ? me.stat('pierce') | 0 : 0) + (power >= 1 && !m.r ? 2 : 0), seek: me.has('seek') }); said = null; break;
-      case 'nova': { const at = m.far ? aimed() : { x: me.x, y: me.y, z: me.z }, go = () => { const r = burstAt(at, m.r * big, dmg, sort, el, m.fx, run); spread(at, r, el, m.plain); if (top(m)) effects.spectacle.grand(at, r, el); if (m.late) hear(['boom', 1, 0.8], at); tell({ k: 'ring', ...(m.plain && { q: 1 }), ...(top(m) && { t: 1 }), at: spot(at), r: round(r), el, s: m.late ? ['boom', 1, 0.8] : said ?? 0 }); w.shake(m.dmg ? 0.35 + power * 0.3 : 0.1); }; if (m.late) { const mark = effects.circles.add(at.x, at.z, at.y, m.r, ELEMENTS[el], 1); after(m.late, () => { mark.end(); go(); }); } else go(); break; }
+      case 'nova': { const at = m.far ? aimed() : { x: me.x, y: me.y, z: me.z }, go = () => { const r = burstAt(at, m.r * big, dmg, sort, el, m.fx, run); spread(at, r, el, m.plain); if (top(m)) effects.spectacle.grand(at, r, el); if (m.late) hear(['boom', 1, 0.8], at); tell({ k: 'ring', ...(m.plain && { q: 1 }), ...(top(m) && { t: 1 }), at: spot(at), r: round(r), el, s: m.late ? ['boom', 1, 0.8] : said ?? 0 }); w.shake(m.dmg ? 0.35 + power * 0.3 : 0.1); }; if (m.late) { const mark = effects.circles.add(at.x, at.z, at.y, m.r, ELEMENTS[el], 1); after(m.late, () => { mark.end(); go(); }, mark); } else go(); break; }
       case 'cone': case 'line': {
         const reach = (m.do === 'cone' ? m.r : far) * big * (m.do === 'cone' ? 1 + me.stat('area') : 1), sx = -Math.sin(me.yaw), sz = -Math.cos(me.yaw);
         for (const f of w.foes.near(me.x, me.z, reach + 2.5)) { const dx = f.x - me.x, dz = f.z - me.z, ahead = dx * sx + dz * sz, side = Math.abs(dx * sz - dz * sx); if (ahead < -0.6 || ahead - f.r > reach || Math.abs(f.y - me.y) > 3.5) continue; if (m.do === 'cone' ? side - f.r > 0.9 + ahead * 0.75 : side - f.r > (m.wide ?? 0.9) * big) continue; strike(f, dmg, sort, run); }
@@ -231,5 +231,7 @@ export function createPowers(w) {
   }
   /** Whether a wall or a dome keeps a shot of a foe from going on. */
   const stops = (x, z, y) => fields.some((f) => f.stops && Math.abs(y - f.y) < 4.5 && (f.spots ? f.spots.some((s) => Math.hypot(x - s.x, z - s.z) < 1.1) : Math.hypot(x - f.x, z - f.z) < f.r));
-  return { cast, pads, blow, hold, see, stops, update, strike, burst(at, r, dmg, el, fx) { show({ x: at.x, y: at.y, z: at.z }, burstAt(at, r, dmg, 'spell', el, fx), el); }, count: () => flying.length + fields.length };
+  /** Nothing is left of anything, for a clip that begins again. */
+  function clear() { for (const l of later.splice(0)) l.mark?.end(); for (const s of flying.splice(0)) effects.flying.drop(s.model); for (const p of pads.splice(0)) p.web.end(); for (const f of fields.splice(0)) { f.marks.forEach((m) => m.end()); f.rocks?.end(); f.stones?.forEach((s) => effects.flying.drop(s)); } }
+  return { clear, traps: () => fields.filter((f) => f.trap), cast, pads, blow, hold, see, stops, update, strike, burst(at, r, dmg, el, fx) { show({ x: at.x, y: at.y, z: at.z }, burstAt(at, r, dmg, 'spell', el, fx), el); }, count: () => flying.length + fields.length };
 }

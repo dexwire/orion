@@ -5,7 +5,7 @@ import { createAudio } from './play/audio.js';
 import { createSession } from './net/session.js';
 import { createLocal } from './net/local.js';
 import * as mail from './net/mail.js';
-import { levelOf, sizedLook } from './rules/hero.js';
+import { levelOf, readHero, sizedLook } from './rules/hero.js';
 import { creatureById } from './art/character.js';
 import { createHud, esc } from './ui/hud.js';
 import { createFocus } from './ui/focus.js';
@@ -38,7 +38,7 @@ const pages = {
 function show(name = page) {
   const same = name === page && box.innerHTML; page = name; if (playing || making) return; const here = document.activeElement, typing = same && box.contains(here) && here.matches('input:not([type=button])'); if (typing) return; const top = box.querySelector('.scroll')?.scrollTop ?? 0;
   box.hidden = false; box.dataset.page = name; box.innerHTML = pages[name]() + (busy ? `<p class="busy">${esc(busy)}</p>` : '') + (wrong ? `<p class="wrong" role="alert">${esc(wrong)}</p>` : ''); box.inert = !!busy; if (same && box.querySelector('.scroll')) box.querySelector('.scroll').scrollTop = top; focus.first(box);
-  stage.side = name === 'title' ? 0.22 : 0.2; stage.start(...game.size); const h = name === 'heroes' || name === 'worlds' ? net.hero : null; if (h) stage.show(sizedLook(h), true); else if (name === 'title' && !same) stage.show(randomLook());
+  stage.side = name === 'title' ? 0.22 : 0.2; stage.start(...game.size); const h = name === 'heroes' || name === 'worlds' ? net.hero : null; if (h) { remember(h); stage.show(sizedLook(h), true); } else if (name === 'title' && !same) stage.show(randomLook());
 }
 /** Runs something that takes a while, and shows what goes wrong with it. */
 async function during(text, work) { if (busy) return; busy = text; wrong = ''; if (box.contains(document.activeElement)) document.activeElement.blur(); show(); try { await work(); } catch (e) { console.warn(e); wrong = e.message || 'That did not work. Try again.'; audio.ui('poor'); } finally { busy = ''; if (!playing) show(); } }
@@ -46,7 +46,7 @@ const go = {
   to: (d) => { wrong = ''; show(d.id); },
   alone: () => during('One moment', async () => { net.use(createLocal(localStorage)); if (!net.account) await net.act('signup', { name: 'Traveller' }); await net.act('hello'); home(); }),
   /** Only to look at, before anyone plays. */
-  tree: () => { wrong = ''; box.hidden = true; box.innerHTML = ''; panels.gaze(() => { show('title'); box.querySelector('[data-go="tree"]')?.focus(); }); },
+  tree: () => { wrong = ''; box.hidden = true; box.innerHTML = ''; stage.stop(); panels.gaze(() => { show('title'); box.querySelector('[data-go="tree"]')?.focus(); }); },
   /** Most browsers only let a page close itself if it was opened as an app or by another page. Everywhere else it says goodbye. */
   quit: () => during('Saving', async () => { net.backend?.save?.(); await new Promise((r) => setTimeout(r, 250)); if (document.fullscreenElement) await document.exitFullscreen().catch(() => {}); net.use(null); page = 'bye'; window.close(); }),
   online: () => during('Finding your worlds', arrive),
@@ -64,6 +64,9 @@ async function arrive() { await connect(); if (!net.account) { page = 'name'; re
 const forms = {
   signup: (v) => during('One moment', async () => { tried = v.name.trim(); await connect(); await net.act('signup', { name: tried }); if (!(await until(() => net.account))) throw new Error('That did not work. Try again.'); await arrive(); }),
 };
+/** What the hero looks like whom one played last, for the skill tree on the title screen, where nobody is signed in yet. */
+const remember = (h) => { if (h) store.set('orion.self', { look: sizedLook(h), arm: h.arm ?? null }); };
+function self() { if (net.hero) return { look: sizedLook(net.hero), arm: net.hero.arm }; const kept = store.get('orion.self', null); if (kept) return kept; const alone = store.get('orion.alone', null)?.heroes, row = alone?.find((h) => h.id === store.get('orion.hero.true', null)) ?? alone?.[0]; if (!row) return null; const h = readHero(row.data); return { look: sizedLook(h), arm: h.arm }; }
 function home() { const all = net.heroes(), last = store.get(`orion.hero.${net.alone}`, null); net.heroId = (all.find((h) => h.id === last) ?? all[0])?.id ?? null; page = 'heroes'; if (!all.length) setTimeout(make); else setTimeout(show); }
 function make() {
   if (making) return; box.hidden = true; stage.side = 0.2; making = creator({ look: randomLook(), input, focus, audio, stage, done: async (look, name) => {
@@ -85,7 +88,7 @@ async function again() { await connect(true); await net.act('hello'); await net.
 async function travel(world) {
   if (playing) return; // a second click while the first is on its way
   wrong = '';
-  if (!net.heroId) return show('heroes'); playing = true; box.hidden = true; stage.stop(); stage.hide(); input.grab(); await game.travel(world, 'land'); if (!playing) return; if (!game.place) { leave(true); wrong = `The way into ${world.name} was cut short. Try again.`; show('worlds'); } else if (!store.get('orion.told', false)) { store.set('orion.told', true); ui.toast(input.device === 'gamepad' ? 'Left stick to move, A to jump, RT to attack. Up on the pad is where you learn.' : input.device === 'touch' ? 'Drag on the left to move, on the right to look.' : 'W A S D to move, Space to jump, click to attack. Tab is where you learn.'); }
+  if (!net.heroId) return show('heroes'); playing = true; box.hidden = true; stage.stop(); stage.hide(); input.grab(); remember(net.hero); await game.travel(world, 'land'); if (!playing) return; if (!game.place) { leave(true); wrong = `The way into ${world.name} was cut short. Try again.`; show('worlds'); } else if (!store.get('orion.told', false)) { store.set('orion.told', true); ui.toast(input.device === 'gamepad' ? 'Left stick to move, A to jump, RT to attack. Up on the pad is where you learn.' : input.device === 'touch' ? 'Drag on the left to move, on the right to look.' : 'W A S D to move, Space to jump, click to attack. Tab is where you learn.'); }
 }
 /** to: the page it ends on. */
 function leave(quiet = false, to = 'worlds') { panels.close(); game.leave(); ui.show(false); ui.loading(null); ui.show(false); if (!quiet) net.act('leave').catch(() => {}); net.backend?.save?.(); input.free(); input.open = true; playing = false; document.querySelector('#loading').hidden = true; if (net.backend) { net.backend.watch('zone', null, null); show(to); } }
@@ -96,7 +99,7 @@ game.onFailed = (world, e) => {
 };
 game.onKicked = () => { if (!playing) return; leave(true); wrong = 'You are back at the start: that world was closed, or you opened the game somewhere else.'; show('worlds'); };
 
-panels.outside({ get travel() { return playing ? null : travel; }, refresh() { if (!playing && !making && (page === 'worlds' || page === 'heroes')) show(); } });
+panels.outside({ self, get travel() { return playing ? null : travel; }, refresh() { if (!playing && !making && (page === 'worlds' || page === 'heroes')) show(); } });
 panels.wire(box);
 box.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) { audio.ui('tick'); go[b.dataset.go](b.dataset, b); } });
 box.addEventListener('submit', (e) => { const f = forms[e.target.dataset.form]; if (!f) return; e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); if (v.name.trim()) f(v); });
