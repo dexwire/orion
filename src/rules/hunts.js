@@ -1,0 +1,36 @@
+// What the jobs of a hero count, and how nobody ever has to wait to finish one: a land only asks for what it has enough of, and foes that were beaten already come back early for a job that would run short.
+import { denOf, foeById, livesIn, membersOf } from './foes.js';
+
+const MINUTE = 60e3, BACK = { foe: 5 * MINUTE, big: 12 * MINUTE, cave: 12 * MINUTE, boss: 25 * MINUTE };
+/** How long a foe stays away once it is beaten. id: which one, as in its pack. */
+export const backOf = (kind, id) => { const k = foeById(kind); return k.boss ? BACK.boss : k.big ? BACK.big : denOf(id) ? BACK.cave : BACK.foe; };
+/** How long ago a foe has to have fallen before a job can call it back, and how far from everybody it then stands up: in the same place, and with rock between. */
+export const EARLY = 20e3, ALOOF = 30, APART = 12;
+/** How many a hunt asks for: of one kind, and of anything that lives in a place. */
+export const SOME = 6, MANY = 10;
+/** Whether a foe that fell counts for a job. gain: { foe: its kind, den: the dungeon it lived in, boss }. */
+export const counts = (j, gain) => (j.kind === 'boss' ? gain.boss && gain.den === j.zone : j.kind === 'any' ? gain.den === j.zone : j.kind === 'wild' ? !gain.den && livesIn(j.zone).includes(gain.foe) : j.kind === gain.foe);
+/** The kinds of foe of which these packs have enough for a hunt: a map of kind to how many. The big ones go alone. */
+export function plenty(packs) {
+  const many = new Map(); for (const p of packs) if (!p.lord) for (const m of membersOf(p)) many.set(m.kind, (many.get(m.kind) ?? 0) + 1);
+  return new Map([...many].filter(([, n]) => n >= SOME));
+}
+/** The fallen foes that have to come back early, because a job needs more than are still about: a set of ids. jobs: those of one hero in this world. packs: with their members. dead(id): whether that one has fallen. open(section): whether one gets there. */
+export function missing(jobs, packs, dead, open = () => true) {
+  const out = new Set();
+  for (const j of jobs) {
+    if (j.have >= j.need || (j.deed && j.kind !== 'spy') || ['gather', 'steal', 'trial'].includes(j.kind)) continue;
+    const placed = ['boss', 'any', 'spy'].includes(j.kind), gone = []; let left = 0; // those jobs name the place themselves
+    for (const p of packs) {
+      if (!open(p.section) || (!placed && j.section !== undefined && p.section !== j.section)) continue;
+      for (const m of p.members) if (j.kind === 'spy' ? p.id === j.zone : counts(j, { foe: m.kind, den: denOf(m.id), boss: foeById(m.kind).boss })) { if (dead(m.id)) gone.push(m.id); else left++; }
+    }
+    if (left < j.need - j.have) for (const id of gone) out.add(id);
+  }
+  return out;
+}
+/** Who has fallen in a dungeon that is done: the one who rules it, or else its big one, is beaten. Nobody, as long as it is not: whoever died on the way in goes on where they were. packs: those of the dungeon. */
+export function cleared(packs, dead) {
+  const lords = packs.some((p) => p.boss) ? packs.filter((p) => p.boss) : packs.filter((p) => p.lord); if (!lords.length || !lords.every((p) => p.members.every((m) => dead(m.id)))) return [];
+  return packs.flatMap((p) => p.members.filter((m) => dead(m.id)).map((m) => m.id));
+}
