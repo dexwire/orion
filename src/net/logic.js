@@ -13,10 +13,10 @@ import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
 import { EARLY, backOf, counts, needOf } from '../rules/hunts.js';
-import { healthOf, learnsFrom, paceOf, xpOf } from '../rules/loadout.js';
+import { healthOf, learnsFrom, paceOf, teaches, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
-import { LANDS, OPENED, QUESTS, questMark, split, wayOn } from '../rules/sections.js';
+import { LANDS, OPENED, QUESTS, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
 export const TABLES = {
@@ -360,7 +360,7 @@ const ACTS = {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account); id = text(id, 12); if (!/^(d\d+)?l\d+$/.test(id)) no('There is nothing here.');
     const { mine: had, now } = takenBy(ctx, hero, actor.world); if (!isBack(had, id, ctx.now)) no('Somebody has been here already. It was you.');
     had[id] = now; hero.stolen = (hero.stolen ?? 0) + 1; for (const j of jobsOf(hero)) if (j.kind === 'steal' && j.zone === id && j.world === actor.world) j.have = j.need;
-    save(ctx, row, hero); reward(ctx, row.account, { xp: 3, gold: Math.round((14 + num(level, 1, TOP) * 5) * (0.8 + ctx.random() * 0.4)), finds: ctx.random() < 0.4 ? [findOf(ctx.random())] : undefined });
+    save(ctx, row, hero); reward(ctx, row.account, { xp: 3 * Math.min(1, learnsFrom(levelOf(hero), num(level, 1, TOP), TOP)), gold: Math.round((14 + num(level, 1, TOP) * 5) * (0.8 + ctx.random() * 0.4)), finds: ctx.random() < 0.4 ? [findOf(ctx.random())] : undefined });
   },
   /** Gold out of the pocket of a foe that has not noticed, or, with asked, from one that was charmed and gives it away. Half the XP of beating it. */
   pocket(ctx, { id, level, kind, asked }) {
@@ -385,7 +385,7 @@ const ACTS = {
     if (!foe && !(['boss', 'any'].includes(kind) && /^d\d+$/.test(zone)) && !(kind === 'wild' && livesIn(zone).length) && !QUIET[kind]?.(zone)) no('Nobody asked for that.');
     section = kind !== 'trial' && Number.isInteger(section) && section >= 0 && section < LANDS ? section : undefined; // the land that asked for it. Trials belong to none
     if (jobsOf(hero).some((j) => j.kind === kind && j.zone === zone && j.world === actor.world && j.section === section)) no('You are on that already.');
-    level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, section, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
+    level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, section, level, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
     if (kind === 'trial') { const t = trialOf(zone, hero); if (!t) no('You have passed every trial of this.'); return take({ name: t.name, hint: t.text, need: t.need, deed: t.deed, xp: t.xp, gold: 20 * (t.rank + 1) }); }
     if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: 4 + tier, gold: 20 + tier * 10 }); }
     if (kind === 'steal') regrow(ctx, hero, actor.world, [zone], 1); // stolen once more
@@ -400,7 +400,7 @@ const ACTS = {
     if (j.kind === 'gather') { const left = (hero.stock?.[j.zone] ?? 0) - j.need; hero.stock = { ...hero.stock, [j.zone]: Math.max(0, left) }; if (!hero.stock[j.zone]) delete hero.stock[j.zone]; } // they are handed over
     if (j.kind === 'trial') hero.trials = { ...hero.trials, [j.zone]: (hero.trials?.[j.zone] ?? 0) + 1 };
     save(ctx, row, hero); counted(ctx, j);
-    reward(ctx, row.account, { gold: j.gold, xp: j.xp });
+    reward(ctx, row.account, { gold: j.gold, xp: teaches(j, levelOf(hero)) });
   },
   dropBounty(ctx, { id }) { const { row, hero } = mine(ctx); hero.jobs = jobsOf(hero).filter((q) => q.id !== id); save(ctx, row, hero); },
   /** Buys the way into the next land, for everyone in this world. Those who are there pay the same each, and whoever has less gives what they have. land: the newest one that is open, so that nobody buys two by accident. */
@@ -412,6 +412,12 @@ const ACTS = {
     const paid = {}; all.forEach((a, i) => { paid[a.account] = parts[i]; if (parts[i]) { a.hero.gold -= parts[i]; save(ctx, a.row, a.hero); } });
     ctx.db.marks.put({ id: `${world}/${OPENED}`, world, name: OPENED, value: land + 1 }); for (const name of way.done) ctx.db.marks.del(`${world}/${name}`);
     tell(ctx, zone, row.account, { k: 'opened', land: land + 1, by: row.name, paid });
+  },
+  /** Somebody comes into a land. The first time, that gives it its level for good. */
+  settle(ctx, { land }) {
+    const { row } = mine(ctx), { world } = ctx.db.actors.get(row.account); if (!Number.isInteger(land) || land < 0 || land > Math.min(LANDS - 1, markOf(ctx, world, OPENED))) no('That land is closed.');
+    const name = levelMark(land), fixed = (i) => markOf(ctx, world, levelMark(i)); if (fixed(land)) return;
+    ctx.db.marks.put({ id: `${world}/${name}`, world, name, value: landLevel(land, fixed, ctx.db.actors.where('world', world).map((a) => ctx.db.heroes.get(a.hero)).filter(Boolean).map((h) => levelOf(readHero(h.data)))) });
   },
   build(ctx, { id }) {
     const { row, hero } = mine(ctx), actor = ctx.db.actors.get(row.account), p = PROJECTS[id], done = markOf(ctx, actor.world, `town:${id}`);

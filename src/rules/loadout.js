@@ -143,3 +143,5 @@ const PACE = [1, 0.8, 0.6, 0.5, 0.45, 0.45, 0.43, 0.42, 0.41, 0.4];
 export const paceAt = (level) => PACE[clamp(level, 1, PACE.length) - 1];
 /** The same for a hero. XP that is not spent yet counts, so that nobody learns faster by saving it up. */
 export const paceOf = (hero) => paceAt(levelFor(spentOn(hero) + hero.xp));
+/** The XP that a finished job of a land gives a hero of such a level. It fades like that for foes, and is never more than what was promised. Trials, and jobs from before lands had levels, always give all of it. */
+export const teaches = (j, hero) => (j.section === undefined || !j.level ? j.xp : j.xp * Math.min(1, learnsFrom(hero, j.level, 20)));

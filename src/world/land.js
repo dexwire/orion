@@ -4,7 +4,7 @@ import { layTrails } from './trails.js';
 import { OPEN } from '../rules/open.js';
 import { CAP, ISLE, KEEP, MIRROR, OAK_FORT, PYRAMID, SNOW_ISLE, WALL, WELL } from '../art/shape.js';
 import { mix, noise, random, smooth } from '../art/noise.js';
-import { castOf, foeLevel, insideOf, kinOf, membersOf } from '../rules/foes.js';
+import { castOf, insideOf, kinOf, membersOf } from '../rules/foes.js';
 import { Zone, seedOf, turned } from './zone.js';
 import { BASE, BELOW, KINDS, climateOf, likeOf } from './biomes.js';
 import { homeOf } from './homes.js';
@@ -325,8 +325,8 @@ export function createLand(worldSeed) {
     within(x, y, z) { const all = below.get(Math.floor(x / 8) * 1000 + Math.floor(z / 8)); if (all) for (const c of all) if (c.holds(x, y, z)) return c; return null; },
     /** How far into the wild a spot is, from 0 to 1. A dungeon goes on from where its opening is. */
     deep(x, z, y) { const cave = y === undefined ? null : this.within(x, y, z); if (!cave) return depth(x, z); const from = Math.min(0.55, depth(cave.mouth.x, cave.mouth.z)); return from + (1 - from) * cave.deep(x, z); },
-    /** Foes are as strong as the heroes near the town, and up to two levels above them in the lands that open last. */
-    levelAt(x, z, y) { const cave = y === undefined ? null : this.within(x, y, z); return foeLevel(this.span[0] + (this.span[1] - this.span[0]) * this.deep(x, z, y) + sections.tough(cave ? cave.section : sections.at(x, z))); },
+    /** The level of the land that a spot belongs to, above and below the ground. In town, that of the first. */
+    levelAt(x, z, y) { const cave = y === undefined ? null : this.within(x, y, z); return sections.levels[Math.max(0, cave ? cave.section : sections.at(x, z))]; },
     spawn: { x: 0, z: 10, yaw: 0 },
     haven(x, z, y) { const cave = y === undefined ? null : land.within(x, y, z); if (cave) return !!cave.town && Math.hypot(x - cave.town.x, z - cave.town.z) < cave.town.r + 1; return (Math.hypot(x, z) < 44 || villages.some((v) => Math.hypot(x - v.x, z - v.z) < v.r + 2) || resting(x, z)); },
   });
