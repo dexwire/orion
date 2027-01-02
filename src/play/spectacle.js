@@ -11,7 +11,7 @@ const TAU = Math.PI * 2, { sin, cos, min, max, floor, abs } = Math;
 const MOST = 110; // of one shape at once
 
 /** One shape out of several, with colours from its foot to its tip. parts: [geometry, colour below, colour above]. */
-function shape(...parts) {
+export function shape(...parts) {
   const at = [], normal = [], color = [], c = new THREE.Color(), d = new THREE.Color();
   for (const [g0, low, high = low] of parts) {
     const g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, p = g.attributes.position, n = g.attributes.normal;

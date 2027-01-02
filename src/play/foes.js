@@ -49,6 +49,7 @@ export function createFoes(w) {
   function build(f) {
     f.made = true;
     const put = (model) => { if (!foes.has(f.id) || foes.get(f.id) !== f) { model.dispose?.(); return; } f.model = model; model.root.scale.multiplyScalar(f.kindOf.scale ?? 1); scene.add(model.root); f.seen = 0; };
+    if (w.bodyOf) return put(w.bodyOf(f));
     if (f.kindOf.rock) { const boss = f.kindOf.boss ? f.type : null; put(createRockMonster(f.seed % 3, stoneOf(f.biome), boss)); if (boss) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; }
     else { const look = plainLook(lookOf(f.type, f.seed, zone.clan)); f.weapon = look.weapon ?? 0; loadLook(look).then(() => put(createCharacter(look))).catch((e) => console.error(e)); }
   }
@@ -79,7 +80,7 @@ export function createFoes(w) {
   // ---------------------------------------------------------------- Being hit
   /** The hero here lands a blow. */
   function strike(f, damage, fx, el, { crit, from = w.me, as = hitOf(el), path, sort, plain } = {}) {
-    if (f.hp <= 0) return; const bite = biteOf(f.type, as), unseen = !f.target && !f.angry, sly = unseen && w.me.sneak && sort !== 'pet' ? 1.5 : 1; damage = Math.round(damage * bite * sly * (f.fx.weak > 0 ? 1.3 : 1) * (1 - (f.boon?.guard ?? 0)));
+    if (f.hp <= 0) return; const bite = f.plain ? 1 : biteOf(f.type, as), unseen = !f.target && !f.angry, sly = unseen && w.me.sneak && sort !== 'pet' ? 1.5 : 1; damage = Math.round(damage * bite * sly * (f.fx.weak > 0 ? 1.3 : 1) * (1 - (f.boon?.guard ?? 0)));
     f.by = { path, sort }; if (damage > 0) { if (crit) w.deed('crit'); if (unseen && sort !== 'pet') w.deed('unseen'); if (sly > 1) word(f, 'Sneak attack', '#c8a8ff'); else if (bite !== 1) word(f, bite > 1 ? 'Weak' : 'Resists', bite > 1 ? '#ffb03c' : '#9aa8b8'); } f.hp = Math.max(f.hp > 0 && damage < f.hp ? 1 : 0, f.hp - damage); f.owed = 0.8; f.shown = 5;
     blows.push([f.id, damage, fx, round(from.x), round(from.z)]); if (fx && (fx.root || fx.stun || fx.lift || fx.sleep)) f.heldEl = el; struck(f, fx, from, w.id(), damage > 0);
     const at = { x: f.x, y: f.y + f.tall * 0.6, z: f.z }; effects.hit(at, el, crit ? 1.7 : 1, plain); if (f.kindOf.rock) effects.chip(at); if (damage > 0) w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(damage), crit ? '#ffd23c' : bite > 1 ? '#ffb86a' : bite < 1 ? '#a8b4c2' : '#ffffff', crit || sly > 1);
@@ -261,7 +262,7 @@ export function createFoes(w) {
       if (f.gone) { f.gone += dt; f.down = Math.max(0.95, f.down - dt * 0.4); if (f.gone > 1.5 && f.model) { f.model.root.position.y -= dt * 1.2; f.model.root.scale.multiplyScalar(1 - dt * 1.3); } else if (f.model) { f.model.pose(f, dt, w.time()); f.model.root.position.set(f.x, f.y, f.z); } if (f.gone > 3) retire(f); continue; }
       f.owed = Math.max(0, (f.owed ?? 0) - dt); f.freeze = Math.max(0, f.freeze - dt); f.shown = Math.max(0, (f.shown ?? 0) - dt);
       for (const k in f.fx) f.fx[k] = Math.max(0, f.fx[k] - dt); f.stun = Math.max(f.fx.stun ?? 0, f.fx.sleep ?? 0);
-      if (f.fx.burn > 0) { f.burnt += dt; if (Math.random() < dt * 8) effects.field(f.x, f.z, f.y + 0.4, f.r, f.burnEl ?? 'fire'); if (f.burnt > 0.5) { f.burnt = 0; if (f.burner === w.id()) { const d = Math.max(1, Math.round((3 + me.stat('ember')) * me.base.scale * (1 + me.stat('spell')) * biteOf(f.type, hitOf(f.burnEl ?? 'fire', 'spell')))); f.hp = Math.max(1, f.hp - d); blows.push([f.id, d, 0, f.x, f.z]); w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(d), ELEMENTS[f.burnEl ?? 'fire'][0]); } } }
+      if (f.fx.burn > 0) { f.burnt += dt; if (Math.random() < dt * 8) effects.field(f.x, f.z, f.y + 0.4, f.r, f.burnEl ?? 'fire'); if (f.burnt > 0.5) { f.burnt = 0; if (f.burner === w.id()) { const d = Math.max(1, Math.round((3 + me.stat('ember')) * me.base.scale * (1 + me.stat('spell')) * (f.plain ? 1 : biteOf(f.type, hitOf(f.burnEl ?? 'fire', 'spell'))))); f.hp = Math.max(1, f.hp - d); blows.push([f.id, d, 0, f.x, f.z]); w.text({ x: f.x, y: f.y + f.tall, z: f.z, tall: 0 }, String(d), ELEMENTS[f.burnEl ?? 'fire'][0]); } } }
       if (f.fx.slow > 0 && Math.random() < dt * 4) effects.field(f.x, f.z, f.y + 0.3, f.r, 'ice'); 
       if (f.boon) { if ((f.boon.left -= dt) <= 0) f.boon = null; else if (Math.random() < dt * 9) effects.trail({ x: f.x, y: f.y + Math.random() * f.tall, z: f.z }, f.boon.el ?? 'gold', 1.6); }
       if (f.mine) { if (f.stun > 0) { move(f, dt, null, 0); } else think(f, dt); }
