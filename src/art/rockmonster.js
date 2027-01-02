@@ -21,6 +21,7 @@ const LOOKS = {
   magma: { stones: ['#2c2628', '#382c2a', '#241f24'], cover: '#7a2c14', from: 0.75, glow: '#ffa01c', core: '#fff6c0', crystal: ['#e0480c', '#ffe05c'], size: 1.18 },
   goldmine: { stones: ['#4f443c', '#5a4c3e', '#463e3a'], cover: '#c8963c', from: 0.62, glow: '#ffc21c', core: '#fffbd8', crystal: ['#d8941c', '#fff0a0'], size: 1.13 },
   grotto: { grows: ['#2f6a3a', '#8fd87a'], stones: ['#4a6462', '#56706a', '#40585c'], cover: '#6fa04a', from: 0.55, glow: '#4af0d8', core: '#efffff', crystal: ['#1f8a9a', '#a8fff0'], size: 1.06 },
+  end: { stones: ['#1d1a24', '#26212c', '#17151d'], cover: '#37303c', from: 0.9, glow: '#ff7a1c', core: '#fff6d0', crystal: ['#b8240c', '#ffcf5c'], size: 1 }, // black glass around a sun that went out
   icecave: { stones: ['#5f86b4', '#6f98c4', '#5478a8'], cover: '#d8f2ff', from: 0.45, glow: '#7af0ff', core: '#f4ffff', crystal: ['#2f7ad0', '#c8f4ff'], size: 1.1 },
 };
 
@@ -65,6 +66,20 @@ function dressBoss(boss, chest, head) {
       for (let i = 0; i < 12; i++) chest.add(ball(10, 8), i % 3 ? '#86b84a' : '#5cf0d0', { at: [Math.sin(i * 0.52 - 1.3) * 0.92, 0.1 + ((i * 7) % 5) * 0.12, -Math.cos(i * 0.52 - 1.3) * 0.72 + (i > 5 ? 0.05 : 0)], scale: 0.07 + (i % 3) * 0.025, finish: i % 3 ? 'gloss' : 'glow' });
       for (let i = 0; i < 5; i++) chest.add(limb([[-0.3 + i * 0.15, 0.6, 0.62], [-0.36 + i * 0.17, 1.4 + (i % 2) * 0.3, 0.8]], [0.03, 0.012], 5), '#5a7038', { top: '#a9b45c' }).add(limb([[-0.355 + i * 0.168, 1.3 + (i % 2) * 0.3, 0.78], [-0.37 + i * 0.172, 1.62 + (i % 2) * 0.3, 0.84]], [0.065, 0.065], 8), '#6a4528', { top: '#9a6a3c' });
     }
+  }
+  if (boss === 'worldend') {
+    // An eclipse in its chest, what is left of a sun's rays behind its shoulders, and a crown of black glass with fire along the edges
+    if (chest) {
+      const face = new Kit().add(ball(26, 18), '#ffb43c', { scale: [0.5, 0.5, 0.16], finish: 'glow', top: '#fff0b0' }).add(ball(26, 18), '#08060c', { at: [0, 0, -0.1], scale: [0.37, 0.37, 0.13], finish: 'gloss' });
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, long = i % 2 ? 0.2 : 0.36; face.add(cone(0.06, long, 4), '#ff7a1c', { at: [Math.cos(a) * (0.5 + long / 2), Math.sin(a) * (0.5 + long / 2), -0.02], rot: [0, 0, a - Math.PI / 2], top: '#ffe89a', finish: 'glow' }); }
+      chest.include(face, { at: [0, 0.06, -0.72], rot: [-0.08, 0, 0] });
+      const wheel = new Kit(), broken = new Set([3, 8, 9]);
+      for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; if (broken.has(Math.floor(i / 2))) continue; wheel.add(box(), '#2a2430', { at: [Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0], rot: [0, 0, a], scale: [0.2, 0.37, 0.16], finish: 'stone', top: '#3c3444' }).add(box(), '#ff8a2a', { at: [Math.cos(a) * 1.33, Math.sin(a) * 1.33, 0], rot: [0, 0, a], scale: [0.05, 0.34, 0.1], finish: 'glow' }); }
+      for (let i = 0; i < 13; i++) { const a = (i / 13) * Math.PI * 2 + 0.12, long = i % 2 ? 0.55 : 0.95; if (broken.has(i)) continue; wheel.add(cone(0.14, long, 4), '#1c1822', { at: [Math.cos(a) * (1.55 + long / 2), Math.sin(a) * (1.55 + long / 2), 0], rot: [0, 0, a - Math.PI / 2], scale: [1, 1, 0.5], top: '#ff9a3c', finish: 'gloss' }); }
+      chest.include(wheel, { at: [0, 0.75, 0.72], rot: [0.12, 0, 0.3] });
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) chest.add(cone(0.17, 0.95 - i * 0.2, 5), '#17141c', { at: [s * (0.72 + i * 0.17), 0.72 - i * 0.16, 0.05 + i * 0.1], rot: [0.15, 0, -s * (0.3 + i * 0.4)], top: '#ff7a2a', finish: 'gloss' });
+    }
+    if (head) spikes(head, 7, 0.46, [0, 0.52, 0.02], (kit, t, at, lean) => kit.add(cone(0.1, 1.05 - Math.abs(t) * 0.5, 4), '#17141c', { at, rot: [-0.1, 0, lean], top: '#ffb04a', finish: 'gloss' }));
   }
   if (boss === 'icelair') {
     if (head) {

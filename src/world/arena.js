@@ -14,7 +14,7 @@ export function layArena(land, { map, n, half, trodden }) {
   const { sections } = land, last = sections.list.length - 1, rand = random(seedOf(`arena ${land.seed}`)), far = ROUND + SLOPE, height = land.ground;
   // What has to stay as it is, with how much room it needs, and what may go, with how much it would be missed
   const firm = [...land.villages.map((v) => [v, v.r + 6]), ...land.places.map((p) => [p, (p.r ?? 10) + 5]), ...land.marks.map((m) => [m, (m.r ?? 6) + 3]), ...[...land.ponds, ...land.pools].map((p) => [p, p.r + 4]), ...land.folk.map((f) => [f, 3]), ...land.drums.map((d) => [d, 4]), ...land.isles.map((i) => [i, 26]),
-    ...land.caves.flatMap(({ cave, x, z, dx, dz }) => [[{ x, z }, 14], [{ x: x + dx * 12, z: z + dz * 12 }, 17], [{ x: x - dx * 9, z: z - dz * 9 }, 6], ...cave.dug.map((c) => [c, c.r + 2])])];
+    ...land.caves.flatMap(({ cave, x, z, dx, dz }) => [[{ x, z }, 14], [{ x: x + dx * 12, z: z + dz * 12 }, 17], [{ x: x - dx * 9, z: z - dz * 9 }, 6], ...cave.dug.map((c) => [c, c.r + 4 - SLOPE])])]; // over a cave there can be a slope, but not the floor
   const wild = land.packs.filter((p) => !p.cave && p.section === last), finds = land.finds.filter((f) => !f.cave && f.section === last), home = sections.list[last];
   /** How bad a spot is, or nothing if it does not go there. tight: how much closer to other things it may be. */
   const score = (x, z, tight) => {
@@ -25,7 +25,7 @@ export function layArena(land, { map, n, half, trodden }) {
     return (high - low) * 1.2 + gone(wild, ROUND + 6).reduce((s, p) => s + (p.giant ? 9 : 3), 0) + gone(finds, ROUND + 2).length * 1.2 + Math.abs(road - 30) * 0.06 + (road < 12 ? 2 : 0) + Math.hypot(x - home.x, z - home.z) * 0.02;
   };
   let spot = null, least = Infinity;
-  for (const tight of [0, 4, 8, 12]) { for (let x = -land.rim; x <= land.rim; x += 5) for (let z = -land.rim; z <= land.rim; z += 5) { const s = score(x, z, tight); if (s < least) { least = s; spot = { x, z }; } } if (spot) break; }
+  for (let tight = 0; tight <= 24 && !spot; tight += 3) { for (let x = -land.rim; x <= land.rim; x += 5) for (let z = -land.rim; z <= land.rim; z += 5) { const s = score(x, z, tight); if (s < least) { least = s; spot = { x, z }; } } }
   spot ??= { x: home.x, z: home.z }; const { x, z } = spot;
   let sum = 0, many = 0; for (let i = 0; i < 32; i++) for (const d of [0.4, 0.7, 1]) { const a = (i / 32) * TURN; sum += height(x + Math.cos(a) * d * far, z + Math.sin(a) * d * far); many++; }
   const y = sum / many, out = (o) => Math.hypot(o.x - x, o.z - z);
@@ -35,7 +35,8 @@ export function layArena(land, { map, n, half, trodden }) {
   for (let j = Math.floor(z - far) + half; j <= z + far + 1 + half; j++) for (let i = Math.floor(x - far) + half; i <= x + far + 1 + half; i++) {
     const d = Math.hypot(i - half - x, j - half - z), k = j * n + i; let h = mix(y, map[k], smooth(ROUND + 1.5, far, d)); if (d > ROUND + 2) for (const { cave } of land.caves) h = cave.cover(i - half, j - half, h); map[k] = h;
   }
-  const clear = (o, r = o.r ?? 0) => out(o) < ROUND + 3 + Math.min(3, r), moved = new Map(near);
+  const crowns = { oak: 11, tree: 7, mangrove: 8, palm: 6, snowpine: 6, pine: 6, deadtree: 5 }, under = new Set(land.props.filter((p) => crowns[p.kind] && out(p) < ROUND + crowns[p.kind] * (p.scale ?? 1)).map((p) => `${p.x},${p.z}`)); // no branches over the floor
+  const clear = (o, r = o.r ?? 0) => under.has(`${o.x},${o.z}`) || out(o) < ROUND + 3 + Math.min(3, r), moved = new Map(near);
   for (const [o, was] of moved) { const by = height(o.x, o.z) - was; if (o.y !== undefined) o.y += by; for (const k of ['top', 'bottom', 'peak']) if (o[k] !== undefined) o[k] += by; }
   for (const c of land.colliders) if (clear(c, c.r ?? Math.max(c.w, c.d) / 2)) c.off = true;
   const drop = (list, gone) => { for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1); }, lost = new Set();

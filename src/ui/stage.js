@@ -48,7 +48,7 @@ export function createStage(renderer) {
     /** One of the foes, at home. hidden: only its shape can be seen. */
     async showFoe(id, seed, at, hidden) {
       stage.land(at); const text = `${id} ${seed} ${at}`; if (text === shown) { veil(hidden); return; } shown = text; const k = foeById(id); let next, weapon = 0;
-      if (k.rock) next = createRockMonster(seed % 3, stoneOf(at), k.boss ? id : null); else { const look = plainLook(lookOf(id, seed)); weapon = look.weapon ?? 0; await loadLook(look); if (text !== shown) return; next = createCharacter(look); }
+      if (k.rock) next = createRockMonster(seed % 3, k.world ? 'end' : stoneOf(at), k.boss ? id : null); else { const look = plainLook(lookOf(id, seed)); weapon = look.weapon ?? 0; await loadLook(look); if (text !== shown) return; next = createCharacter(look); }
       foe = k; move = null; turn = Math.PI + 0.35; f = { ...blank(), kind: k.rock ? 'rock' : 'foe', type: id, kindOf: k, weapon, boss: k.boss }; if (k.boss && k.rock) f.figure = { move: null, left: 0, total: 1, tired: 0, ram: false, awake: true, most: 9 }; put(next, k.scale ?? 1); tall = heightOf(); veil(hidden);
     },
     /** Shows one of its attacks. */

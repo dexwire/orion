@@ -23,6 +23,9 @@ export const MOODS = {
   jungle: { fog: '#8fb48a', near: 14, far: 88, top: '#3f8f9c', middle: '#8cc49c', low: '#d8e8a4', sun: '#fff0b0', power: 3.5, fill: 1.05 },
   savanna: { fog: '#e6cf96', near: 34, far: 150, top: '#4f94c0', middle: '#c8d0b4', low: '#fbe0a0', sun: '#ffd890', power: 3.8, fill: 0.8 },
   gloom: { fog: '#7c868a', near: 8, far: 76, top: '#3f4a58', middle: '#77848c', low: '#a8aca4', sun: '#d8e0e4', power: 1.7, fill: 0.95 },
+  // Where the world ends, before and after its boss has fallen
+  end: { fog: '#3a1c24', near: 30, far: 190, top: '#0d0a18', middle: '#33162a', low: '#c8502a', sun: '#ffa070', power: 1.9, fill: 0.62, shine: 0.5 },
+  dawn: { fog: '#f0cf9c', near: 50, far: 200, top: '#3f86c8', middle: '#b8d0d8', low: '#ffe0a0', sun: '#ffe2a8', power: 4.0, fill: 0.85 },
   // Up on the owls' island, with a view over the whole valley
   sky: { fog: '#c2d9e8', near: 60, far: 185, top: '#2f6fb8', middle: '#8cc4e8', low: '#f4e6cc', sun: '#fff0cc', power: 3.5, fill: 0.75 },
   // Below the ground, the sun stands for a faint light from above.

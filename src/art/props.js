@@ -111,6 +111,15 @@ function deadtree({ seed }) {
   return kit;
 }
 
+/** One of the broken stones around the end of a world: black glass, with fire in the cracks. */
+function monolith({ seed = 0 }) {
+  const rand = random(seed * 5 + 3), kit = new Kit(), tall = [6.6, 5.2, 7.4][seed % 3], lean = (rand() - 0.5) * 0.14;
+  const part = new Kit().add(rod(0.62, 1.05, tall, 5), '#16131b', { at: [0, tall / 2 - 0.5, 0], scale: [1, 1, 0.62], top: '#3a2c38', finish: 'gloss' }).add(cone(0.62, 1.5, 5), '#2c2230', { at: [0.06, tall + 0.2, 0], rot: [0, 0, -0.06], scale: [1, 1, 0.62], top: '#8a4a30', finish: 'gloss' });
+  for (let i = 0; i < 5; i++) part.add(box(), i % 2 ? '#ff6a1c' : '#ffa83c', { at: [(rand() - 0.5) * 0.5, 0.8 + i * (tall / 6), -0.56 + i * 0.045], rot: [0, 0, (rand() - 0.5) * 1.4], scale: [0.05, 0.5 + rand() * 0.5, 0.06], finish: 'glow' });
+  kit.include(part, { rot: [0.03, 0, lean] }); for (let i = 0; i < 5; i++) { const a = i * 1.3 + rand(); kit.add(boulder(seed * 7 + i, 1, 0.5), '#1f1a24', { at: [Math.cos(a) * 1.15, 0.05, Math.sin(a) * 1], scale: [0.35 + rand() * 0.25, 0.3, 0.3 + rand() * 0.2], finish: 'gloss' }); }
+  return kit;
+}
+
 function basalt() {
   const rand = random(8);
   const kit = new Kit();
@@ -376,4 +385,4 @@ function campfire() {
   return kit;
 }
 
-export const PROPS = { oak, tree, pine, snowpine: pine, deadtree, basalt, ice, boulder: rockPile, log, mushroom, bush, ruin, windmill, well, stall, barrel, lantern, fence, campfire, ...DWELLINGS, ...OWLERY, ...MASONRY, ...WILDS, ...MIRE, ...MINE, ...KIN_HOMES };
+export const PROPS = { oak, tree, pine, snowpine: pine, deadtree, basalt, monolith, ice, boulder: rockPile, log, mushroom, bush, ruin, windmill, well, stall, barrel, lantern, fence, campfire, ...DWELLINGS, ...OWLERY, ...MASONRY, ...WILDS, ...MIRE, ...MINE, ...KIN_HOMES };
