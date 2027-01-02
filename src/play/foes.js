@@ -4,8 +4,8 @@ import { foeAct, hitSound, swingOfArm, voiceOf } from '../art/manner.js';
 import { createRockMonster } from '../art/rockmonster.js';
 import { SPIRIT, veil } from '../art/veil.js';
 import { ELEMENTS, MOVES, PETS, petLook } from '../rules/moves.js';
-import { foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
-import { ALOOF, APART, EARLY, backOf, cleared, missing } from '../rules/hunts.js';
+import { denOf, foeById, foeLevel, lookOf, membersOf, nameOf, ownOf } from '../rules/foes.js';
+import { ALOOF, APART, EARLY, backOf, missing, refill, spent } from '../rules/hunts.js';
 import { hasteOf, hurtsOf, loadoutOf, playersFor, wayOf } from '../rules/loadout.js';
 import { biteOf, hitOf } from '../rules/hits.js';
 import { likeOf, stoneOf } from '../world/biomes.js';
@@ -37,7 +37,7 @@ class Foe {
 export function createFoes(w) {
   const { zone, effects, scene } = w, foes = new Map(), packs = zone.packs.map((p) => ({ ...p, members: membersOf(p) })), born = new Map(), making = []; let frames = 0;
   let sent = 0, look = 0, blows = [], blowT = 0;
-  const dens = new Map((zone.caves ?? []).map((d) => [d.id, packs.filter((p) => p.cave === d.id)])), anew = new Map(); // who stands up again in a dungeon that was cleared and left: the id, and when that one was due
+  const dens = new Map((zone.caves ?? []).map((d) => [d.id, packs.filter((p) => p.cave === d.id)])), anew = new Map(); // who stands up again in a dungeon since everyone left its land: the id, and when that one was due
   const caves = new Map((zone.caves ?? []).map((d) => [d.id, d.cave]));
   const members = new Map(packs.flatMap((p) => p.members.map((m) => [m.id, { ...m, pack: p }])));
 
@@ -72,15 +72,17 @@ export function createFoes(w) {
   /** Whether anything in a cave, or without one on the hills, can matter here: not through the rock. */
   function open(den) { const me = w.me, mine = zone.under(me); if (mine === den) return true; const by = (c) => !c || Math.hypot(c.mouth.x - me.x, c.mouth.z - me.z) < WAKE; return by(mine) && by(den); }
   const where = (r) => { try { const s = JSON.parse(r.state); return { x: s[0], z: s[2] }; } catch { return null; } };
+  /** Whether one of them is down: below ground until the dungeon fills again, and on the hills for a time. */
+  const fallen = (id) => { const dead = w.row(id)?.dead; return denOf(id) ? dead > 0 : dead > Date.now(); }, coming = (id) => { const r = w.row(id); return !!r?.dead && anew.get(id) === r.dead; };
   /** Asks for the foes that nobody close by thinks for yet. */
   function wake() {
-    const list = [], me = w.me, now = Date.now(), jobs = w.jobs?.() ?? [], fallen = (id) => w.row(id)?.dead > now, due = jobs.length ? missing(jobs, packs, fallen, (s) => zone.sections.open(s)) : null, all = [me, ...(w.others?.() ?? [])].map((o) => ({ x: o.x, z: o.z, den: zone.under(o) }));
-    for (const [id, list] of dens) if (!all.some((o) => o.den === caves.get(id))) for (const m of cleared(list, fallen)) anew.set(m, w.row(m).dead); // nobody is in there any more
-    const early = (m, r, den) => (due?.has(m.id) || anew.get(m.id) === r.dead) && r.dead - backOf(r.kind, m.id) < now - EARLY - 1000 && !all.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < (o.den === den ? ALOOF : APART)); // back before its time, because a job would run short or the dungeon starts over
+    const list = [], me = w.me, now = Date.now(), jobs = w.jobs?.() ?? [], due = jobs.length ? missing(jobs, packs, fallen, (s) => zone.sections.open(s)) : null, all = [me, ...(w.others?.() ?? [])].map((o) => { const in_ = zone.within(o.x, o.y + 0.6, o.z); return { x: o.x, z: o.z, den: zone.under(o), section: in_ ? zone.caves.find((d) => d.cave === in_)?.section : zone.sections.at(o.x, o.z) }; });
+    for (const d of zone.caves ?? []) if (!all.some((o) => o.section === d.section)) for (const m of refill(dens.get(d.id), (id) => w.row(id)?.dead ?? 0, due, now)) anew.set(m, w.row(m).dead); // nobody is in that land any more
+    const early = (m, r, den) => (den ? coming(m.id) : due?.has(m.id)) && r.dead - backOf(r.kind, m.id) < now - EARLY - 1000 && !all.some((o) => Math.hypot(o.x - m.x, o.z - m.z) < (o.den === den ? ALOOF : APART)); // back before its time, because a job would run short or the dungeon starts over
     for (const p of packs) {
       if (!zone.sections.open(p.section) || Math.hypot(p.x - me.x, p.z - me.z) > WAKE || !open(p.cave ? caves.get(p.cave) : null)) continue;
       const level = foeLevel(Math.min(zone.span[1] + 2, zone.levelAt(p.x, p.z, p.y === undefined ? p.y : p.y + 1) + (p.boss || p.giant ? 1 : 0))), again = (m, r) => { const f = foes.get(m.id); return r.keeper === w.id() && !r.dead && (r.level !== level || r.kind !== m.kind) && r.hp >= r.most && !(f && (f.target || f.angry)); }; // those who are still unhurt go by who is here now
-      for (const m of p.members) { const r = w.row(m.id); const soon = r?.dead > now && early(m, r, p.cave ? caves.get(p.cave) : null); if (r && !soon && !again(m, r) && (r.dead > now || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, ...(soon && { early: true }), state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
+      for (const m of p.members) { const r = w.row(m.id); const down = !!r?.dead && (!!p.cave || r.dead > now), soon = down && early(m, r, p.cave ? caves.get(p.cave) : null); if (r && !soon && !again(m, r) && (down || (!r.dead && (r.keeper === w.id() || w.near(r.keeper, where(r)))))) continue; list.push({ id: m.id, kind: m.kind, level, ...(soon && { early: true }), state: r && !r.dead ? r.state : JSON.stringify([round(m.x), round(zone.height(m.x, m.z, p.y === undefined ? p.y : p.y + 1)), round(m.z), 0, 0]) }); }
     }
     for (const f of foes.values()) if (!members.has(f.id) && !f.gone) { const r = w.row(f.id); if (r && !r.dead && r.keeper !== w.id() && !w.near(r.keeper, where(r)) && Math.hypot(f.x - me.x, f.z - me.z) < WAKE) list.push({ id: f.id, kind: f.type, level: f.level, state: r.state }); }
     if (list.length) w.ask('claim', { list: list.slice(0, 12) });
@@ -285,6 +287,6 @@ export function createFoes(w) {
     }
     if (sent > STEER) { sent = 0; if (list.length) w.ask('steer', { list }); } throwing(dt); staining(dt); pets.update(dt);
   }
-  return { get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, meet, update, pets, packs, lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
+  return { get: (id) => foes.get(id), all: () => [...foes.values()].filter((f) => f.hp > 0), near, closest, front, strike, row, wind, shake, meet, update, pets, packs, /** The land to leave before the dungeon of a job fills again, or undefined. */ leave: (j) => (spent(j, packs, fallen, (s) => zone.sections.open(s), coming) ? zone.caves.find((d) => d.id === (/^d\d+/.exec(j.zone)?.[0]))?.section ?? j.section : undefined), lost(id) { const f = foes.get(id); if (f) retire(f); }, clear() { pets.clear(); for (const f of [...foes.values()]) retire(f); stains.length = 0; darts.splice(0).forEach((s) => effects.flying.drop(s.model)); } };
 }
 
