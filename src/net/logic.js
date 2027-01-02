@@ -98,7 +98,7 @@ function takenBy(ctx, hero, world) {
 }
 /** Lets things grow back at once, so that a job can be done: as many of these spots as it takes until `need` of them are there, the one picked longest ago first. */
 function regrow(ctx, hero, world, spots, need) {
-  if (!Array.isArray(spots) || need <= 0) return; const { mine } = takenBy(ctx, hero, world), soon = derive(hero).regrow, ids = [...new Set(spots.slice(0, 200).map((id) => text(id, 12)))].filter((id) => /^(d\d+)?g\d+$/.test(id));
+  if (!Array.isArray(spots) || need <= 0) return; const { mine } = takenBy(ctx, hero, world), soon = derive(hero).regrow, ids = [...new Set(spots.slice(0, 200).map((id) => text(id, 12)))].filter((id) => /^(d\d+)?[gl]\d+$/.test(id));
   const gone = ids.filter((id) => !isBack(mine, id, ctx.now, soon)).sort((a, b) => mine[a] - mine[b]); for (const id of gone.slice(0, Math.max(0, need - (ids.length - gone.length)))) delete mine[id];
 }
 function reward(ctx, account, gain) {
@@ -388,6 +388,7 @@ const ACTS = {
     level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, section, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
     if (kind === 'trial') { const t = trialOf(zone, hero); if (!t) no('You have passed every trial of this.'); return take({ name: t.name, hint: t.text, need: t.need, deed: t.deed, xp: t.xp, gold: 20 * (t.rank + 1) }); }
     if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: 4 + tier, gold: 20 + tier * 10 }); }
+    if (kind === 'steal') regrow(ctx, hero, actor.world, [zone], 1); // stolen once more
     if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: 5, gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
     const one = kind === 'boss' || foe?.big || foe?.boss, need = one ? 1 : foe ? SOME : MANY;
     take({ need, xp: kind === 'boss' ? 10 : 5, gold: kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12 });

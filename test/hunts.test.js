@@ -5,7 +5,7 @@ import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { NEED, FINDS, AGAIN } from '../src/rules/finds.js';
 import { membersOf } from '../src/rules/foes.js';
-import { EARLY, MANY, SOME, backOf, counts, missing, plenty } from '../src/rules/hunts.js';
+import { EARLY, MANY, SOME, backOf, cleared, counts, missing, plenty } from '../src/rules/hunts.js';
 import { LANDS, QUESTS } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 
@@ -48,4 +48,16 @@ test('what is carried counts for gathering, and what is missing grows back at on
   for (const id of spots.slice(0, 4)) pick(id); go('trade', { kind }); const had = hero().stock?.[kind] ?? 0; ask(0); assert.equal(hero().jobs[0].have, had);
   const gone = Object.keys(hero().picked[world]), left = spots.filter((id) => !gone.includes(id)); assert.ok(left.length + had >= need); for (const id of left.slice(0, need - had)) pick(id);
   assert.ok(clock.now - START < AGAIN.find * 60e3); const held = hero().stock[kind]; ask(1); assert.equal(hero().jobs[1].have, held - hero().jobs[0].have, 'nothing counts twice'); go('payday', { id: hero().jobs[0].id }); assert.equal(hero().stock[kind] ?? 0, held - need);
+});
+
+test('a dungeon starts over once its lord has fallen, and not while it still rules', () => {
+  const land = createLand('abc'); for (const d of land.caves) {
+    const packs = d.cave.packs.map((p) => ({ ...p, members: membersOf(p) })), all = packs.flatMap((p) => p.members.map((m) => m.id)), lords = packs.filter((p) => p.boss), last = (lords.length ? lords : packs.filter((p) => p.lord)).flatMap((p) => p.members.map((m) => m.id)); assert.ok(last.length, d.id);
+    assert.deepEqual(cleared(packs, (id) => !last.includes(id)), [], `${d.id}: the lord is still there`); assert.deepEqual(cleared(packs, () => true), all); assert.deepEqual(cleared(packs, (id) => last.includes(id)), last);
+  }
+});
+
+test('what was taken back once can be stolen again for the next job', () => {
+  const { go, clock, hero } = alone(), id = 'd1l2'; go('bounty', { kind: 'steal', zone: id, name: 'x', level: 1 }); go('loot', { id, level: 1 }); go('payday', { id: hero().jobs[0].id }); clock.now += 30e3; assert.throws(() => go('loot', { id, level: 1 }));
+  go('bounty', { kind: 'steal', zone: id, name: 'x', level: 1 }); go('loot', { id, level: 1 }); assert.equal(hero().jobs[0].have, 1);
 });
