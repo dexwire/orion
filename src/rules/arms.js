@@ -9,7 +9,7 @@ export const ARMS = [
   { name: 'Sword', a: 'a sword', from: ['wpn.melee'], icon: 'wpn.melee', el: 'steel', hits: 1, how: 'Quick cuts, and a spin that hits all around you', names: ['Training sword', 'Soldier’s sword', 'Runed longsword', 'Stormcutter', 'Dawnblade'] },
   { name: 'Hammer', a: 'a hammer', from: ['str.might'], icon: 'cra.smithing', el: 'steel', hits: 1.2, how: 'Slow and heavy, and shoves foes away', names: ['Wooden mallet', 'War maul', 'Runed warhammer', 'Mountain breaker', 'Falling star'] },
   { name: 'Slingshot', a: 'a slingshot', from: ['wpn.ranged'], icon: 'wpn.ranged', el: 'force', hits: 1, far: true, shot: { look: 'stone', v: 26, far: 18, sound: 'sling' }, how: 'Stones from afar', names: ['Forked twig', 'Hunter’s slingshot', 'Horned slingshot', 'Dragonbone slingshot', 'Starcaster'] },
-  { name: 'Staff', a: 'a staff', from: magic, icon: 'mystic', el: 'ice', hits: 1, far: true, shot: { look: 'orb', v: 21, far: 18, sound: 'magic' }, how: 'Your kind of magic, from afar', names: ['Walking stick', 'Apprentice’s staff', 'Crystal staff', 'Archmage’s staff', 'Staff of the first light'] },
+  { name: 'Staff', a: 'a staff', from: magic, icon: 'mystic', el: 'ice', hits: 0.85, far: true, shot: { look: 'orb', v: 21, far: 18, sound: 'magic' }, how: 'Your kind of magic, from afar', names: ['Walking stick', 'Apprentice’s staff', 'Crystal staff', 'Archmage’s staff', 'Staff of the first light'] },
   { name: 'Fists', a: 'fighting wraps', from: ['wpn.unarmed'], icon: 'wpn.unarmed', el: 'force', hits: 0.9, each: { quick: 0.04 }, how: 'Only up close, and a little faster with every Unarmed ability you learn', names: ['Hand wraps', 'Leather gloves', 'Iron knuckles', 'Stone fists', 'Dragon fists'] },
   { name: 'Shield', a: 'a shield', from: ['wpn.shields'], icon: 'wpn.shields', el: 'steel', hits: 0.85, gives: { guard: 0.1 }, how: 'Bashes and shoves. Holding it takes 10% off all damage', names: ['Barrel lid', 'Round shield', 'Knight’s shield', 'Runed bulwark', 'Aegis of dawn'] },
   { name: 'Knives', a: 'throwing knives', from: ['wpn.throwing'], icon: 'wpn.throwing', el: 'steel', hits: 0.7, far: true, shot: { look: 'blade', v: 28, far: 13, size: 0.8, sound: 'swingSword' }, how: 'Thrown quickly, from a little way off', names: ['Kitchen knives', 'Throwing knives', 'Winged daggers', 'Shadow fangs', 'Comet blades'] },
@@ -39,7 +39,7 @@ export function skillWith(hero, i) {
   for (const id of ARMS[i].from) {
     const path = PATHS.get(id); if (!hero.owned.includes(startOf(ARMS[i], id))) continue;
     const known = path.abilities.filter((a) => hero.owned.includes(a.id)).length, top = hero.owned.includes(path.abilities.at(-1).id);
-    if (!best || known > best.known) best = { known, path, rank: 1 + (known - 1) * 0.55 + (top ? 2 : 0), stage: top ? 5 : LOOKS.filter((n) => known >= n).length, el: i === 3 ? path.abilities.map((a) => MOVES.get(a.id)?.el).find(Boolean) : ARMS[i].el };
+    if (!best || known > best.known) best = { known, path, rank: 1 + (known - 1) * 0.4 + (top ? 2 : 0), stage: top ? 5 : LOOKS.filter((n) => known >= n).length, el: i === 3 ? path.abilities.map((a) => MOVES.get(a.id)?.el).find(Boolean) : ARMS[i].el };
   }
   const old = hero.gear.weapon; // from the time when weapons were found
   if (old?.type === i && old.tier > (best?.rank ?? 0)) best = { known: 0, path: null, el: ARMS[i].el, ...best, rank: old.tier, stage: Math.max(3, best?.stage ?? 0) };

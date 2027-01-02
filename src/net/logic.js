@@ -12,12 +12,12 @@ import { NODES } from '../rules/tree.js';
 import { OPEN } from '../rules/open.js';
 import { ARMS, dress, skillWith } from '../rules/arms.js';
 import { TOP, denOf, foeById, livesIn } from '../rules/foes.js';
-import { EARLY, backOf, counts, needOf } from '../rules/hunts.js';
+import { EARLY, worthOf, backOf, counts, needOf } from '../rules/hunts.js';
 import { healthOf, learnsFrom, paceOf, teaches, xpOf } from '../rules/loadout.js';
 import { AGAIN, CARRY, NEED, POINTS, findById, isBack } from '../rules/finds.js';
 import { trialOf } from '../rules/quests.js';
 import { COUNTED, PRIZE, WON, resized } from '../rules/worldboss.js';
-import { LANDS, OPENED, QUESTS, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
+import { LANDS, OPENED, QUESTS, joined, landLevel, levelMark, questMark, split, wayOn } from '../rules/sections.js';
 
 /** Every table, its columns and the ones to look things up by. n: a number, b: yes or no, anything else is text. */
 export const TABLES = {
@@ -198,7 +198,7 @@ const ACTS = {
     if (!w) no('That world is gone.');
     if (!friendly(ctx.db, account, w.owner)) no('Only friends can come into this world.');
     if (zone !== 'land') no('There is no such place.');
-    goHome(ctx, account);
+    goHome(ctx, account); const change = joined(ctx.db.marks.where('world', w.id)); if (change) { for (const name of change.old) ctx.db.marks.del(`${w.id}/${name}`); for (const m of change.marks) ctx.db.marks.put({ id: `${w.id}/${m.name}`, world: w.id, ...m }); }
     const s = derive(hero);
     ctx.db.actors.put({ id: account, world: w.id, zone: `${w.id}/${zone}`, hero: row.id, name: hero.name, look: shown(hero), state: text(state, 400) || '[0,0,0,0]', hp: s.hp, most: s.hp, at: ctx.now, page: ctx.page ?? '', who: ctx.who });
     ctx.db.players.put({ ...ctx.db.players.get(account), online: true, hero: hero.name, place: w.id, at: ctx.now });
@@ -392,11 +392,11 @@ const ACTS = {
     if (jobsOf(hero).some((j) => j.kind === kind && j.zone === zone && j.world === actor.world && j.section === section)) no('You are on that already.');
     level = num(level, 1, TOP); const pays = 1 + 0.3 * markOf(ctx, actor.world, 'town:watch'), take = (job) => { hero.jobs = [...jobsOf(hero), { id: next(ctx, 'job'), kind, name, zone, hint, have: 0, world: actor.world, section, level, ...job, gold: Math.round(job.gold * pays) }]; save(ctx, row, hero); };
     if (kind === 'trial') { const t = trialOf(zone, hero); if (!t) no('You have passed every trial of this.'); return take({ name: t.name, hint: t.text, need: t.need, deed: t.deed, xp: t.xp, gold: 20 * (t.rank + 1) }); }
-    if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: 4 + tier, gold: 20 + tier * 10 }); }
+    if (kind === 'gather') { const { tier } = findById(zone), need = NEED[tier], have = Math.max(0, Math.min(need, (hero.stock?.[zone] ?? 0) - jobsOf(hero).reduce((n, j) => n + (j.kind === 'gather' && j.zone === zone ? j.have : 0), 0))); regrow(ctx, hero, actor.world, spots, need - have); return take({ need, have, xp: worthOf('gather', level) + tier, gold: 20 + tier * 10 }); }
     if (kind === 'steal') regrow(ctx, hero, actor.world, [zone], 1); // stolen once more
-    if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: 5, gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
+    if (kind === 'steal' || kind === 'spy') return take({ need: 1, xp: worthOf('quiet', level), gold: 30 + level * 12, ...(kind === 'spy' && { deed: `spy.${zone}` }) });
     const need = needOf(kind), one = need === 1;
-    take({ need, xp: kind === 'boss' ? 10 : 5, gold: kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12 });
+    take({ need, xp: worthOf(kind === 'boss' ? 'boss' : 'hunt', level), gold: kind === 'boss' ? 90 + level * 30 : one ? 50 + level * 20 : 25 + level * 12 });
   },
   payday(ctx, { id }) {
     const { row, hero } = mine(ctx), j = jobsOf(hero).find((q) => q.id === id);
@@ -406,6 +406,7 @@ const ACTS = {
     if (j.kind === 'trial') hero.trials = { ...hero.trials, [j.zone]: (hero.trials?.[j.zone] ?? 0) + 1 };
     save(ctx, row, hero); counted(ctx, j);
     reward(ctx, row.account, { gold: j.gold, xp: teaches(j, levelOf(hero)) });
+    if (j.section !== undefined) for (const a of ctx.db.actors.where('world', j.world)) { const friend = a.id !== row.account && ctx.db.heroes.get(a.hero); if (friend) reward(ctx, a.id, { xp: teaches(j, levelOf(readHero(friend.data))) }); } // friends who split up learn from each other's work, so that nobody falls behind
   },
   dropBounty(ctx, { id }) { const { row, hero } = mine(ctx); hero.jobs = jobsOf(hero).filter((q) => q.id !== id); save(ctx, row, hero); },
   /** Buys the way into the next land, for everyone in this world. Those who are there pay the same each, and whoever has less gives what they have. land: the newest one that is open, so that nobody buys two by accident. */

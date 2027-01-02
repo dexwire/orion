@@ -122,17 +122,17 @@ export const loadoutOf = cached((kind, level, way) => {
   return { owned, spent, level: levelOf({ owned }), moves, others: owned.filter((id) => !(actives(id) && suits(id, kind)) && passives(id)), ...Object.fromEntries(KEYS.map((k, i) => [k, MOST[i] * (1 - Math.exp(-sum[i] / MOST[i]))])) };
 });
 
-// How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay as they are for a beginner, or get a little harder.
+// How much stronger foes get, level by level. Heroes grow fastest in their first levels, so foes do too. tools/fights.mjs works out how long fights take and what they cost: the aim is that both stay close to what they are at level 2. Level 1 is easier, because nobody has learned anything yet. Blows of the big ones grow less, or two of them would be the end of a hero who knows only spells.
 //   at these levels, how many times what it takes at level 1, and how many times harder it hits
-const GROWS = [[1, 1, 1], [2, 1.6, 1.3], [3, 2.2, 1.6], [5, 3.2, 1.9], [7, 4.6, 2.2], [10, 7.0, 2.7], [14, 9.2, 3.1], [20, 9.8, 3.0]];
+const GROWS = [[1, 0.85, 0.75], [2, 1.5, 1.4], [3, 2.3, 2], [5, 3.6, 2.7], [7, 5.2, 3.3], [10, 8, 4], [14, 11, 5.4], [20, 13, 5.9]];
 const grown = (level, k) => { level = Math.min(level, TOP); const i = Math.max(1, GROWS.findIndex(([l]) => l >= level)), a = GROWS[i - 1], b = GROWS[i]; return a[k] + (b[k] - a[k]) * clamp((level - a[0]) / (b[0] - a[0]), 0, 1); };
-/** How much more a foe can take for every further hero near it. From level 4 on it takes nearly as much longer as they are faster together. */
-const shared = (level) => 0.55 + 0.1 * clamp(level - 1, 0, 3);
+/** How much more a foe can take for every further hero near it. From level 4 on it takes about as much longer as they are faster together. */
+const shared = (level) => 0.55 + 0.12 * clamp(level - 1, 0, 3);
 /** How much a foe can take, with so many players near, and how many times harder it hits than at level 1. id: which one it is, or the way it went. */
 export const healthOf = (kind, level, players = 1, id = '') => Math.round(foeById(kind).hp * grown(level, 1) * (1 + loadoutOf(kind, level, typeof id === 'number' ? id : wayOf(id)).tough) * (foeById(kind).world ? crowdOf(players) : 1 + shared(level) * (players - 1)));
-export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) * (foeById(kind).world ? 1 : 1 + 0.07 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
+export const hurtsOf = (kind, level, way = 0, players = 1) => grown(level, 2) ** (foeById(kind).big || foeById(kind).boss ? 0.85 : 1) * (foeById(kind).world ? 1 : 1 + 0.12 * clamp(level - 1, 0, 3) * (players - 1)) * (1 + loadoutOf(kind, level, way).might);
 /** How much sooner foes strike again: a little from level 3 on, and more if they have several heroes to deal with, who share the blows. */
-export const hasteOf = (level, players = 1) => clamp((level - 2) * 0.06, 0, 0.6) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
+export const hasteOf = (level, players = 1) => clamp((level - 1) * 0.1, 0, 0.9) + 0.1 * clamp(level - 1, 0, 3) * (players - 1);
 /** How many players a foe was made for, from how much it can take. */
 export const playersFor = (kind, level, most, id) => (foeById(kind).world ? 1 + CROWD.reduce((best, c, i) => { const off = (k) => Math.abs(most / healthOf(kind, level, 1, id) - CROWD[k]); return off(i) < off(best) ? i : best; }, 0) : clamp(Math.round(1 + (most / healthOf(kind, level, 1, id) - 1) / shared(level)), 1, 5));
 

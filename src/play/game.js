@@ -86,7 +86,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   game.calls = (way = game.way()) => { if (!way) return false; const jobs = jobsOf(net.hero).filter((j) => j.world === game.world.id && j.section !== undefined); return way.ready || jobs.some((j) => j.have >= j.need) || !jobs.some((j) => j.section === way.land && j.have < j.need); };
   let barredAt = -9;
   /** Somebody ran into the wall of a closed land. */
-  function barred(land) { if (time - barredAt < 5) return; barredAt = time; const { sections } = place.zone, way = game.way(), name = sections.list[land].name; audio.ui('off'); ui.toast(!way ? `${name} is closed.` : land === way.land + 1 ? `${name} is closed. ${way.ready ? `${way.keeper.name} can open it for ${way.price} gold.` : `Do ${way.need - way.done} more ${way.need - way.done > 1 ? 'quests' : 'quest'} in ${way.name}, then ${way.keeper.name} sells the way in.`}` : `${name} is closed. ${way.next} opens before it.`); }
+  function barred(land) { if (time - barredAt < 5) return; barredAt = time; const { sections } = place.zone, way = game.way(), name = sections.list[land].name; audio.ui('off'); ui.toast(!way ? `Closed: ${name}.` : land === way.land + 1 ? `Closed: ${name}. ${way.ready ? `${way.keeper.name} can open it for ${way.price} gold.` : `Do ${way.need - way.done} more ${way.need - way.done > 1 ? 'quests' : 'quest'} in ${way.name}, then ${way.keeper.name} sells the way in.`}` : `Closed: ${name}. First comes ${way.next.replace(/^The /, 'the ')}.`); }
   /** Keeps the hero out of closed lands, on foot, in the air and on a line. Down in a cave the hill above does not matter. */
   function held(me) {
     if (me.ride || place.zone.under(me)) return; const land = place.zone.sections.hold(me, place.free); if (land === null) { place.free = { x: me.x, y: me.y, z: me.z }; return; }
@@ -152,7 +152,7 @@ export function createGame({ canvas, input, audio, net, ui, settings }) {
   net.on('casts', (row) => {
     if (!row || !place || ![zoneId(), `@${net.account}`].includes(row.zone) || Date.now() - row.at > 6000) return; const d = JSON.parse(row.data);
     if (d.k === 'gain') { if (d.to === net.account) gain(d); return; } if (d.k === 'fx') return place.foes.shake(d.list, row.from); if (d.k === 'built') return ui.big(`${d.by} had something built in town`);
-    if (d.k === 'opened') { const { list } = place.zone.sections, paid = d.paid?.[net.account] ?? 0; ui.big(`${list[d.land]?.name ?? 'A new land'} is open`, Object.keys(d.paid ?? {}).length > 1 ? `${d.by} bought the way in. Your part was ${paid} gold` : `You paid ${paid} gold`); audio.ui('rise'); return; }
+    if (d.k === 'opened') { const { list } = place.zone.sections, paid = d.paid?.[net.account] ?? 0; ui.big('The way is open', `${list[d.land] ? `To ${list[d.land].name.replace(/^The /, 'the ')}. ` : ''}${Object.keys(d.paid ?? {}).length > 1 ? `${d.by} bought the way in. Your part was ${paid} gold` : `You paid ${paid} gold`}`); audio.ui('rise'); return; }
     if (row.from === net.account) return; if (d.k === 'fell') gates(d.list); else if (d.k === 'foe') place.foes.wind(d); else if (d.k === 'wave') ui.toast(`${place.people.get(row.from)?.name ?? 'Someone'} waves.`); else place.powers.see(d, row.from);
   });
   net.on('heroes', (row) => { if (row && row.id === net.heroId && game.me && place) { game.me.become(net.hero); place.finds?.refresh(); wear(); ui.hero(); } });

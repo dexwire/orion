@@ -20,8 +20,8 @@ export const HURRY = [0, 0.25, 0.6];
 /** The great attack that it always makes when it changes, and then again after so many seconds. Afterwards it is spent for a moment, and everything does more. */
 export const NIGHT = 'night', AGAIN = 34, SPENT = 4.6, OPEN = 1.5;
 
-/** How much of a blow arrives from so many metres away. Its light swallows what comes from afar, so nobody can stand back and wear it down. */
-export const NEAR = 10, FAR = 17, LEAST = 0.35;
+/** How much of a blow arrives from so many metres away. Its light swallows what comes from afar, so nobody can stand back and wear it down. Shots and spells get weaker on a long way anyway, and this comes on top. */
+export const NEAR = 10, FAR = 17, LEAST = 0.6;
 export const carried = (d) => (d <= NEAR ? 1 : d >= FAR ? LEAST : 1 - (1 - LEAST) * ((d - NEAR) / (FAR - NEAR)));
 
 const TAU = Math.PI * 2;
