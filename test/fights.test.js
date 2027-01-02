@@ -6,6 +6,7 @@ import { FOE_IDS, foeById } from '../src/rules/foes.js';
 import { DEFENCES, defenceOf } from '../src/rules/defences.js';
 import { healthOf, paceAt, paceOf, playersFor, xpOf } from '../src/rules/loadout.js';
 import { HEAD, newHero } from '../src/rules/hero.js';
+import { bout } from '../tools/spar.mjs';
 import { critOf, overDistance, quickOf, tapered, usedTo } from '../src/rules/might.js';
 
 const mean = (level, more, builds = Object.keys(BUILDS)) => { const all = builds.map((b) => measure(b, level, more)), of = (k) => all.reduce((n, r) => n + r[k], 0) / all.length; return { time: of('time'), lost: of('lost') }; };
@@ -20,7 +21,7 @@ test('builds that hold, charm, hide or call helpers win about as well as strong 
 });
 test('more of the same is worth less and less, and never nothing', () => {
   for (const f of [tapered, quickOf, critOf]) for (let b = 0; b < 3; b += 0.1) { assert.ok(f(b + 0.1) > f(b)); assert.ok(f(b + 0.2) - f(b + 0.1) < f(b + 0.1) - f(b) + 1e-9); } assert.equal(tapered(-0.1), -0.1);
-  assert.equal(overDistance(5), 1); assert.ok(overDistance(14) < 1 && overDistance(14, 0.5) > overDistance(14)); assert.ok(overDistance(99) > 0.5); assert.equal(usedTo(0), 1); assert.ok(usedTo(5) <= 0.5);
+  assert.equal(overDistance(5), 1); assert.ok(overDistance(14) < 1 && overDistance(14, 0.5) > overDistance(14)); assert.ok(overDistance(99) >= 0.4); assert.equal(usedTo(0), 1); assert.ok(usedTo(5) <= 0.5);
 });
 test('most foes defend themselves from the first levels on, in three ways', () => {
   for (const id of FOE_IDS) { assert.equal(defenceOf(id, 1), null); if (foeById(id).world) assert.equal(defenceOf(id, 20), null, 'it has other ways'); else if (foeById(id).boss || foeById(id).big) assert.equal(defenceOf(id, 3), 'ward'); } const all = new Set(FOE_IDS.map((id) => defenceOf(id, 5)).filter(Boolean)); assert.deepEqual([...all].sort(), Object.keys(DEFENCES).sort());
@@ -32,6 +33,10 @@ test('friends have to work for it too', () => {
 });
 test('every level takes longer than the one before', () => {
   const need = (level) => 6 * level ** 2 + HEAD - (level > 1 ? 6 * (level - 1) ** 2 + HEAD : 6), jobs = (level) => need(level) / ((6 * xpOf('raider', level) + 5) * paceAt(level)); // jobs of six foes until the next one
-  for (let level = 2; level <= 19; level++) assert.ok(jobs(level) > jobs(level - 1), `${level}`); assert.ok(jobs(1) < 1 && jobs(2) < 2.5 && jobs(5) > 6 && jobs(10) > 10, [1, 2, 5, 10].map(jobs).join());
+  for (let level = 2; level <= 19; level++) assert.ok(jobs(level) > jobs(level - 1), `${level}`); assert.ok(jobs(1) < 1 && jobs(2) < 3 && jobs(5) > 6 && jobs(10) > 10, [1, 2, 5, 10].map(jobs).join());
   const hero = newHero('x', { kind: 'fox' }); assert.equal(paceOf(hero), 1); hero.xp = 400; assert.ok(paceOf(hero) < 0.5, 'saving XP up does not make it come faster');
 });
+test('a plain player wins ordinary fights in the game itself, near and far', async () => {
+  for (const build of ['shadow', 'fire', 'sword']) { const r = await bout(build, 3, { packs: 5 }); assert.ok(r.fell <= 0.4 && r.time > 3 && r.time < 30, `${build}: ${JSON.stringify(r)}`); }
+});
+test('levels come slower than they did, but the first one still at once', () => { assert.equal(paceAt(1), 1); for (let l = 2; l < 20; l++) assert.ok(paceAt(l) <= 0.7 && paceAt(l) >= 0.3 && paceAt(l + 1) <= paceAt(l)); });

@@ -63,7 +63,7 @@ export const MAGIC = {
   'mag.shadow': [
     { do: 'bolt', dmg: 19, far: 28, mp: 3, cool: 1.3, el: 'shadow', lock: true },
     { do: 'strike', dmg: 6, far: 18, mp: 4, cool: 8, el: 'shadow', fx: { weak: 15 } },
-    { do: 'strike', dmg: 22, far: 15, drain: 0.6, mp: 6, cool: 8, el: 'shadow', fx: { soft: 8 } },
+    { do: 'strike', dmg: 22, far: 15, drain: 0.4, mp: 6, cool: 8, el: 'shadow', fx: { soft: 8 } },
     { do: 'heal', pay: 12, mana: 14, cool: 10, el: 'shadow' },
     { killheal: 5, sight: true },
     { do: 'pet', pet: 'raised', n: 2, time: 40, dmg: 10, mp: 11, cool: 28, el: 'shadow' },
@@ -73,7 +73,7 @@ export const MAGIC = {
     { do: 'buff', time: 14, cool: 22, mp: 6, el: 'shadow', shield: 40, self: { thorns: 8 } },
     { do: 'nova', dmg: 14, r: 5.5, far: 14, mp: 8, cool: 12, el: 'shadow', fx: { root: 4 } },
     null,
-    { do: 'strike', dmg: 95, late: 4, r: 3, far: 18, mp: 11, cool: 15, el: 'shadow' },
+    { do: 'strike', dmg: 80, late: 4, r: 3, far: 18, mp: 11, cool: 15, el: 'shadow' },
     { do: 'pet', pet: 'shade', time: 30, dmg: 38, mp: 20, cool: 60, el: 'shadow' }],
   'mag.summoning': [
     { do: 'strike', dmg: 15, far: 20, mp: 2, cool: 1.8, el: 'mind', lock: true, fx: { push: 2 } },
