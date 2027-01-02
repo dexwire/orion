@@ -115,7 +115,7 @@ test('chests, bounties and town projects', (t) => {
   a.go('chest', { id: 'c1', level: 3 }); assert.throws(() => a.go('chest', { id: 'c1', level: 3 }), /already/);
   let h = heroOf(db, a); assert.equal(h.bag.length, 0); assert.equal(Object.values(h.items).reduce((m, n) => m + n, 0), 4); assert.ok(h.gold > 40); const before = h.gold;
   a.go('bounty', { kind: 'raider', name: 'raiders', level: 2 });
-  for (let i = 0; i < 6; i++) { a.go('claim', { list: [{ id: `x.${i}`, kind: 'raider', level: 1 }] }); a.go('hit', { list: [[`x.${i}`, 999]] }); }
+  for (let i = 0; i < 8; i++) { a.go('claim', { list: [{ id: `x.${i}`, kind: 'raider', level: 1 }] }); a.go('hit', { list: [[`x.${i}`, 999]] }); }
   const job = heroOf(db, a).jobs[0].id; a.go('payday', { id: job }); assert.throws(() => a.go('payday', { id: job }), Refusal); assert.ok(heroOf(db, a).gold > before);
   const row = db.heroes.get(a.hero); h = JSON.parse(row.data); h.gold = 130; db.heroes.put({ ...row, data: JSON.stringify(h) });
   a.go('build', { id: 'forge' }); assert.equal(db.marks.get(`${world}/town:forge`).value, 1); assert.throws(() => a.go('build', { id: 'forge' }), /gold/);

@@ -5,7 +5,7 @@ import { act } from '../src/net/logic.js';
 import { makeTables } from '../src/net/local.js';
 import { NEED, FINDS, AGAIN } from '../src/rules/finds.js';
 import { membersOf } from '../src/rules/foes.js';
-import { EARLY, MANY, SOME, backOf, cleared, counts, missing, needOf, plenty, refill, spent } from '../src/rules/hunts.js';
+import { EARLY, DEEP, MANY, SOME, backOf, cleared, counts, missing, needOf, plenty, refill, spent } from '../src/rules/hunts.js';
 import { LANDS, QUESTS } from '../src/rules/sections.js';
 import { createLand } from '../src/world/land.js';
 
@@ -26,14 +26,14 @@ test('every land has enough for its quests from the start', () => {
       assert.ok(wild >= MANY, `${seed}, land ${s}: ${wild} in the wild`); assert.ok(gather, `${seed}, land ${s}: something to gather`);
       assert.ok(Math.min(2, hunts.length) + 2 + packs.some((p) => p.lord) + land.dungeons.some((d) => d.section === s) >= QUESTS, `${seed}, land ${s}: ${hunts}`);
     }
-    for (const d of land.caves) assert.ok(d.cave.packs.flatMap((p) => membersOf(p)).length >= MANY, `${seed} ${d.id}`);
+    for (const d of land.caves) assert.ok(d.cave.packs.flatMap((p) => membersOf(p)).length >= DEEP, `${seed} ${d.id}`);
   }
 });
 
 test('foes are called back only for a job that would run short, and only where it asks for them', () => {
   const pack = (id, section, kind, n) => ({ id, section, members: Array.from({ length: n }, (_, i) => ({ id: `${id}.${i}`, kind })) }), packs = [pack('p1', 0, 'raider', 4), pack('p2', 0, 'raider', 4), pack('p3', 1, 'raider', 4), pack('p4', 0, 'hexer', 2)], dead = new Set(['p1.0', 'p1.1', 'p3.0', 'p4.0']), is = (id) => dead.has(id);
-  const job = { kind: 'raider', zone: '', section: 0, have: 0, need: SOME }, ids = (j, open) => [...missing([j], packs, is, open)].sort(); assert.deepEqual(ids(job), [], 'six are left'); dead.add('p1.2'); assert.deepEqual(ids(job), ['p1.0', 'p1.1', 'p1.2']);
-  assert.deepEqual(ids({ ...job, have: 1 }), [], 'five will do'); assert.deepEqual(ids({ ...job, have: SOME }), []); assert.deepEqual(ids({ kind: 'gather', zone: 'apple', have: 0, need: 8 }), []); assert.deepEqual(ids({ kind: 'spy', zone: 'p4', deed: 'spy.p4', have: 0, need: 1 }), [], 'one is still there'); dead.add('p4.1'); assert.deepEqual(ids({ kind: 'spy', zone: 'p4', deed: 'spy.p4', have: 0, need: 1 }), ['p4.0', 'p4.1']);
+  const job = { kind: 'raider', zone: '', section: 0, have: 0, need: 6 }, ids = (j, open) => [...missing([j], packs, is, open)].sort(); assert.deepEqual(ids(job), [], 'six are left'); dead.add('p1.2'); assert.deepEqual(ids(job), ['p1.0', 'p1.1', 'p1.2']);
+  assert.deepEqual(ids({ ...job, have: 1 }), [], 'five will do'); assert.deepEqual(ids({ ...job, have: 6 }), []); assert.deepEqual(ids({ kind: 'gather', zone: 'apple', have: 0, need: 8 }), []); assert.deepEqual(ids({ kind: 'spy', zone: 'p4', deed: 'spy.p4', have: 0, need: 1 }), [], 'one is still there'); dead.add('p4.1'); assert.deepEqual(ids({ kind: 'spy', zone: 'p4', deed: 'spy.p4', have: 0, need: 1 }), ['p4.0', 'p4.1']);
   assert.deepEqual(ids({ ...job, section: undefined }, (s) => s === 1), ['p3.0'], 'nobody behind a wall');
   const den = [{ id: 'd3r5', section: 2, members: [{ id: 'd3r5.0', kind: 'icelair' }] }]; assert.deepEqual([...missing([{ kind: 'boss', zone: 'd3', section: 2, have: 0, need: 1 }], den, () => true)], ['d3r5.0']);
 });
